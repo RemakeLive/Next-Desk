@@ -75,6 +75,7 @@ impl Endpoint {
 pub struct Desk {
     board: Board,
     catalog: Registry,
+    inventory: Value,
     catalog_version: String,
     file: PathBuf,
     revision: u64,
@@ -90,10 +91,11 @@ pub struct Desk {
 }
 impl Desk {
     pub fn load(file: PathBuf, addresses: Vec<SocketAddr>) -> io::Result<Shared> {
-        let (catalog, _) = Store::load(&file)?.build().map_err(io::Error::other)?;
+        let (catalog, inventory) = Store::load(&file)?.build().map_err(io::Error::other)?;
         Ok(Arc::new(Mutex::new(Self {
             board: Board::load(&file, &catalog)?,
             catalog,
+            inventory,
             catalog_version: secret(),
             file,
             revision: 0,
@@ -294,11 +296,9 @@ pub async fn handle(
             let source = desk.catalog.panels.get(name).ok_or_else(deny)?;
             return Ok(Json(json!({"source":source})));
         }
-        (Method::GET, "manage") if owner => {
-            let store = Store::load(&desk.file)
-                .map_err(|_| invalid("Revisa la instalación de plugins."))?;
-            return Ok(Json(store.build().map_err(invalid)?.1));
-        }
+        // The owner sees the same validated snapshot as the picker, even if
+        // the on-disk plugin tree is being edited or a reload was rejected.
+        (Method::GET, "manage") if owner => return Ok(Json(desk.inventory.clone())),
         (Method::POST, "reload" | "manage") if owner => {
             let mut store = Store::load(&desk.file)
                 .map_err(|_| invalid("Revisa la instalación de plugins."))?;
@@ -316,7 +316,7 @@ pub async fn handle(
                 }
                 store.change(&body).map_err(invalid)?;
             }
-            let (registry, _) = store.build().map_err(invalid)?;
+            let (registry, inventory) = store.build().map_err(invalid)?;
             for pad in desk.board.all() {
                 registry.validate(pad).map_err(|_| {
                     invalid("El catálogo nuevo no es compatible con los botones guardados.")
@@ -332,6 +332,7 @@ pub async fn handle(
                     .save(&desk.file)
                     .map_err(|_| invalid("No se pudo guardar el catálogo. Límite de 8 MiB."))?;
             }
+            desk.inventory = inventory;
             desk.catalog = registry;
             desk.catalog_version = secret();
             desk.revision += 1;

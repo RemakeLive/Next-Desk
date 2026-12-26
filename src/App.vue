@@ -348,7 +348,7 @@ function label(pad: Pad) {
             @pointercancel="finish"
             @keydown.alt.left.prevent="move(i, i - 1)"
             @keydown.alt.right.prevent="move(i, i + 1)"
-            :disabled="!editing && isDisplay(pad)"
+            :disabled="(editing && working) || (!editing && isDisplay(pad))"
             :class="{
               located: highlighted === pad.id,
               active: active === pad.id,

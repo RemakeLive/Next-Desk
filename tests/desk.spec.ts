@@ -379,7 +379,13 @@ test('action finder ranks aliases, tolerates typos, filters by plugin and rememb
   )
 })
 
-test('a new plugin appears at runtime without a frontend or Rust build', async ({ page }) => {
+test('a new plugin appears at runtime without a frontend or Rust build', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(60000)
+  const inventory = async () =>
+    (await request.get('/api/manage', { headers: { 'X-Next-Desk': '1' } })).json()
   await page.goto('/')
   const dir = await mkdtemp('target/e2e/plugins/fixture-')
   const name = { es: 'Panel efímero', en: 'Ephemeral view' }
@@ -409,7 +415,9 @@ test('a new plugin appears at runtime without a frontend or Rust build', async (
       `<script setup>const props=defineProps(['messages'])</script><template><main class="grid">{{props.messages.hello}}</main></template>`,
     )
     await open()
+    expect(await inventory()).not.toContainEqual(expect.objectContaining({ id: 'fixture' }))
     await reload()
+    await expect(page.getByRole('dialog').getByRole('status')).toHaveText('Catálogo actualizado')
     await expect(page.getByRole('dialog')).toContainText('Panel efímero')
     await page.keyboard.press('Escape')
     await page.keyboard.press('Control+e')
@@ -418,6 +426,7 @@ test('a new plugin appears at runtime without a frontend or Rust build', async (
     await page.getByRole('radio', { name: 'Panel efímero' }).check()
     await page.getByRole('button', { name: 'Añadir pantalla' }).click()
     await page.getByRole('button', { name: 'Guardar' }).click()
+    await expect(page.getByRole('status')).toHaveText('Panel guardado')
     await page.getByRole('button', { name: 'Panel efímero' }).click()
     await expect(page.frameLocator('iframe').getByText('Panel efímero')).toBeVisible({
       timeout: 15000,
@@ -437,6 +446,7 @@ test('a new plugin appears at runtime without a frontend or Rust build', async (
     await reload()
     await expect(page.getByRole('alert')).toBeVisible()
     await expect(page.getByRole('dialog')).toContainText('Panel efímero')
+    expect(await inventory()).toContainEqual(expect.objectContaining({ id: 'fixture' }))
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
