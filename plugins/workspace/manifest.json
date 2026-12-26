@@ -13,14 +13,14 @@
       "id": "page",
       "handler": "page",
       "title": {
-        "es": "Abrir página",
-        "en": "Open page"
+        "es": "Abrir carpeta o página",
+        "en": "Open folder or page"
       },
       "icon": "Folder",
       "keywords": "carpeta folder ir abrir pestaña tab",
       "description": {
-        "es": "Salta a una página de este tablero",
-        "en": "Go to another board page"
+        "es": "Enlaza otra carpeta del panel",
+        "en": "Link another folder on this board"
       }
     },
     {

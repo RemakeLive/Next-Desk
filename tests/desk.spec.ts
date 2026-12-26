@@ -1,5 +1,12 @@
-import { mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { readFile, mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { test, expect, type Page } from '@playwright/test'
+test.beforeEach(async ({ request }) => {
+  const headers = { 'X-Next-Desk': '1' }
+  const { revision } = await (await request.get('/api/desk', { headers })).json()
+  const board = JSON.parse(await readFile('plugins/default.json', 'utf8'))
+  const response = await request.put('/api/desk', { headers, data: { board, revision } })
+  expect(response.ok()).toBeTruthy()
+})
 async function settings(page: Page, tab?: string) {
   await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
   if (tab) await page.getByRole('tab', { name: tab, exact: true }).click()
@@ -159,8 +166,7 @@ test('a lazy WASM plugin renders a queue in isolation and routes only its comman
     })
   })
   await page.goto('/')
-  await settings(page, 'Plugins')
-  const player = page.getByRole('button', { name: 'Sonora · Abrir reproductor', exact: true })
+  const player = page.getByRole('button', { name: 'Sonora', exact: true })
   await expect(player).toBeVisible()
   expect(wasm).toHaveLength(0)
   await player.click()
@@ -301,8 +307,8 @@ test('monitor opens live host data via a second plugin and switches locale', asy
   await page.goto('/')
   await page.getByRole('button', { name: 'Ajustes' }).click()
   await page.getByLabel('Idioma').selectOption('en')
-  await page.getByRole('tab', { name: 'Plugins' }).click()
-  await page.getByRole('button', { name: 'System monitor' }).click()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Monitor', exact: true }).click()
   const frame = page.frameLocator('iframe')
   await expect(frame.getByText('Network totals')).toBeVisible({ timeout: 15000 })
   await expect(frame.getByText('Home drive')).toBeVisible()
@@ -404,6 +410,14 @@ test('a new plugin appears at runtime without a frontend or Rust build', async (
     )
     await open()
     await reload()
+    await expect(page.getByRole('dialog')).toContainText('Panel efímero')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Control+e')
+    await page.getByRole('button', { name: 'Nueva carpeta' }).click()
+    await page.getByRole('button', { name: 'Pantalla', exact: true }).click()
+    await page.getByRole('radio', { name: 'Panel efímero' }).check()
+    await page.getByRole('button', { name: 'Añadir pantalla' }).click()
+    await page.getByRole('button', { name: 'Guardar' }).click()
     await page.getByRole('button', { name: 'Panel efímero' }).click()
     await expect(page.frameLocator('iframe').getByText('Panel efímero')).toBeVisible({
       timeout: 15000,
@@ -414,16 +428,20 @@ test('a new plugin appears at runtime without a frontend or Rust build', async (
     await page.getByRole('dialog').getByRole('combobox').fill('quick score')
     await expect(page.getByRole('dialog').getByRole('option')).toContainText('Marcador rápido')
     await page.reload()
+    await page.getByRole('button', { name: 'Panel efímero' }).click({ button: 'right' })
+    await page.getByRole('button', { name: 'Eliminar', exact: true }).click()
+    await page.getByRole('button', { name: 'Confirmar', exact: true }).click()
+    await page.getByRole('button', { name: 'Guardar' }).click()
     await open()
     await writeFile(dir + '/manifest.json', '{}')
     await reload()
     await expect(page.getByRole('alert')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Panel efímero' })).toBeVisible()
+    await expect(page.getByRole('dialog')).toContainText('Panel efímero')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
   await reload()
-  await expect(page.getByRole('button', { name: 'Panel efímero' })).toHaveCount(0)
+  await expect(page.getByRole('dialog')).not.toContainText('Panel efímero')
 })
 
 test('saved searches pass typed parameters into a plugin page without starting playback', async ({
@@ -547,4 +565,143 @@ test('paired device gets navigation and local preferences only', async ({ page }
   await expect(page.getByRole('tab')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Editar panel' })).toHaveCount(0)
   await expect(page.locator('input[type=file]')).toHaveCount(0)
+})
+
+test('Multimedia opens Serein on the grid and browser history returns to each level', async ({
+  page,
+}, info) => {
+  const commands: string[] = []
+  await page.route('**/api/plugin', async (route) => {
+    const body = route.request().postDataJSON()
+    expect(body.id).toBe('media-serein')
+    commands.push(body.command)
+    return route.fulfill({
+      json: {
+        supported: true,
+        online: true,
+        muted: commands.includes('serein.mic'),
+        deaf: false,
+        call: true,
+      },
+    })
+  })
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Multimedia').click()
+  await expect(button('Anterior')).toBeVisible()
+  await expect(button('Atrás')).toHaveCount(1)
+  await expect(page).toHaveURL(/#folder=media-controls/)
+  await page.reload()
+  await expect(button('Reproducir')).toBeVisible()
+  await page.screenshot({ path: info.outputPath('media.png') })
+  await button('Serein').click()
+  const frame = page.frameLocator('iframe')
+  await expect(frame.getByText('En llamada')).toBeVisible({ timeout: 15000 })
+  await frame.getByRole('button', { name: /Micrófono de Serein/ }).click()
+  await expect(frame.getByText('Silenciado', { exact: true })).toBeVisible()
+  expect(commands).toContain('serein.mic')
+  await page.screenshot({ path: info.outputPath('serein.png') })
+  await button('Atrás').click()
+  await expect(button('Siguiente')).toBeVisible()
+  await page.goBack()
+  await expect(button('Multimedia')).toBeVisible()
+  await page.goForward()
+  await expect(button('Reproducir')).toBeVisible()
+  await button('Atrás').click()
+  await expect(button('Multimedia')).toBeVisible()
+})
+test('group, drop into a folder, nest, and unpack while preserving the original buttons', async ({
+  page,
+}, info) => {
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Ajustes').waitFor()
+  await page.keyboard.press('Control+e')
+  await button('Nueva carpeta').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox').fill('Voz')
+  await dialog.getByRole('checkbox', { name: 'Micrófono' }).check()
+  await dialog.getByRole('checkbox', { name: 'Silenciar' }).check()
+  await page.screenshot({ path: info.outputPath('group.png') })
+  await button('Crear carpeta · 2').click()
+  await button('Editar Volumen −').dragTo(button('Editar Voz'))
+  await expect(button('Editar Volumen −')).toHaveCount(0)
+  await button('Entrar en Voz').click()
+  await expect(button('Editar Volumen −')).toBeVisible()
+  await button('Nueva carpeta').click()
+  await dialog.getByRole('textbox').fill('Salida')
+  await dialog.getByRole('checkbox', { name: 'Silenciar' }).check()
+  await dialog.getByRole('checkbox', { name: 'Volumen −' }).check()
+  await button('Crear carpeta · 2').click()
+  await page.getByRole('tab', { name: 'Mi escritorio' }).click()
+  await button('Guardar').click()
+  await page.reload()
+  await button('Voz').click()
+  await button('Salida').click()
+  await expect(button('Silenciar')).toBeVisible()
+  await button('Atrás').click()
+  await expect(button('Micrófono')).toBeVisible()
+  await button('Salida').click({ button: 'right' })
+  await button('Desagrupar y conservar botones').click()
+  await button('Guardar').click()
+  await expect(button('Salida')).toHaveCount(0)
+  await expect(button('Silenciar')).toBeVisible()
+  await expect(button('Volumen −')).toBeVisible()
+  await button('Atrás').click()
+  await expect(button('Voz')).toBeVisible()
+})
+
+test('WebDeck v2 imports folder links and registered commands with a review of unsupported data', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/')
+  await settings(page)
+  const sample = {
+    schema_version: 2,
+    settings: { obs: { password: 'not-imported' } },
+    layout: {
+      columns: 4,
+      folders: [
+        {
+          id: 'first',
+          label: 'Inicio',
+          buttons: [
+            { label: 'Media', action: { type: 'folder', folder_id: 'second' } },
+            { label: 'Editar', action: { type: 'settings' } },
+            {
+              label: 'No compatible',
+              action: { type: 'command', command: { type: 'shell', source: 'not-imported' } },
+            },
+          ],
+        },
+        {
+          id: 'second',
+          label: 'Media',
+          buttons: [
+            { label: 'Anterior', action: { type: 'command', command: { type: 'previous' } } },
+            { label: 'GPU', action: { type: 'metric', metric: 'gpu', target: '' } },
+          ],
+        },
+      ],
+    },
+  }
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({
+      name: 'webdeck.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(sample)),
+    })
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Inicio / No compatible')
+  await expect(dialog).not.toContainText('not-imported')
+  await dialog.getByRole('button', { name: 'Revisar borrador' }).click()
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await page.getByRole('button', { name: 'Media', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Anterior' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'GPU' })).toBeDisabled()
+  const data = await (await request.get('/api/desk', { headers: { 'X-Next-Desk': '1' } })).json()
+  expect(JSON.stringify(data.board)).not.toContain('not-imported')
+  expect(data.board.settingsIndex).toBe(1)
 })

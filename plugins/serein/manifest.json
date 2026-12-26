@@ -1,0 +1,139 @@
+{
+  "id": "serein",
+  "version": 1,
+  "panel": true,
+  "icon": "Headset",
+  "title": {
+    "es": "Serein",
+    "en": "Serein"
+  },
+  "keywords": "discord llamada auriculares silenciar voz voice chat headphones mute deafen",
+  "description": {
+    "es": "Controles de voz y sonido del equipo",
+    "en": "Voice and system audio controls"
+  },
+  "notice": {
+    "es": "Los controles de llamada requieren la bandeja de Serein en Linux. Los controles del equipo afectan a todas las aplicaciones.",
+    "en": "Call controls require the Linux Serein tray. System controls affect all apps."
+  },
+  "fields": {},
+  "messages": {
+    "connected": {
+      "es": "En llamada",
+      "en": "In a call"
+    },
+    "available": {
+      "es": "Fuera de llamada",
+      "en": "Not in a call"
+    },
+    "offline": {
+      "es": "Bandeja no disponible",
+      "en": "Tray unavailable"
+    },
+    "hint": {
+      "es": "Abre Serein y activa su icono de bandeja en Linux para controlar la voz.",
+      "en": "Open Serein and enable its Linux tray icon to control voice."
+    },
+    "platform": {
+      "es": "El control de voz de Serein requiere la bandeja de Linux.",
+      "en": "Serein voice controls require the Linux system tray."
+    },
+    "active": {
+      "es": "Activo",
+      "en": "On"
+    },
+    "muted": {
+      "es": "Silenciado",
+      "en": "Muted"
+    },
+    "listening": {
+      "es": "Escuchando",
+      "en": "Listening"
+    },
+    "deaf": {
+      "es": "Ensordecido",
+      "en": "Deafened"
+    },
+    "system": {
+      "es": "Sonido del equipo",
+      "en": "System audio"
+    },
+    "refresh": {
+      "es": "Actualizar",
+      "en": "Refresh"
+    },
+    "done": {
+      "es": "Orden enviada",
+      "en": "Command sent"
+    },
+    "loading": {
+      "es": "Conectando…",
+      "en": "Connecting…"
+    }
+  },
+  "actions": [
+    {
+      "id": "serein.status",
+      "handler": "serein.status",
+      "title": {
+        "es": "Estado de la llamada",
+        "en": "Call status"
+      },
+      "internal": true
+    },
+    {
+      "id": "serein.show",
+      "handler": "serein.show",
+      "title": {
+        "es": "Mostrar Serein",
+        "en": "Show Serein"
+      },
+      "internal": true
+    },
+    {
+      "id": "serein.mic",
+      "handler": "serein.mic",
+      "title": {
+        "es": "Micrófono de Serein",
+        "en": "Serein microphone"
+      },
+      "internal": true
+    },
+    {
+      "id": "serein.deafen",
+      "handler": "serein.deafen",
+      "title": {
+        "es": "Audio de Serein",
+        "en": "Serein audio"
+      },
+      "internal": true
+    },
+    {
+      "id": "serein.down",
+      "handler": "native.down",
+      "title": {
+        "es": "Volumen −",
+        "en": "Volume −"
+      },
+      "internal": true
+    },
+    {
+      "id": "serein.mute",
+      "handler": "native.mute",
+      "title": {
+        "es": "Silenciar salida",
+        "en": "Toggle output mute"
+      },
+      "internal": true
+    },
+    {
+      "id": "serein.up",
+      "handler": "native.up",
+      "title": {
+        "es": "Volumen +",
+        "en": "Volume +"
+      },
+      "internal": true
+    }
+  ]
+}

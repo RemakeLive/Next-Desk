@@ -30,31 +30,31 @@
       "value": ""
     },
     {
-      "id": "previous",
-      "action": "previous",
-      "label": "Anterior",
-      "color": "#a4b5ff",
+      "id": "media",
+      "action": "page",
+      "label": "Multimedia",
+      "color": "#fbd384",
+      "value": "media-controls"
+    },
+    {
+      "id": "sonora",
+      "action": "sonora",
+      "label": "Sonora",
+      "color": "#d4a6ff",
       "value": ""
     },
     {
-      "id": "play",
-      "action": "play",
-      "label": "Reproducir",
-      "color": "#a4b5ff",
+      "id": "serein",
+      "action": "serein",
+      "label": "Serein",
+      "color": "#96edc9",
       "value": ""
     },
     {
-      "id": "next",
-      "action": "next",
-      "label": "Siguiente",
+      "id": "monitor",
+      "action": "monitor",
+      "label": "Monitor",
       "color": "#a4b5ff",
-      "value": ""
-    },
-    {
-      "id": "fullscreen",
-      "action": "fullscreen",
-      "label": "Pantalla completa",
-      "color": "#e8ecf4",
       "value": ""
     },
     {
@@ -77,6 +77,77 @@
       "label": "YouTube",
       "color": "#ffab98",
       "value": "https://www.youtube.com/"
+    }
+  ],
+  "pages": [
+    {
+      "id": "media-controls",
+      "title": "Multimedia",
+      "pads": [
+        {
+          "id": "previous",
+          "action": "previous",
+          "label": "Anterior",
+          "color": "#a4b5ff",
+          "value": ""
+        },
+        {
+          "id": "play",
+          "action": "play",
+          "label": "Reproducir",
+          "color": "#a4b5ff",
+          "value": ""
+        },
+        {
+          "id": "next",
+          "action": "next",
+          "label": "Siguiente",
+          "color": "#a4b5ff",
+          "value": ""
+        },
+        {
+          "id": "media-sonora",
+          "action": "sonora",
+          "label": "Sonora",
+          "color": "#d4a6ff",
+          "value": ""
+        },
+        {
+          "id": "media-mute",
+          "action": "mute",
+          "label": "Silenciar",
+          "color": "#fbd384",
+          "value": ""
+        },
+        {
+          "id": "media-down",
+          "action": "down",
+          "label": "Volumen −",
+          "color": "#fbd384",
+          "value": ""
+        },
+        {
+          "id": "media-up",
+          "action": "up",
+          "label": "Volumen +",
+          "color": "#fbd384",
+          "value": ""
+        },
+        {
+          "id": "fullscreen",
+          "action": "fullscreen",
+          "label": "Pantalla completa",
+          "color": "#e8ecf4",
+          "value": ""
+        },
+        {
+          "id": "media-serein",
+          "action": "serein",
+          "label": "Serein",
+          "color": "#96edc9",
+          "value": ""
+        }
+      ]
     }
   ]
 }

@@ -3,6 +3,9 @@ import { ref, computed, defineAsyncComponent, watch, nextTick } from 'vue'
 import { Button, TextField } from '@remakelive/ui'
 import {
   Move,
+  FolderPlus,
+  FolderOpen,
+  PanelsTopLeft,
   Settings as Gear,
   ArrowLeft,
   ArrowRight,
@@ -18,9 +21,11 @@ import { useDesk } from './useDesk.ts'
 import { settingsId, keys, actionId, capacity, type Pad, type Board } from './deck.ts'
 import PadFace from './PadFace.vue'
 import { Tabs } from '@remakelive/ui/advanced'
-import { tr, title, handler, catalog } from './registry.ts'
+import { tr, title, handler, catalog, extensions } from './registry.ts'
 import { useReorder } from './reorder.ts'
 import Settings from './Settings.vue'
+import { isFolder, isScreen, folderAction, backId, canMove, folder, ungroup } from './folders.ts'
+const FolderEditor = defineAsyncComponent(() => import('./FolderEditor.vue'))
 const ActionPicker = defineAsyncComponent(() => import('./ActionPicker.vue'))
 const PadEditor = defineAsyncComponent(() => import('./PadEditor.vue'))
 const PluginPage = defineAsyncComponent(() => import('./PluginPage.vue'))
@@ -81,7 +86,7 @@ const tabs = computed(() => [
 ])
 const removing = ref(false)
 watch([pageId, editing], () => (removing.value = false))
-const { target, start, down, over, finish, click, move } = useReorder(
+const { target, start, down, over, finish, click, move, inside } = useReorder(
   tiles,
   () => editing.value && !working.value,
   (next) => {
@@ -92,7 +97,44 @@ const { target, start, down, over, finish, click, move } = useReorder(
     page.settingsIndex = position === next.length ? null : position
     page.pads = next
   },
+  (item, target) => {
+    if (!draft.value || !current.value || item.id === settingsId || target.value === pageId.value)
+      return
+    const dest = folder(draft.value, target.value)
+    if (!dest || dest.pads.length >= capacity || !canMove(draft.value, item, target.value)) {
+      error.value = tr(
+        'No puedes mover este botón a esa carpeta.',
+        'Cannot move this button into that folder.',
+      )
+      return
+    }
+    current.value.pads = current.value.pads.filter((p) => p.id !== item.id)
+    dest.pads.push(item)
+    error.value = ''
+    feedback.value = item.label + ' → ' + target.label
+  },
+  isFolder,
 )
+function unpack() {
+  if (!draft.value || !current.value) return
+  try {
+    ungroup(draft.value, current.value, current.value.pads[index.value])
+    error.value = ''
+  } catch (e) {
+    error.value = (e as Error).message
+  }
+  modal.value = null
+}
+function created(id: string) {
+  modal.value = null
+  error.value = ''
+  nextTick(() => document.getElementById('tile-' + id)?.focus())
+}
+function editFromGrid(pad: Pad) {
+  if (!desk.value?.host || working.value || editing.value || offline.value) return
+  edit()
+  if (pad.id !== settingsId && pad.id !== backId) press(pad)
+}
 function apply(pads: Pad[], transfer?: { id: string; pad: Pad }) {
   if (!draft.value || !current.value) return
   if (transfer) {
@@ -100,6 +142,14 @@ function apply(pads: Pad[], transfer?: { id: string; pad: Pad }) {
       transfer.id === 'home' ? draft.value : draft.value.pages.find((p) => p.id === transfer.id)
     if (!dest || dest.pads.length >= capacity) {
       error.value = tr('La página de destino está llena.', 'Destination page full.')
+      modal.value = null
+      return
+    }
+    if (!canMove(draft.value, transfer.pad, transfer.id)) {
+      error.value = tr(
+        'Una carpeta no se puede mover dentro de sí misma.',
+        'Cannot nest a folder inside itself.',
+      )
       modal.value = null
       return
     }
@@ -218,6 +268,13 @@ function label(pad: Pad) {
       </div>
     </div>
     <div v-if="editing" class="pagebar flex items-center gap-2">
+      <button
+        v-if="folderAction() || extensions.size"
+        class="subtle base-button"
+        @click="modal = 'folder'"
+      >
+        <FolderPlus :size="16" />{{ tr('Nueva carpeta', 'New folder') }}
+      </button>
       <Tabs
         v-if="tabs.length > 1"
         :model-value="pageId"
@@ -285,6 +342,7 @@ function label(pad: Pad) {
             class="pad"
             :id="'tile-' + pad.id"
             @pointerdown="down($event, i)"
+            @contextmenu.prevent="editFromGrid(pad)"
             @pointermove="over"
             @pointerup="finish"
             @pointercancel="finish"
@@ -299,7 +357,7 @@ function label(pad: Pad) {
             :style="{ '--tone': pad.color }"
             :aria-label="label(pad)"
             :title="
-              pad.id === settingsId
+              pad.id === settingsId || pad.id === backId
                 ? label(pad)
                 : editing
                   ? tr('Editar botón', 'Edit button')
@@ -311,14 +369,33 @@ function label(pad: Pad) {
             <kbd v-if="shortcuts && badges && !editing && keys[i] && !isDisplay(pad)">{{
               keys[i]
             }}</kbd>
-            <template v-if="pad.id === settingsId">
+            <template v-if="pad.id === backId">
+              <span class="symbol"><ArrowLeft /></span><span class="caption">{{ pad.label }}</span>
+            </template>
+            <template v-else-if="pad.id === settingsId">
               <Move v-if="editing" class="edit-mark" :size="15" />
               <span class="symbol"><Gear /></span><span class="caption">{{ pad.label }}</span>
             </template>
             <template v-else>
               <Pencil v-if="editing" class="edit-mark" :size="15" />
               <PadFace :pad="pad" :now="now" :value="desk.values[pad.id]" />
+              <span v-if="isFolder(pad)" class="folder-count">
+                {{
+                  inside && target === i
+                    ? tr('Mover aquí', 'Move here')
+                    : folder(board, pad.value)?.pads.length
+                }}
+              </span>
+              <PanelsTopLeft v-else-if="isScreen(pad)" class="screen-mark" :size="17" />
             </template>
+          </button>
+          <button
+            v-if="editing && isFolder(pad)"
+            class="reset icon enter-folder"
+            :aria-label="tr('Entrar en ', 'Enter ') + pad.label"
+            @click="navigate(pad.value)"
+          >
+            <FolderOpen :size="17" />
           </button>
           <button
             v-if="!editing && handler(pad) === 'counter' && desk.values[pad.id]"
@@ -343,6 +420,13 @@ function label(pad: Pad) {
       </div>
     </div>
     <ActionPicker v-if="modal === 'find'" :board="board" @select="locate" @close="modal = null" />
+    <FolderEditor
+      v-if="modal === 'folder' && draft"
+      :board="draft"
+      :page="current"
+      @close="modal = null"
+      @create="created"
+    />
     <PadEditor
       v-if="modal === 'pad' && draft"
       :pads="current.pads"
@@ -351,6 +435,7 @@ function label(pad: Pad) {
       :index="index"
       @close="modal = null"
       @apply="apply"
+      @unpack="unpack"
     />
     <Settings
       :reload="reloadPlugins"
@@ -373,12 +458,6 @@ function label(pad: Pad) {
       @navigate="go"
       @close="modal = null"
       @restore="restore"
-      @launch="
-        (name) => {
-          modal = null
-          view = { name }
-        }
-      "
     />
     <PairDevice
       v-if="modal === 'pair'"

@@ -12,6 +12,7 @@ import {
   type Pad,
 } from './deck.ts'
 
+import { backId, folder, isScreen } from './folders.ts'
 export function useDesk() {
   const desk = ref<Desk>()
   const now = ref(Date.now())
@@ -24,28 +25,69 @@ export function useDesk() {
   const working = ref(false)
   const active = ref('')
   const shortcuts = ref(localStorage.getItem('shortcuts') !== 'off')
-  const modal = ref<'pad' | 'pair' | 'settings' | 'find' | null>(null)
+  const modal = ref<'pad' | 'folder' | 'pair' | 'settings' | 'find' | null>(null)
   const board = computed(() => draft.value ?? desk.value?.board)
   const pageId = ref('home')
-  const historyStack: string[] = []
-  const current = computed(
-    () => board.value?.pages.find((p) => p.id === pageId.value) ?? board.value,
-  )
-  const tiles = computed(() => layout(current.value))
-  const view = ref<{ name: string; id?: string; action?: string; config?: Pad['config'] }>()
+  const current = computed(() => board.value && (folder(board.value, pageId.value) ?? board.value))
+  const tiles = computed(() => {
+    const list = layout(current.value)
+    if (
+      !editing.value &&
+      pageId.value !== 'home' &&
+      !list.some((p) => handler(p) === 'back' || (handler(p) === 'page' && p.value === 'home'))
+    ) {
+      list.unshift({
+        id: backId,
+        action: '',
+        value: '',
+        label: tr('Atrás', 'Back'),
+        color: '#e8ecf4',
+      })
+    }
+    return list
+  })
+  const view = ref<{ name: string; id: string; action: string; config?: Pad['config'] }>()
+  function showScreen(pad: Pad) {
+    view.value = {
+      name: catalog.get(pad.action)!.plugin,
+      id: pad.id,
+      action: pad.action,
+      config: pad.config,
+    }
+  }
+  function writeRoute(replace = false) {
+    const route = new URLSearchParams()
+    if (pageId.value !== 'home') route.set('folder', pageId.value)
+    if (view.value) route.set('screen', view.value.id)
+    const url = location.pathname + location.search + (route.size ? '#' + route : '')
+    if (replace) history.replaceState(history.state, '', url)
+    else history.pushState({ nextDesk: true }, '', url)
+  }
+  function readRoute() {
+    if (!board.value) return
+    if (editing.value) return
+    const route = new URLSearchParams(location.hash.slice(1))
+    const id = route.get('folder') ?? 'home'
+    pageId.value = folder(board.value, id) ? id : 'home'
+    const screen = current.value?.pads.find((p) => p.id === route.get('screen') && isScreen(p))
+    view.value = undefined
+    if (screen) showScreen(screen)
+    modal.value = null
+    feedback.value = ''
+    writeRoute(true)
+  }
   function navigate(id: string) {
-    if (id === pageId.value) return
-    if (historyStack.length >= 32) historyStack.shift()
-    historyStack.push(pageId.value)
+    if (id === pageId.value || !board.value || !folder(board.value, id)) return
     pageId.value = id
+    if (!editing.value) writeRoute()
     feedback.value = ''
   }
   function back() {
-    if (view.value) {
-      view.value = undefined
-      return
-    }
-    pageId.value = historyStack.pop() ?? 'home'
+    if (!view.value && pageId.value === 'home') return
+    if (history.state?.nextDesk) return history.back()
+    if (view.value) view.value = undefined
+    else pageId.value = 'home'
+    writeRoute(true)
   }
   watch(board, (b) => {
     if (!b?.pages.some((p) => p.id === pageId.value)) pageId.value = 'home'
@@ -173,6 +215,8 @@ export function useDesk() {
       }
     }
     await sync()
+    readRoute()
+    window.addEventListener('popstate', readRoute)
     poll = setInterval(sync, 2000)
   }
   function edit() {
@@ -187,6 +231,7 @@ export function useDesk() {
     editing.value = false
     error.value = ''
     modal.value = null
+    readRoute()
   }
   async function save() {
     if (!draft.value || working.value) return
@@ -198,6 +243,7 @@ export function useDesk() {
         { board: validate(draft.value), revision: revision.value },
         'PUT',
       )
+      writeRoute(true)
       cancel()
       feedback.value = tr('Panel guardado', 'Board saved')
     } catch (e) {
@@ -214,6 +260,7 @@ export function useDesk() {
     if (!desk.value || working.value || editing.value || modal.value) return
     error.value = ''
     feedback.value = ''
+    if (pad.id === backId) return back()
     if (pad.id === settingsId) {
       modal.value = 'settings'
       return
@@ -240,12 +287,8 @@ export function useDesk() {
           return
         case 'view':
         case 'panel':
-          view.value = {
-            name: catalog.get(pad.action)!.plugin,
-            id: pad.id,
-            action: pad.action,
-            config: pad.config,
-          }
+          showScreen(pad)
+          writeRoute()
           return
         case 'fullscreen':
           if (document.fullscreenElement) await document.exitFullscreen()
@@ -287,6 +330,19 @@ export function useDesk() {
     }
   }
   function keydown(event: KeyboardEvent) {
+    if (
+      !event.repeat &&
+      !modal.value &&
+      !view.value &&
+      !editing.value &&
+      (event.ctrlKey || event.metaKey) &&
+      event.key.toLowerCase() === 'e' &&
+      desk.value?.host
+    ) {
+      event.preventDefault()
+      edit()
+      return
+    }
     if (
       !event.repeat &&
       !view.value &&
@@ -334,6 +390,7 @@ export function useDesk() {
     clearInterval(clock)
     clearTimeout(clear)
     window.removeEventListener('keydown', keydown)
+    window.removeEventListener('popstate', readRoute)
   })
   return {
     desk,

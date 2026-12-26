@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { language, tr, catalog, extensions, locales, title } from './registry.ts'
+import { language, tr, catalog, plugins, locales } from './registry.ts'
 import { validate, capacity, type Network, type NetworkUpdate, type Board } from './deck.ts'
 import Dialog from './Dialog.vue'
+import { importWebDeck } from './webdeck.ts'
 import { Button } from '@remakelive/ui'
 import { Tabs } from '@remakelive/ui/advanced'
 import {
@@ -18,6 +19,7 @@ import {
   WifiOff,
 } from '@lucide/vue'
 import { iconFor } from './icons.ts'
+const preview = ref<ReturnType<typeof importWebDeck>>()
 const props = defineProps<{
   board: Board
   host: boolean
@@ -33,7 +35,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
   restore: [board: Board]
-  launch: [id: string]
   navigate: [id: string]
   toggle: []
   badges: []
@@ -121,9 +122,13 @@ async function read(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
+  error.value = ''
+  preview.value = undefined
   try {
     if (file.size > 4000000) throw Error('4 MB')
-    emit('restore', validate(JSON.parse(await file.text())))
+    const data = JSON.parse(await file.text())
+    if (data?.schema_version === 2 && data.layout) preview.value = importWebDeck(data)
+    else emit('restore', validate(data))
   } catch (e) {
     error.value = tr('Copia no válida. ', 'Invalid backup. ') + (e as Error).message
   }
@@ -202,6 +207,21 @@ async function read(event: Event) {
             >{{ tr('Importar como borrador', 'Import as draft')
             }}<input type="file" accept=".json,application/json" @change="read"
           /></label>
+          <template v-if="preview">
+            <p>
+              WebDeck v2 · {{ preview.board.pages.length + 1 }} {{ tr('carpetas', 'folders') }} ·
+              {{ preview.count }} {{ tr('botones', 'buttons') }}
+            </p>
+            <details v-if="preview.skipped.length" open>
+              <summary>{{ tr('Sin importar', 'Skipped') }} ({{ preview.skipped.length }})</summary>
+              <ul>
+                <li v-for="(item, i) in preview.skipped" :key="i">{{ item }}</li>
+              </ul>
+            </details>
+            <Button class="primary" @click="emit('restore', preview.board)">{{
+              tr('Revisar borrador', 'Review draft')
+            }}</Button>
+          </template>
         </div>
       </template>
       <template v-else-if="tab === 'plugins' && host">
@@ -210,15 +230,18 @@ async function read(event: Event) {
           {{ tr('plugins instalados', 'installed plugins') }}
         </p>
         <div class="grid gap-2">
-          <button
-            v-for="plugin in [...extensions.values()]"
-            :key="plugin.id"
-            class="setting-row"
-            @click="emit('launch', plugin.id)"
-          >
-            <component :is="iconFor(plugin.icon)" :size="19" />{{ title(plugin.id)
-            }}<ChevronRight :size="16" />
-          </button>
+          <div v-for="plugin in [...plugins.values()]" :key="plugin.id" class="setting-row">
+            <component :is="iconFor(plugin.icon)" :size="19" />{{ plugin.title[language] }}
+            <small>{{ plugin.panel ? tr('Pantalla', 'Screen') : tr('Acciones', 'Actions') }}</small>
+          </div>
+          <p>
+            {{
+              tr(
+                'Usa Nueva carpeta → Pantalla en el editor para colocar un plugin en la cuadrícula.',
+                'In the editor, use New folder → Screen to add a plugin to the grid.',
+              )
+            }}
+          </p>
         </div>
         <Button class="subtle" @click="refresh"
           ><template #icon><RefreshCw :size="16" /></template
@@ -371,6 +394,13 @@ button.setting-row:hover {
 .address {
   display: block;
   font-variant-numeric: tabular-nums;
+}
+.backup details {
+  max-height: 130px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  color: var(--muted);
 }
 .backup,
 .group-label {

@@ -335,14 +335,17 @@ pub async fn handle(
                 return Err(deny());
             }
             let command = desk.catalog.resolve(pad, &body).map_err(invalid)?;
-            let read_only = matches!(&command, crate::plugins::Request::Monitor)
-                || matches!(&command, crate::plugins::Request::Sonora(body) if body.get("search").is_some() || body["queue"]=="snapshot");
+            let read_only = matches!(
+                &command,
+                crate::plugins::Request::Monitor
+                    | crate::plugins::Request::Serein(crate::serein::Command::Status)
+            ) || matches!(&command, crate::plugins::Request::Sonora(body) if body.get("search").is_some() || body["queue"]=="snapshot");
             let _guard = if read_only {
                 Some(desk.reads.clone().try_acquire_owned().map_err(|_| busy())?)
             } else {
                 None
             };
-            let _control = if read_only {
+            let mut control = if read_only {
                 None
             } else {
                 if desk
@@ -355,7 +358,9 @@ pub async fn handle(
                 Some(desk.controls.clone().try_lock_owned().map_err(|_| busy())?)
             };
             drop(desk);
-            let result = crate::plugins::execute(command).await.map_err(invalid)?;
+            let result = crate::plugins::execute(command, control.as_deref_mut())
+                .await
+                .map_err(invalid)?;
             if let Some(t) = token
                 && !endpoint
                     .shared

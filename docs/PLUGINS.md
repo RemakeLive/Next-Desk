@@ -5,6 +5,7 @@ Un plugin puede registrar comandos para los botones, una página que sustituye a
 | Ejemplo | Interfaz | Límite del anfitrión |
 | --- | --- | --- |
 | [Sonora](../plugins/sonora/) | Reproductor, búsqueda, cola y búsquedas guardadas. | [Adaptador de protocolo 2](../server/sonora.rs) sobre socket Unix o canal con nombre de Windows. Hasta 100 entradas próximas y 40 resultados de búsqueda. El servidor conserva el enlace y acepta un identificador temporal durante un máximo de diez minutos para actuar sobre el resultado exacto. |
+| [Serein](../plugins/serein/) | Micrófono, escucha, estado de voz y volumen del equipo. | [Bandeja de Linux](../server/serein.rs) y operaciones nativas de audio declaradas en el manifiesto. |
 | [Monitor](../plugins/monitor/) | Historial de CPU, memoria, disco, tráfico acumulado y tiempo encendido. | Una lectura interna de métricas agregadas, sin nombres de procesos ni rutas. |
 | [OBS Studio](../plugins/obs/) | Catorce comandos y campos específicos para escena y atajo. | [Cliente de OBS](../server/obs.rs) conectado a la interfaz de bucle local. Solo se aceptan los comandos de los botones guardados. |
 
@@ -64,9 +65,15 @@ El [compilador](../src/stage/) adapta la extracción de clases, el enlace de mó
 
 El componente se monta en un iframe con `sandbox="allow-scripts"` y una política de contenido que bloquea conexiones de red directas. Un `MessageChannel` transmite comandos y resultados. Las credenciales del usuario quedan en el anfitrión. Instala únicamente código local de confianza. La recarga admite directorios locales y no verifica firmas de terceros.
 
-El equipo puede abrir páginas desde Ajustes. Para abrirlas desde un móvil vinculado hay que guardar un botón de página. Guardar la página de Sonora concede acceso a su cola, búsquedas y transporte. Un botón de comando individual solo ejecuta sus parámetros guardados. Las páginas de la cuadrícula comparten los permisos del tablero.
+En edición, **Nueva carpeta → Pantalla** convierte cualquier plugin con `panel: true` en una tecla que abre su vista completa. El anfitrión y los móviles vinculados navegan desde la misma cuadrícula. Guardar la página de Sonora concede acceso a su cola, búsquedas y transporte. Un botón de comando individual solo ejecuta sus parámetros guardados. Las páginas de la cuadrícula comparten los permisos del tablero.
 
 El adaptador de Sonora procede del [ejemplo de TikTools](https://github.com/RemakeLive/plugins-example-tiktools/tree/96c25a600adcfa89dceb4d8eee11e3a76a494de8/plugins/sonora) bajo [licencia MIT](../plugins/sonora/LICENSE). No hace falta ejecutar TikTools junto con Next Desk.
+
+### Serein
+
+![Pantalla de Serein con datos de llamada simulados](serein.png)
+
+El [menú de Serein](https://github.com/ViceVerse-cz/Serein/blob/cba7149f9544499ae88182176337b048e37767ec/crates/platform/src/tray.rs) agrupa dos casillas de voz y la operación de desconexión entre separadores. El adaptador Linux identifica la bandeja `serein` y comprueba la estructura antes de usar las casillas. Recupera el estado de la llamada a partir de la disponibilidad de desconexión. No solicita etiquetas de cuenta ni de canal. Solo permite cambiar el micrófono, la escucha y mostrar la ventana. Si falta la bandeja o el formato es incompatible, se conserva la sección de volumen general.
 
 ## Qué conviene compartir en Remake UI
 

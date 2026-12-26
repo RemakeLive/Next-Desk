@@ -17,16 +17,36 @@ La vista normal dedica toda la pantalla a la cuadrícula. Abre **Ajustes → Pan
 - **Panel** permite añadir botones, navegar por páginas, cambiar el idioma e importar o exportar JSON. La importación abre un borrador. Al cancelar se conserva el diseño anterior.
 - **Atajos de teclado** asigna `1234`, `QWER` y `ASDF` a las doce primeras posiciones. **Mostrar teclas** activa las etiquetas. Estas preferencias son locales a cada navegador.
 - **Buscar en el panel** o Ctrl+K (⌘K en macOS) localiza páginas y botones sin ejecutar la acción. Al añadir un botón, puedes buscar en ambos idiomas, filtrar por plugin y guardar favoritas. El buscador reconoce términos sin tildes y errores de una letra en palabras largas.
-- En edición, **+ Página** crea una página. Para mover un botón entre páginas, cambia su **Ubicación**. También puedes asignar **Abrir página** y **Atrás** a la cuadrícula.
+- En edición, **+ Página** crea una página. Para mover un botón entre páginas, cambia su **Ubicación**. También puedes asignar **Abrir carpeta o página** y **Atrás** a la cuadrícula.
 
 ![Selector de acciones con búsqueda y favoritos](docs/picker.png)
 
+## Carpetas y pantallas
+
+En la plantilla inicial, **Multimedia** agrupa las teclas de reproducción y volumen. **Sonora**, **Serein** y **Monitor** abren sus pantallas desde la cuadrícula. La tecla **Atrás** vuelve al nivel anterior. También sirven los controles de navegación del navegador. Recargar conserva la carpeta o pantalla abierta.
+
+![Carpeta Multimedia con controles de reproducción, volumen y acceso a plugins](docs/media.png)
+
+En el ordenador, entra en edición con Ctrl+E, con **Ajustes → Editar panel** o con el botón derecho sobre una tecla.
+
+- **Nueva carpeta → Botones** agrupa las teclas seleccionadas en su orden actual. Puedes empezar con la carpeta vacía. Usa el icono de carpeta abierta en la esquina para entrar sin salir del editor y crear otra dentro.
+- Arrastra al centro de una carpeta para mover un botón dentro. Suelta sobre el borde para reordenarlo. También puedes elegir la ubicación en el editor del botón.
+- **Nueva carpeta → Pantalla** coloca una vista Vue del plugin elegido en la cuadrícula. Puedes personalizar nombre y color. Para pantallas con parámetros usa **Añadir botón** y elige la acción del plugin.
+- **Desagrupar y conservar botones** devuelve el contenido al nivel superior cuando hay sitio y la carpeta tiene un único enlace. Eliminar solo el enlace deja la página disponible desde sus pestañas de edición.
+
+Termina con **Guardar**. Los paneles guardados conservan su distribución al actualizar. Puedes importar la [plantilla inicial](plugins/default.json) como borrador desde **Ajustes → Panel**.
+
+### Importar WebDeck v2
+
+En **Importar como borrador**, elige un JSON con `schema_version: 2` y `layout.folders`. Revisa la lista de omisiones antes de abrir el borrador. Se convierten las carpetas, sus enlaces, Ajustes, pantalla completa, recarga, volver, huecos, métricas compatibles, reproducción, silencio de salida, ajustes de volumen de cinco puntos y enlaces HTTP(S). Los colores oscuros se adaptan al fondo de la cuadrícula. Los scripts, credenciales y ajustes de red se quedan fuera. Antes de sustituir un panel propio conviene exportarlo.
+
 ## Plugins
 
-Desde **Ajustes → Plugins** puedes abrir las páginas instaladas o recargar los manifiestos. Los siete directorios que se distribuyen son `workspace`, `tools`, `audio`, `monitor`, `color`, `obs` y `sonora`. Las vistas también se pueden asignar a teclas.
+**Ajustes → Plugins** muestra el catálogo y recarga los manifiestos. Las pantallas se abren desde los botones del panel. Se distribuyen ocho paquetes en `plugins/`.
 
+- **Serein** muestra el estado de la llamada, el micrófono y la escucha cuando está activa la bandeja de Serein en Linux con `busctl`. Puedes alternar ambos controles y mostrar la ventana. Las teclas inferiores regulan el sonido general del equipo en Linux, Windows y macOS. Si compartes esta pantalla con un móvil, también podrá reactivar el micrófono de Serein.
 - **Sonora** controla la reproducción, filtra la cola y busca canciones, listas, álbumes o artistas. Elige un resultado concreto para reproducir ahora, poner a continuación o añadir a la cola. **Abrir búsqueda guardada** muestra resultados sin iniciar la reproducción. Requiere Sonora en el equipo con el protocolo 2. Puedes indicar un socket alternativo con `SONORA_SOCKET`.
-- **Monitor del sistema** muestra las métricas del equipo. También hay botones individuales de CPU, memoria, disco de usuario, datos enviados y recibidos, y reloj. Los totales de red suman las interfaces del equipo, incluidas las virtuales. El espacio de disco se actualiza cada diez segundos.
+- **Monitor del sistema** muestra las métricas del equipo. También hay botones individuales de CPU, memoria, disco de usuario, datos enviados y recibidos, y reloj. Los totales de red suman las interfaces del equipo, incluidas las virtuales. El espacio de disco se actualiza cada diez segundos. En Linux las métricas de GPU y VRAM dependen de los contadores disponibles en el controlador DRM. Un guion indica que el dato está ausente.
 - **OBS Studio** ofrece 14 acciones en el editor. Para habilitarlas, activa el servidor [OBS WebSocket v5](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md) y configura `NEXT_DESK_OBS_PORT` en el entorno de Next Desk antes de iniciarlo. Si OBS requiere autenticación, proporciona también `NEXT_DESK_OBS_PASSWORD`. La conexión es local y la contraseña queda fuera del tablero.
 
 **Los móviles vinculados pueden ejecutar todos los botones guardados**, incluso iniciar una transmisión si añades ese comando. Guarda un botón de Sonora con la acción **Abrir reproductor** para dar acceso a toda la página o elige un único comando para limitarlo a lo configurado.

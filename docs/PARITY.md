@@ -4,8 +4,8 @@ La referencia son los **63 comandos** de [commands.json de WebDeck](https://gith
 
 | Grupo original | Entradas | Qué se puede hacer en Next Desk | Diferencias y pendientes |
 | --- | ---: | --- | --- |
-| WebDeck | 4 | Pantalla completa, recarga, abrir página y abrir ajustes. Hay pestañas de edición, navegación atrás y una tecla Ajustes protegida en cada página. | Las carpetas se representan mediante enlaces a páginas. No se importa la configuración de WebDeck. |
-| Indicadores | 5 | CPU, memoria, disco de la carpeta de usuario y tráfico acumulado en botones o en la página del monitor. Incluye historial de CPU y tiempo encendido. | GPU, selección de otra unidad y selección de unidades de medida por botón. |
+| WebDeck | 4 | Pantalla completa, recarga, abrir página y abrir ajustes. Hay pestañas de edición, navegación atrás y una tecla Ajustes protegida en cada página. | Agrupación, anidación y pantallas de plugins desde la cuadrícula. Se importa el diseño v2 con revisión de omisiones. Se excluyen credenciales y ajustes del servidor. |
+| Indicadores | 5 | CPU, memoria, disco de la carpeta de usuario y tráfico acumulado en botones o en la página del monitor. Incluye historial de CPU, tiempo encendido y GPU y VRAM en Linux con controladores compatibles. | GPU en otros sistemas, selección de otra unidad y selección de unidades de medida por botón. |
 | Sistema | 17 | Volumen general, silencio, anterior, siguiente, reproducir o pausar y enlaces HTTP(S). | El enlace se abre en el dispositivo que lo pulsa. Faltan volumen por aplicación, apertura de programas y directorios, bloqueo, apagado, reinicio, suspensión, hibernación, salvapantallas, reinicio de Explorer, cierre forzado, terminar o reiniciar procesos, Python y batch. |
 | Texto | 9 | Copiar texto configurado al portapapeles del navegador si tiene permiso. | Sigue pendiente el control del teclado y portapapeles del anfitrión, incluida la selección, escritura con o sin Enter, pegado, corte, historial, limpieza y reconocimiento de voz. |
 | Utilidades | 1 | Selector de color del navegador, lectura HEX y RGB. También se pueden definir colores personalizados por botón. | El cuentagotas depende del navegador. |
@@ -15,7 +15,7 @@ La referencia son los **63 comandos** de [commands.json de WebDeck](https://gith
 
 ## Panel y extensiones
 
-- La cuadrícula admite 16 páginas, hasta 32 botones por página y de dos a ocho columnas de escritorio. Permite huecos, símbolos, duplicación, orden por arrastre o teclado y traslado entre páginas. La portada ocupa la primera posición.
+- La cuadrícula admite 16 páginas, hasta 32 botones por página y de dos a ocho columnas de escritorio. Permite huecos, símbolos, duplicación, orden por arrastre o teclado y traslado entre páginas. La portada ocupa la primera posición. Las carpetas reutilizan las páginas y permiten agrupar, arrastrar y desagrupar botones.
 - Los botones de reloj, contador y temporizador conviven con acciones nativas. Los nombres que escribe el usuario se conservan al cambiar el idioma.
 - Una copia JSON de Next Desk se abre como borrador. Se admiten paneles anteriores con solo `title` y `pads`. Quedan pendientes perfiles simultáneos, historial de versiones, fondos e imágenes subidas por el usuario.
 - Los [plugins incluidos](PLUGINS.md) pueden registrar comandos, esquemas, traducciones y una página Vue. El anfitrión admite recarga en caliente de directorios de confianza. El gestor de actualizaciones y las dependencias entre plugins siguen pendientes.

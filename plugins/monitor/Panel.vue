@@ -42,6 +42,10 @@ onUnmounted(() => clearInterval(interval))
       <section class="cpu">
         <h2>CPU</h2>
         <strong>{{ sample.cpu }}%</strong>
+        <p v-if="sample.gpu != null || sample.vram != null">
+          GPU {{ sample.gpu == null ? '—' : sample.gpu + '%' }} · VRAM
+          {{ sample.vram == null ? '—' : sample.vram + '%' }}
+        </p>
         <div class="history flex items-end gap-1">
           <i
             v-for="(v, index) of history"

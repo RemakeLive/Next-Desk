@@ -144,7 +144,7 @@ export function readout(pad: Pad, value: number | undefined, now: number) {
     const i = Math.min(4, Math.floor(Math.log2(Math.max(1, value)) / 10))
     return Number((value / 1024 ** i).toFixed(1)) + ['B', 'K', 'M', 'G', 'T'][i]
   }
-  if (spec?.format === 'percent') return (value ?? '–') + '%'
+  if (spec?.format === 'percent') return value === undefined ? '—' : value + '%'
   if (handler(pad) === 'clock') return new Date(now).toTimeString().slice(0, 5)
   if (handler(pad) === 'counter') return String(value ?? 0)
   if (handler(pad) === 'timer')

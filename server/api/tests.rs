@@ -56,7 +56,7 @@ async fn pairing_permissions_and_revocation() {
     assert_eq!(call(LAN, "PUT", "desk", json!({}), token).await.0, 403);
     assert_eq!(call(LAN, "POST", "reload", json!({}), token).await.0, 403);
     assert_eq!(
-        call(LAN, "POST", "panel", json!({"plugin":"sonora"}), token)
+        call(LAN, "POST", "panel", json!({"plugin":"color"}), token)
             .await
             .0,
         403
@@ -66,6 +66,26 @@ async fn pairing_permissions_and_revocation() {
     let (status, mobile) = call(LAN, "GET", "desk", Value::Null, token).await;
     assert_eq!(status, 200);
     assert_eq!(mobile["host"], false);
+    assert_eq!(
+        call(LAN, "POST", "panel", json!({"plugin":"serein"}), token)
+            .await
+            .0,
+        200
+    );
+    for command in ["sonora.play", "native.mic", "serein.restart"] {
+        assert_eq!(
+            call(
+                LAN,
+                "POST",
+                "plugin",
+                json!({"revision":0,"id":"serein","command":command,"args":{}}),
+                token
+            )
+            .await
+            .0,
+            400
+        );
+    }
     assert_eq!(
         call(
             LAN,
@@ -193,6 +213,11 @@ async fn pages_and_legacy_boards() {
             "",
         )
     };
+    board["pads"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|p| p["action"] != "page");
+    board["pages"] = json!([]);
     let (status, result) = put(board.clone(), 0).await;
     assert_eq!(status, 200);
     assert_eq!(result["board"]["columns"], 4);

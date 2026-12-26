@@ -722,3 +722,36 @@ code {
   outline: 3px solid var(--accent);
   outline-offset: -3px;
 }
+.folder-count,
+.screen-mark {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  opacity: 0.78;
+  color: var(--tone);
+}
+.folder-count {
+  font-size: 14px;
+  font-weight: 650;
+  border-radius: 8px;
+  background: #0003;
+  padding: 3px 8px;
+}
+.editing .folder-count {
+  top: auto;
+  bottom: 10px;
+}
+.pads .enter-folder {
+  top: 6px;
+  right: 6px;
+  min-height: 34px;
+  width: 34px;
+}
+@media (max-width: 640px), (max-height: 515px) {
+  .folder-count,
+  .screen-mark {
+    right: 5px;
+    top: 5px;
+    font-size: 11px;
+  }
+}

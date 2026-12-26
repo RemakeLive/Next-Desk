@@ -89,6 +89,36 @@
         "es": "Indicador del equipo en tiempo real",
         "en": "Live host indicator"
       }
+    },
+    {
+      "id": "gpu",
+      "handler": "metric.gpu",
+      "icon": "Gpu",
+      "title": {
+        "es": "Uso de GPU",
+        "en": "GPU usage"
+      },
+      "keywords": "grafica graphics gpu vram video",
+      "format": "percent",
+      "description": {
+        "es": "Depende del controlador gráfico en Linux",
+        "en": "Requires Linux graphics driver support"
+      }
+    },
+    {
+      "id": "vram",
+      "handler": "metric.vram",
+      "icon": "Gpu",
+      "title": {
+        "es": "Memoria gráfica",
+        "en": "Graphics memory"
+      },
+      "keywords": "grafica graphics gpu vram video",
+      "format": "percent",
+      "description": {
+        "es": "Depende del controlador gráfico en Linux",
+        "en": "Requires Linux graphics driver support"
+      }
     }
   ],
   "fields": {},

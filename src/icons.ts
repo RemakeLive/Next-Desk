@@ -1,11 +1,13 @@
 import {
   Puzzle,
+  Headset,
   Palette,
   Settings,
   HardDrive,
   ArrowDownToLine,
   ArrowUpFromLine,
   Cpu,
+  Gpu,
   MemoryStick,
   Video,
   Activity,
@@ -30,12 +32,14 @@ import {
 } from '@lucide/vue'
 const icons: Record<string, typeof Puzzle> = {
   Puzzle,
+  Headset,
   Palette,
   Settings,
   HardDrive,
   ArrowDownToLine,
   ArrowUpFromLine,
   Cpu,
+  Gpu,
   MemoryStick,
   Video,
   Activity,

@@ -4,7 +4,10 @@ export function useReorder(
   pads: ComputedRef<Pad[]>,
   enabled: () => boolean,
   commit: (next: Pad[]) => void,
+  into: (item: Pad, target: Pad) => void,
+  isFolder: (target: Pad) => boolean,
 ) {
+  const inside = ref(false)
   const start = ref(-1),
     target = ref(-1)
   let pointer = -1,
@@ -35,10 +38,21 @@ export function useReorder(
       .elementFromPoint(e.clientX, e.clientY)
       ?.closest<HTMLElement>('[data-index]')
     target.value = cell ? Number(cell.dataset.index) : -1
+    const bounds = cell?.getBoundingClientRect()
+    inside.value =
+      !!bounds &&
+      target.value !== start.value &&
+      isFolder(pads.value[target.value]) &&
+      Math.abs(e.clientX - bounds.left - bounds.width / 2) < bounds.width * 0.32 &&
+      Math.abs(e.clientY - bounds.top - bounds.height / 2) < bounds.height * 0.32
   }
   function finish(e: PointerEvent) {
     if (e.pointerId !== pointer) return
-    if (e.type === 'pointerup' && dragged) move(start.value, target.value)
+    if (e.type === 'pointerup' && dragged && enabled()) {
+      if (inside.value) into(pads.value[start.value], pads.value[target.value])
+      else move(start.value, target.value)
+    }
+    inside.value = false
     start.value = -1
     target.value = -1
     pointer = -1
@@ -51,5 +65,5 @@ export function useReorder(
       dragged = false
     }
   }
-  return { start, target, down, over, finish, click, move }
+  return { start, target, inside, down, over, finish, click, move }
 }

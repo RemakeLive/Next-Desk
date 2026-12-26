@@ -16,7 +16,11 @@ const props = defineProps<{
   pages: { value: string; label: string }[]
   page: string
 }>()
-const emit = defineEmits<{ close: []; apply: [pads: Pad[], move?: { id: string; pad: Pad }] }>()
+const emit = defineEmits<{
+  unpack: []
+  close: []
+  apply: [pads: Pad[], move?: { id: string; pad: Pad }]
+}>()
 const original = props.pads[props.index]
 const item = ref<Pad>(
   original
@@ -170,6 +174,19 @@ function apply(duplicate = false) {
           }}<Search class="ml-auto" :size="18" />
         </button>
       </div>
+      <Button
+        type="button"
+        class="subtle"
+        v-if="
+          original &&
+          def.handler === 'page' &&
+          original.value !== 'home' &&
+          original.action === item.action &&
+          original.value === item.value
+        "
+        @click="emit('unpack')"
+        >{{ tr('Desagrupar y conservar botones', 'Ungroup and keep buttons') }}</Button
+      >
       <label v-if="def.handler === 'page'"
         >{{ tr('Página de destino', 'Destination page')
         }}<select v-model="item.value">

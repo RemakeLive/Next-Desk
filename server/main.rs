@@ -4,6 +4,7 @@ mod controls;
 mod metrics;
 mod obs;
 mod plugins;
+mod serein;
 mod sonora;
 
 use axum::{

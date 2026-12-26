@@ -16,6 +16,8 @@ pub enum Request {
     Sonora(Value),
     Obs(Value),
     Monitor,
+    Serein(crate::serein::Command),
+    Native(crate::controls::Action),
 }
 
 #[derive(Default)]
@@ -147,6 +149,7 @@ impl Registry {
                 serde_json::from_value::<crate::controls::Action>(json!(op))
                     .map_err(|_| INVALID)?;
             } else if !(sonora::supports(h)
+                || crate::serein::Command::parse(h).is_some()
                 || matches!(
                     h,
                     "obs.rpc"
@@ -162,6 +165,8 @@ impl Registry {
                         | "link"
                         | "copy"
                         | "metric.cpu"
+                        | "metric.gpu"
+                        | "metric.vram"
                         | "metric.ram"
                         | "metric.disk"
                         | "metric.upload"
@@ -267,6 +272,14 @@ impl Registry {
             "obs.rpc" => Ok(Request::Obs(
                 json!({"requestType":entry["rpc"],"requestData":args,"requestId":"next-desk"}),
             )),
+            h if h.starts_with("serein.") && args == &json!({}) => crate::serein::Command::parse(h)
+                .map(Request::Serein)
+                .ok_or(INVALID),
+            h if scope.is_some() && h.starts_with("native.") && args == &json!({}) => {
+                serde_json::from_value(json!(&h[7..]))
+                    .map(Request::Native)
+                    .map_err(|_| INVALID)
+            }
             "monitor.read" if args == &json!({}) => Ok(Request::Monitor),
             _ => Err(INVALID),
         }
@@ -306,8 +319,16 @@ fn validate_fields(manifest: &Value, entry: &Value, args: &Value) -> Check<()> {
     }
     Ok(())
 }
-pub async fn execute(req: Request) -> Result<Value, &'static str> {
+pub async fn execute(
+    req: Request,
+    device: Option<&mut crate::controls::Device>,
+) -> Result<Value, &'static str> {
     match req {
+        Request::Serein(op) => crate::serein::execute(op).await,
+        Request::Native(action) => {
+            device.ok_or(INVALID)?.execute(action).await?;
+            Ok(json!({}))
+        }
         Request::Sonora(body) => sonora::execute(body).await,
         Request::Obs(body) => crate::obs::execute(body).await,
         Request::Monitor => tokio::task::spawn_blocking(|| crate::metrics::metrics(true, true))
