@@ -1,0 +1,35 @@
+{
+  "name": "@remakelive/next-desk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "start": "node server/main.ts",
+    "lan": "node server/main.ts --lan",
+    "check": "tsc --noEmit && vize check \"src/**/*.vue\"",
+    "test": "node --test tests/*.test.ts",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@lucide/vue": "1.96.0",
+    "@remakelive/ui": "https://github.com/RemakeLive/remake-ui/releases/download/v0.5.0-dev.8/remakelive-ui-0.5.0-dev.8.tgz",
+    "qrcode": "1.5.4",
+    "vue": "3.5.48"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "24.13.3",
+    "@types/qrcode": "1.5.6",
+    "@vizejs/vite-plugin": "0.928.0",
+    "@windrust/wasm": "https://github.com/RemakeLive/windrust/releases/download/v0.2.0/windrust-wasm-0.2.0.tgz",
+    "prettier": "3.9.9",
+    "typescript": "7.0.2",
+    "vite": "8.4.4",
+    "vize": "0.928.0"
+  }
+}
