@@ -362,10 +362,11 @@ test('action finder ranks aliases, tolerates typos, filters by plugin and rememb
   await expect(dialog.getByRole('option').first()).toContainText('Silenciar micrófono')
   await search.fill('obs grabacion')
   await expect(dialog.getByRole('option')).toHaveCount(6)
-  await dialog.getByRole('button', { name: 'OBS Studio', exact: true }).click()
+  await dialog.getByRole('tab', { name: 'Plugins', exact: true }).click()
+  await dialog.getByRole('option', { name: 'OBS Studio', exact: true }).click()
   await dialog.getByRole('button', { name: 'Favorita Iniciar grabación' }).click()
   await page.screenshot({ path: info.outputPath('picker.png') })
-  await dialog.getByRole('button', { name: 'Favoritas', exact: true }).click()
+  await dialog.getByRole('tab', { name: 'Favoritas', exact: true }).click()
   await expect(dialog.getByRole('option')).toHaveCount(1)
   await search.press('Enter')
   await expect(dialog.getByRole('button', { name: 'Cambiar acción' })).toContainText(
@@ -644,7 +645,7 @@ test('group, drop into a folder, nest, and unpack while preserving the original 
   await dialog.getByRole('checkbox', { name: 'Silenciar' }).check()
   await dialog.getByRole('checkbox', { name: 'Volumen −' }).check()
   await button('Crear carpeta · 2').click()
-  await page.getByRole('tab', { name: 'Mi escritorio' }).click()
+  await page.getByRole('combobox', { name: 'Cambiar página' }).selectOption('home')
   await button('Guardar').click()
   await page.reload()
   await button('Voz').click()
@@ -746,11 +747,11 @@ test('desktop fields capture shortcuts, search installed apps and save a volume 
   await expect(dialog.getByLabel('Combinación')).toHaveValue('ctrl+shift+K')
   await save()
   await pick('@launcher abrir')
-  await dialog.getByRole('searchbox').fill('codigo')
-  await dialog.getByRole('button', { name: /Editor de código/ }).click()
+  await dialog.getByRole('combobox', { name: 'Aplicación instalada' }).fill('codigo')
+  await dialog.getByRole('option', { name: /Editor de código/ }).click()
   await save()
   await pick('@mixer volumen -subir -bajar -silenciar -mezclador')
-  await dialog.getByRole('button', { name: /Player/ }).click()
+  await dialog.getByRole('option', { name: /Player/ }).click()
   await dialog.getByRole('slider').fill('63')
   await save()
   const response = await request.get('/api/desk', { headers: { 'X-Next-Desk': '1' } })
@@ -848,4 +849,78 @@ test('web manager reviews, installs, toggles and removes a trusted Vue package',
   await expect(toggle).toHaveCount(0, { timeout: 15000 })
   await page.getByRole('switch', { name: 'Monitor del sistema' }).click()
   await expect(page.getByRole('alert')).toContainText('no es compatible')
+})
+
+test('mobile editor and search fit narrow screens, keyboard height and long page names', async ({
+  page,
+}, info) => {
+  test.setTimeout(60000)
+  await page.setViewportSize({ width: 338, height: 904 })
+  await page.goto('/')
+  await settings(page)
+  await page.getByRole('button', { name: 'Editar panel' }).click()
+  const pages = page.getByRole('combobox', { name: 'Cambiar página' })
+  await expect(
+    page.getByRole('button', { name: 'Cancelar', exact: true }).locator('svg'),
+  ).toBeVisible()
+  await pages.selectOption('media-controls')
+  await page.getByLabel('Nombre del panel').fill('Una carpeta con un nombre largo para móvil')
+  const tools = page.getByRole('button', { name: 'Opciones de página' })
+  await tools.click()
+  await expect(page.getByLabel('Columnas')).toBeVisible()
+  const fits = async (selector: string) => {
+    const over = await page
+      .locator(selector)
+      .evaluateAll((nodes) =>
+        nodes
+          .filter(
+            (n) =>
+              n.scrollWidth > n.clientWidth + 1 ||
+              n.getBoundingClientRect().right > innerWidth + 1 ||
+              n.getBoundingClientRect().left < -1,
+          )
+          .map((n) => n.className),
+      )
+    expect(over, selector).toEqual([])
+  }
+  for (const width of [320, 338, 390, 640, 845, 970]) {
+    await page.setViewportSize({ width, height: 780 })
+    await fits('.workspace,.top,.pagebar,.page-tools')
+  }
+  await page.setViewportSize({ width: 338, height: 904 })
+  await tools.click()
+  await pages.selectOption('home')
+  await page.screenshot({ path: info.outputPath('mobile-edit.png') })
+  await page.getByRole('button', { name: 'Añadir botón' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('tab')).toHaveText(['Todas', 'Favoritas', 'Recientes', 'Plugins'])
+  for (const [width, height] of [
+    [320, 568],
+    [338, 395],
+    [390, 844],
+    [844, 350],
+    [867, 915],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await fits('dialog,.finder,.finder .base-tabs__list,.matches,.desk-search')
+    await expect(dialog.getByRole('option').first()).toBeInViewport()
+    await expect(dialog.getByRole('tab', { name: 'Plugins' })).toBeInViewport()
+  }
+  await page.setViewportSize({ width: 338, height: 904 })
+  await page.screenshot({ path: info.outputPath('mobile-choose.png') })
+  await dialog.getByRole('tab', { name: 'Plugins' }).click()
+  await expect(dialog.getByRole('option', { name: 'OBS Studio' })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('mobile-plugins.png') })
+  await dialog.getByRole('option', { name: 'OBS Studio' }).click()
+  await expect(dialog.getByRole('option')).toHaveCount(14)
+  await dialog.getByRole('button', { name: 'Volver a plugins' }).click()
+  await dialog.getByRole('tab', { name: 'Todas' }).click()
+  await dialog.getByRole('combobox').fill('micrfono')
+  await dialog.getByRole('combobox').press('Enter')
+  await expect(dialog.getByRole('button', { name: 'Cambiar acción' })).toContainText(
+    'Silenciar micrófono',
+  )
+  await dialog.getByRole('button', { name: 'Cambiar acción' }).click()
+  await dialog.getByRole('tab', { name: 'Recientes' }).click()
+  await expect(dialog.getByRole('option').first()).toContainText('Silenciar micrófono')
 })

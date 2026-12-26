@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import SearchBox from './SearchBox.vue'
+import { ref, computed, onMounted, watch, nextTick, useId } from 'vue'
 import { type Field, language, tr } from './registry.ts'
 import { Keyboard, RefreshCw, Check } from '@lucide/vue'
 import { record } from './chord.ts'
@@ -26,6 +27,17 @@ const filtered = computed(() =>
       .every((w) => normalize(c.name + ' ' + c.id).includes(w)),
   ),
 )
+const listId = useId(),
+  focus = ref(0),
+  list = ref<HTMLElement>()
+function move(step: number) {
+  focus.value = Math.max(0, Math.min(filtered.value.length - 1, focus.value + step))
+  nextTick(() => list.value?.children[focus.value]?.scrollIntoView({ block: 'nearest' }))
+}
+watch(filtered, () => {
+  focus.value = 0
+  if (list.value) list.value.scrollTop = 0
+})
 const selected = computed(() => choices.value.find((c) => c.id === props.modelValue))
 const label = computed(() => props.field.title[language.value])
 async function refresh() {
@@ -103,12 +115,15 @@ function choose(c: Choice) {
         >{{ label }} <b v-if="modelValue">· {{ selected?.name ?? modelValue }}</b></span
       >
       <div class="flex items-center gap-2">
-        <input
-          type="search"
-          :aria-label="label"
-          :placeholder="tr('Buscar aplicación', 'Find app')"
+        <SearchBox
           v-model="query"
-          @keydown.enter.prevent="filtered[0] && choose(filtered[0])"
+          :label="label"
+          :placeholder="tr('Buscar aplicación', 'Find app')"
+          :controls="listId"
+          :expanded="!loading && !!filtered.length"
+          :active="filtered[focus] ? listId + '-' + focus : undefined"
+          @move="move"
+          @choose="filtered[focus] && choose(filtered[focus])"
         />
         <button
           class="pick"
@@ -121,10 +136,22 @@ function choose(c: Choice) {
         </button>
       </div>
       <small v-if="loading">{{ tr('Buscando…', 'Searching…') }}</small>
-      <div class="app-results" v-else-if="filtered.length">
+      <div
+        class="app-results"
+        role="listbox"
+        :aria-label="label"
+        :id="listId"
+        ref="list"
+        v-else-if="filtered.length"
+      >
         <button
           type="button"
-          v-for="c in filtered"
+          v-for="(c, i) in filtered"
+          role="option"
+          :id="listId + '-' + i"
+          :class="{ highlight: focus === i }"
+          :aria-selected="modelValue === c.id"
+          @focus="focus = i"
           :key="c.id"
           :aria-pressed="modelValue === c.id"
           :title="c.id"
@@ -158,7 +185,7 @@ function choose(c: Choice) {
   overflow-y: auto;
   max-height: clamp(110px, 20dvh, 210px);
 }
-.compact-field button {
+.compact-field button:not(.desk-search button) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -170,6 +197,9 @@ function choose(c: Choice) {
   min-height: 36px;
   border-radius: 8px;
   white-space: nowrap;
+}
+.app-results .highlight {
+  background: #ffffff12;
 }
 .app-results button {
   width: 100%;

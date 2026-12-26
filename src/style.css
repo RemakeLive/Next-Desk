@@ -520,7 +520,7 @@ code {
   }
 }
 @media (max-width: 360px) {
-  .top:has(.title-input) .base-button svg,
+  .top:has(.title-input) .primary svg,
   .pads .numeric svg {
     display: none;
   }
@@ -557,18 +557,103 @@ code {
 .music {
   color: var(--accent);
 }
+.title-input,
+.top .title-input input {
+  min-width: 0;
+}
+.cancel-edit svg {
+  display: none;
+}
 .pagebar {
   min-height: 48px;
   padding: 0 4px 7px;
-  overflow-x: auto;
   flex: none;
+  flex-wrap: wrap;
 }
-.pagebar > * {
-  flex: none;
+.pagebar .page-tabs,
+.pagebar .page-jump {
+  flex: 1;
+  min-width: 0;
+}
+.page-jump {
+  display: none;
+  max-width: 360px;
+  text-overflow: ellipsis;
+  margin: 0;
+}
+.pagebar.many .page-jump {
+  display: block;
 }
 .pagebar .base-tabs__list {
   display: flex;
+  min-width: 0;
   gap: 5px;
+}
+.pagebar .base-tabs__tab {
+  min-width: 0;
+  flex-shrink: 1;
+}
+.pagebar .page-options {
+  display: none;
+}
+.pagebar .columns {
+  margin-left: auto;
+  font-size: 13px;
+}
+@media (max-width: 960px) {
+  .pagebar {
+    padding: 0 2px 7px;
+    gap: 6px;
+  }
+  .pagebar .page-tabs,
+  .pagebar .page-tools {
+    display: none;
+  }
+  .pagebar .page-jump {
+    display: block;
+    max-width: none;
+    width: 0;
+    min-height: 42px;
+    padding: 6px 8px;
+  }
+  .pagebar .page-options {
+    display: inline-flex;
+    min-height: 42px;
+    width: 42px;
+  }
+  .pagebar .page-options[aria-expanded='true'] {
+    color: var(--accent);
+  }
+  .pagebar.expanded .page-tools {
+    display: flex;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .page-tools .danger {
+    min-width: 40px;
+  }
+}
+@media (max-width: 600px) {
+  .page-command span,
+  .cancel-edit span {
+    display: none;
+  }
+  .top .cancel-edit svg {
+    display: block;
+  }
+  .pagebar .page-command,
+  .top .cancel-edit {
+    width: 42px;
+    padding: 0;
+  }
+  .top .base-button {
+    min-height: 42px;
+  }
+  .top .title-input input {
+    width: 100%;
+    font-size: 16px;
+  }
 }
 .base-tabs__tab {
   min-height: 36px;

@@ -4,6 +4,9 @@ import { Button, TextField } from '@remakelive/ui'
 import {
   Move,
   FolderPlus,
+  ListPlus,
+  SlidersHorizontal,
+  X,
   FolderOpen,
   PanelsTopLeft,
   Settings as Gear,
@@ -84,6 +87,8 @@ const tabs = computed(() => [
   { value: 'home', label: board.value?.title ?? '' },
   ...(board.value?.pages ?? []).map((p) => ({ value: p.id, label: p.title })),
 ])
+const pageTools = ref(false)
+watch([pageId, editing], () => (pageTools.value = false))
 const removing = ref(false)
 watch([pageId, editing], () => (removing.value = false))
 const { target, start, down, over, finish, click, move, inside } = useReorder(
@@ -259,33 +264,73 @@ function label(pad: Pad) {
         />
       </div>
       <div class="flex items-center gap-2">
-        <Button class="subtle" :disabled="working" @click="cancel">{{
-          tr('Cancelar', 'Cancel')
-        }}</Button>
+        <button
+          type="button"
+          class="base-button subtle cancel-edit"
+          :disabled="working"
+          :aria-label="tr('Cancelar', 'Cancel')"
+          @click="cancel"
+        >
+          <X :size="18" /><span>{{ tr('Cancelar', 'Cancel') }}</span>
+        </button>
         <Button class="primary" :disabled="working" @click="save"
           ><template #icon><Check :size="18" /></template>{{ tr('Guardar', 'Save') }}</Button
         >
       </div>
     </div>
-    <div v-if="editing" class="pagebar flex items-center gap-2">
-      <button
-        v-if="folderAction() || extensions.size"
-        class="subtle base-button"
-        @click="modal = 'folder'"
-      >
-        <FolderPlus :size="16" />{{ tr('Nueva carpeta', 'New folder') }}
-      </button>
+    <nav
+      v-if="draft"
+      class="pagebar flex items-center gap-2"
+      :class="{ expanded: pageTools, many: tabs.length > 3 }"
+      :aria-label="tr('Páginas', 'Pages')"
+    >
       <Tabs
-        v-if="tabs.length > 1"
+        v-if="tabs.length > 1 && tabs.length <= 3"
+        class="page-tabs"
         :model-value="pageId"
         :tabs="tabs"
         :label="tr('Páginas', 'Pages')"
         @update:model-value="navigate"
       />
-      <template v-if="draft">
-        <button class="subtle base-button" :disabled="tabs.length >= 16" @click="addPage">
-          <Plus :size="16" />{{ tr('Página', 'Page') }}
-        </button>
+      <select
+        class="page-jump"
+        :value="pageId"
+        :disabled="tabs.length === 1"
+        :aria-label="tr('Cambiar página', 'Switch page')"
+        @change="navigate(($event.target as HTMLSelectElement).value)"
+      >
+        <option v-for="(t, i) in tabs" :key="t.value" :value="t.value">
+          {{ i + 1 }} · {{ t.label }}
+        </option>
+      </select>
+      <button
+        v-if="folderAction() || extensions.size"
+        class="page-command subtle base-button"
+        :aria-label="tr('Nueva carpeta', 'New folder')"
+        :title="tr('Nueva carpeta', 'New folder')"
+        @click="modal = 'folder'"
+      >
+        <FolderPlus :size="18" /><span>{{ tr('Nueva carpeta', 'New folder') }}</span>
+      </button>
+      <button
+        class="page-command subtle base-button"
+        :disabled="tabs.length >= 16"
+        :aria-label="tr('Página', 'Page')"
+        :title="tr('Nueva página', 'New page')"
+        @click="addPage"
+      >
+        <ListPlus :size="19" /><span>{{ tr('Página', 'Page') }}</span>
+      </button>
+      <button
+        class="icon page-options"
+        :aria-expanded="pageTools"
+        aria-controls="page-tools"
+        :aria-label="tr('Opciones de página', 'Page options')"
+        @click="pageTools = !pageTools"
+      >
+        <component :is="pageTools ? X : SlidersHorizontal" :size="18" />
+      </button>
+      <div id="page-tools" class="page-tools flex items-center gap-2">
         <template v-if="indexPage >= 0">
           <button
             class="icon"
@@ -317,8 +362,8 @@ function label(pad: Pad) {
             <option v-for="n in [2, 3, 4, 5, 6, 7, 8]" :key="n">{{ n }}</option>
           </select></label
         >
-      </template>
-    </div>
+      </div>
+    </nav>
     <div class="console">
       <section
         class="pads flex flex-wrap"
