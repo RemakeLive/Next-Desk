@@ -3,7 +3,13 @@
   "version": 1,
   "title": {
     "es": "Sonora · Abrir reproductor",
-    "en": "Sonora · Open player"
+    "en": "Sonora · Open player",
+    "de": "Sonora · Player öffnen",
+    "fr": "Sonora · Ouvrir le lecteur",
+    "it": "Sonora · Apri lettore",
+    "ja": "Sonora · プレーヤーを開く",
+    "pt-BR": "Sonora · Abrir player",
+    "zh-CN": "Sonora · 打开播放器"
   },
   "actions": [
     {
@@ -15,11 +21,23 @@
       ],
       "title": {
         "es": "Abrir búsqueda guardada",
-        "en": "Open saved search"
+        "en": "Open saved search",
+        "de": "Gespeicherte Suche öffnen",
+        "fr": "Ouvrir une recherche enregistrée",
+        "it": "Apri ricerca salvata",
+        "ja": "保存した検索を開く",
+        "pt-BR": "Abrir busca salva",
+        "zh-CN": "打开已保存的搜索"
       },
       "description": {
         "es": "Muestra resultados para elegir antes de reproducir",
-        "en": "Show matches and choose a result before playback"
+        "en": "Show matches and choose a result before playback",
+        "de": "Treffer anzeigen und vor der Wiedergabe einen auswählen",
+        "fr": "Affiche les résultats pour choisir un titre avant la lecture",
+        "it": "Mostra i risultati per sceglierne uno prima della riproduzione",
+        "ja": "検索結果から再生する項目を選択",
+        "pt-BR": "Mostra os resultados para você escolher antes de reproduzir",
+        "zh-CN": "显示搜索结果，选择后再播放"
       },
       "keywords": "preset favorita buscar música"
     },
@@ -27,7 +45,13 @@
       "id": "sonora.play",
       "title": {
         "es": "Reproducir",
-        "en": "Play"
+        "en": "Play",
+        "de": "Abspielen",
+        "fr": "Lire",
+        "it": "Riproduci",
+        "ja": "再生",
+        "pt-BR": "Reproduzir",
+        "zh-CN": "播放"
       },
       "handler": "sonora.play",
       "keywords": "música canción pista music player canción"
@@ -36,7 +60,13 @@
       "id": "sonora.pause",
       "title": {
         "es": "Pausar",
-        "en": "Pause"
+        "en": "Pause",
+        "de": "Pause",
+        "fr": "Pause",
+        "it": "Pausa",
+        "ja": "一時停止",
+        "pt-BR": "Pausar",
+        "zh-CN": "暂停"
       },
       "handler": "sonora.pause",
       "keywords": "música canción pista music player canción"
@@ -45,7 +75,13 @@
       "id": "sonora.previous",
       "title": {
         "es": "Anterior",
-        "en": "Previous"
+        "en": "Previous",
+        "de": "Zurück",
+        "fr": "Précédent",
+        "it": "Precedente",
+        "ja": "前の曲",
+        "pt-BR": "Anterior",
+        "zh-CN": "上一首"
       },
       "handler": "sonora.previous",
       "keywords": "música canción pista music player canción"
@@ -54,7 +90,13 @@
       "id": "sonora.next",
       "title": {
         "es": "Siguiente",
-        "en": "Next"
+        "en": "Next",
+        "de": "Weiter",
+        "fr": "Suivant",
+        "it": "Successivo",
+        "ja": "次の曲",
+        "pt-BR": "Próximo",
+        "zh-CN": "下一首"
       },
       "handler": "sonora.next",
       "keywords": "música canción pista music player canción"
@@ -63,7 +105,13 @@
       "id": "sonora.search-play",
       "title": {
         "es": "Buscar y reproducir",
-        "en": "Search and play"
+        "en": "Search and play",
+        "de": "Suchen und abspielen",
+        "fr": "Rechercher et lire",
+        "it": "Cerca e riproduci",
+        "ja": "検索して再生",
+        "pt-BR": "Buscar e reproduzir",
+        "zh-CN": "搜索并播放"
       },
       "fields": [
         "text",
@@ -76,7 +124,13 @@
       "id": "sonora.search-add",
       "title": {
         "es": "Añadir a la cola",
-        "en": "Add to queue"
+        "en": "Add to queue",
+        "de": "Zur Warteschlange hinzufügen",
+        "fr": "Ajouter à la file",
+        "it": "Aggiungi alla coda",
+        "ja": "キューに追加",
+        "pt-BR": "Adicionar à fila",
+        "zh-CN": "添加到播放队列"
       },
       "fields": [
         "text",
@@ -90,7 +144,13 @@
       "id": "sonora.queue",
       "title": {
         "es": "Actualizar cola",
-        "en": "Refresh queue"
+        "en": "Refresh queue",
+        "de": "Warteschlange aktualisieren",
+        "fr": "Actualiser la file",
+        "it": "Aggiorna coda",
+        "ja": "キューを更新",
+        "pt-BR": "Atualizar fila",
+        "zh-CN": "刷新播放队列"
       },
       "internal": true,
       "handler": "sonora.queue",
@@ -100,7 +160,13 @@
       "id": "sonora.search",
       "title": {
         "es": "Buscar",
-        "en": "Search"
+        "en": "Search",
+        "de": "Suche",
+        "fr": "Recherche",
+        "it": "Ricerca",
+        "ja": "検索",
+        "pt-BR": "Busca",
+        "zh-CN": "搜索"
       },
       "handler": "sonora.search",
       "fields": [
@@ -113,7 +179,13 @@
       "id": "sonora.play-hit",
       "title": {
         "es": "Reproducir ahora",
-        "en": "Play now"
+        "en": "Play now",
+        "de": "Jetzt abspielen",
+        "fr": "Lire maintenant",
+        "it": "Riproduci ora",
+        "ja": "今すぐ再生",
+        "pt-BR": "Reproduzir agora",
+        "zh-CN": "立即播放"
       },
       "handler": "sonora.play-hit",
       "fields": [
@@ -125,7 +197,13 @@
       "id": "sonora.next-hit",
       "title": {
         "es": "Reproducir después",
-        "en": "Play next"
+        "en": "Play next",
+        "de": "Als Nächstes abspielen",
+        "fr": "Lire ensuite",
+        "it": "Riproduci subito dopo",
+        "ja": "次に再生",
+        "pt-BR": "Reproduzir em seguida",
+        "zh-CN": "下一首播放"
       },
       "handler": "sonora.next-hit",
       "fields": [
@@ -137,7 +215,13 @@
       "id": "sonora.add-hit",
       "title": {
         "es": "Añadir a la cola",
-        "en": "Add to queue"
+        "en": "Add to queue",
+        "de": "Zur Warteschlange hinzufügen",
+        "fr": "Ajouter à la file",
+        "it": "Aggiungi alla coda",
+        "ja": "キューに追加",
+        "pt-BR": "Adicionar à fila",
+        "zh-CN": "添加到播放队列"
       },
       "handler": "sonora.add-hit",
       "fields": [
@@ -151,7 +235,13 @@
       "type": "string",
       "title": {
         "es": "Búsqueda",
-        "en": "Search"
+        "en": "Search",
+        "de": "Suche",
+        "fr": "Recherche",
+        "it": "Ricerca",
+        "ja": "検索",
+        "pt-BR": "Busca",
+        "zh-CN": "搜索"
       },
       "maxLength": 300,
       "required": true
@@ -167,7 +257,13 @@
       "default": "song",
       "title": {
         "es": "Tipo",
-        "en": "Type"
+        "en": "Type",
+        "de": "Typ",
+        "fr": "Type",
+        "it": "Tipo",
+        "ja": "種類",
+        "pt-BR": "Tipo",
+        "zh-CN": "类型"
       },
       "required": true
     },
@@ -177,7 +273,13 @@
       "maximum": 10000,
       "title": {
         "es": "Posición opcional",
-        "en": "Optional position"
+        "en": "Optional position",
+        "de": "Optionale Position",
+        "fr": "Position facultative",
+        "it": "Posizione facoltativa",
+        "ja": "位置（任意）",
+        "pt-BR": "Posição opcional",
+        "zh-CN": "位置（可选）"
       }
     },
     "ticket": {
@@ -186,7 +288,13 @@
       "required": true,
       "title": {
         "es": "Resultado",
-        "en": "Result"
+        "en": "Result",
+        "de": "Ergebnis",
+        "fr": "Résultat",
+        "it": "Risultato",
+        "ja": "結果",
+        "pt-BR": "Resultado",
+        "zh-CN": "结果"
       }
     },
     "filter": {
@@ -199,136 +307,328 @@
       ],
       "title": {
         "es": "Filtrar",
-        "en": "Filter"
+        "en": "Filter",
+        "de": "Filtern",
+        "fr": "Filtrer",
+        "it": "Filtra",
+        "ja": "絞り込み",
+        "pt-BR": "Filtrar",
+        "zh-CN": "筛选"
       }
     }
   },
   "messages": {
     "queue": {
       "es": "A continuación",
-      "en": "Up next"
+      "en": "Up next",
+      "de": "Als Nächstes",
+      "fr": "À suivre",
+      "it": "A seguire",
+      "ja": "次の曲",
+      "pt-BR": "A seguir",
+      "zh-CN": "即将播放"
     },
     "empty": {
       "es": "La cola está vacía",
-      "en": "Queue is empty"
+      "en": "Queue is empty",
+      "de": "Warteschlange ist leer",
+      "fr": "La file est vide",
+      "it": "Coda vuota",
+      "ja": "キューは空です",
+      "pt-BR": "A fila está vazia",
+      "zh-CN": "播放队列为空"
     },
     "ready": {
       "es": "Sin pista en reproducción",
-      "en": "Nothing playing"
+      "en": "Nothing playing",
+      "de": "Keine Wiedergabe",
+      "fr": "Aucune lecture en cours",
+      "it": "Nessun brano in riproduzione",
+      "ja": "再生中の曲はありません",
+      "pt-BR": "Nada tocando",
+      "zh-CN": "当前没有播放歌曲"
     },
     "loading": {
       "es": "Conectando con Sonora…",
-      "en": "Connecting to Sonora…"
+      "en": "Connecting to Sonora…",
+      "de": "Verbindung mit Sonora…",
+      "fr": "Connexion à Sonora…",
+      "it": "Connessione a Sonora…",
+      "ja": "Sonoraに接続中…",
+      "pt-BR": "Conectando ao Sonora…",
+      "zh-CN": "正在连接 Sonora…"
     },
     "search": {
       "es": "Canción, artista o álbum",
-      "en": "Track, artist or album"
+      "en": "Track, artist or album",
+      "de": "Titel, Künstler oder Album",
+      "fr": "Titre, artiste ou album",
+      "it": "Brano, artista o album",
+      "ja": "曲名、アーティスト、アルバム",
+      "pt-BR": "Música, artista ou álbum",
+      "zh-CN": "歌曲、歌手或专辑"
     },
     "song": {
       "es": "Canción",
-      "en": "Song"
+      "en": "Song",
+      "de": "Titel",
+      "fr": "Morceau",
+      "it": "Brano",
+      "ja": "曲",
+      "pt-BR": "Música",
+      "zh-CN": "歌曲"
     },
     "album": {
       "es": "Álbum",
-      "en": "Album"
+      "en": "Album",
+      "de": "Album",
+      "fr": "Album",
+      "it": "Album",
+      "ja": "アルバム",
+      "pt-BR": "Álbum",
+      "zh-CN": "专辑"
     },
     "playlist": {
       "es": "Lista",
-      "en": "Playlist"
+      "en": "Playlist",
+      "de": "Playlist",
+      "fr": "Playlist",
+      "it": "Playlist",
+      "ja": "プレイリスト",
+      "pt-BR": "Playlist",
+      "zh-CN": "歌单"
     },
     "artist": {
       "es": "Artista",
-      "en": "Artist"
+      "en": "Artist",
+      "de": "Künstler",
+      "fr": "Artiste",
+      "it": "Artista",
+      "ja": "アーティスト",
+      "pt-BR": "Artista",
+      "zh-CN": "歌手"
     },
     "now": {
       "es": "En reproducción",
-      "en": "Now playing"
+      "en": "Now playing",
+      "de": "Aktuelle Wiedergabe",
+      "fr": "En cours de lecture",
+      "it": "In riproduzione",
+      "ja": "再生中",
+      "pt-BR": "Tocando agora",
+      "zh-CN": "正在播放"
     },
     "ok": {
       "es": "Orden enviada",
-      "en": "Command sent"
+      "en": "Command sent",
+      "de": "Befehl gesendet",
+      "fr": "Commande envoyée",
+      "it": "Comando inviato",
+      "ja": "コマンドを送信しました",
+      "pt-BR": "Comando enviado",
+      "zh-CN": "命令已发送"
     },
     "offline": {
       "es": "Abre Sonora en el equipo y pulsa actualizar.",
-      "en": "Open Sonora on the host and refresh."
+      "en": "Open Sonora on the host and refresh.",
+      "de": "Öffne Sonora auf dem Computer und tippe auf „Aktualisieren“.",
+      "fr": "Ouvrez Sonora sur l’ordinateur et actualisez.",
+      "it": "Apri Sonora sul computer e premi Aggiorna.",
+      "ja": "ホストでSonoraを開いて更新してください。",
+      "pt-BR": "Abra o Sonora no computador e atualize.",
+      "zh-CN": "请在主机上打开 Sonora，然后刷新。"
     },
     "all": {
       "es": "Todo",
-      "en": "All"
+      "en": "All",
+      "de": "Alle",
+      "fr": "Tout",
+      "it": "Tutte",
+      "ja": "すべて",
+      "pt-BR": "Tudo",
+      "zh-CN": "全部"
     },
     "results": {
       "es": "Resultados",
-      "en": "Results"
+      "en": "Results",
+      "de": "Ergebnisse",
+      "fr": "Résultats",
+      "it": "Risultati",
+      "ja": "検索結果",
+      "pt-BR": "Resultados",
+      "zh-CN": "搜索结果"
     },
     "searching": {
       "es": "Buscando…",
-      "en": "Searching…"
+      "en": "Searching…",
+      "de": "Suche läuft…",
+      "fr": "Recherche…",
+      "it": "Ricerca in corso…",
+      "ja": "検索中…",
+      "pt-BR": "Buscando…",
+      "zh-CN": "正在搜索…"
     },
     "nothing": {
       "es": "Sin resultados. Prueba otro título, artista o filtro.",
-      "en": "No matches. Try another title, artist or filter."
+      "en": "No matches. Try another title, artist or filter.",
+      "de": "Keine Treffer. Probiere einen anderen Titel, Künstler oder Filter.",
+      "fr": "Aucun résultat. Essayez un autre titre, artiste ou filtre.",
+      "it": "Nessun risultato. Prova un altro titolo, artista o filtro.",
+      "ja": "該当なし。別の曲名、アーティスト、絞り込み条件をお試しください。",
+      "pt-BR": "Nenhum resultado. Tente outro título, artista ou filtro.",
+      "zh-CN": "无匹配项，请尝试其他歌名、歌手或筛选条件。"
     },
     "clear": {
       "es": "Limpiar búsqueda",
-      "en": "Clear search"
+      "en": "Clear search",
+      "de": "Suche leeren",
+      "fr": "Effacer la recherche",
+      "it": "Cancella ricerca",
+      "ja": "検索をクリア",
+      "pt-BR": "Limpar busca",
+      "zh-CN": "清空搜索"
     },
     "retry": {
       "es": "Reintentar",
-      "en": "Try again"
+      "en": "Try again",
+      "de": "Erneut versuchen",
+      "fr": "Réessayer",
+      "it": "Riprova",
+      "ja": "再試行",
+      "pt-BR": "Tentar de novo",
+      "zh-CN": "重试"
     },
     "more": {
       "es": "Ver más",
-      "en": "Show more"
+      "en": "Show more",
+      "de": "Mehr anzeigen",
+      "fr": "Voir plus",
+      "it": "Mostra di più",
+      "ja": "もっと見る",
+      "pt-BR": "Ver mais",
+      "zh-CN": "显示更多"
     },
     "less": {
       "es": "Ver menos",
-      "en": "Show fewer"
+      "en": "Show fewer",
+      "de": "Weniger anzeigen",
+      "fr": "Voir moins",
+      "it": "Mostra di meno",
+      "ja": "折りたたむ",
+      "pt-BR": "Ver menos",
+      "zh-CN": "收起"
     },
     "hint": {
       "es": "Busca por título, artista, álbum o lista",
-      "en": "Search by title, artist, album or playlist"
+      "en": "Search by title, artist, album or playlist",
+      "de": "Nach Titel, Künstler, Album oder Playlist suchen",
+      "fr": "Rechercher par titre, artiste, album ou playlist",
+      "it": "Cerca per titolo, artista, album o playlist",
+      "ja": "曲名、アーティスト、アルバム、プレイリストで検索",
+      "pt-BR": "Buscar por título, artista, álbum ou playlist",
+      "zh-CN": "搜索歌名、歌手、专辑或歌单"
     },
     "queueSearch": {
       "es": "Filtrar cola",
-      "en": "Filter queue"
+      "en": "Filter queue",
+      "de": "Warteschlange filtern",
+      "fr": "Filtrer la file",
+      "it": "Filtra coda",
+      "ja": "キューを絞り込む",
+      "pt-BR": "Filtrar fila",
+      "zh-CN": "筛选播放队列"
     },
     "noQueue": {
       "es": "Ninguna pista coincide",
-      "en": "No matching tracks"
+      "en": "No matching tracks",
+      "de": "Keine passenden Titel",
+      "fr": "Aucune piste trouvée",
+      "it": "Nessun brano corrispondente",
+      "ja": "一致する曲はありません",
+      "pt-BR": "Nenhuma faixa encontrada",
+      "zh-CN": "没有匹配的歌曲"
     },
     "short": {
       "es": "Escribe al menos dos caracteres",
-      "en": "Enter at least two characters"
+      "en": "Enter at least two characters",
+      "de": "Gib mindestens zwei Zeichen ein",
+      "fr": "Saisissez au moins deux caractères",
+      "it": "Inserisci almeno due caratteri",
+      "ja": "2文字以上入力してください",
+      "pt-BR": "Digite pelo menos dois caracteres",
+      "zh-CN": "请至少输入两个字符"
     },
     "added": {
       "es": "Añadido a la cola",
-      "en": "Added to queue"
+      "en": "Added to queue",
+      "de": "Zur Warteschlange hinzugefügt",
+      "fr": "Ajouté à la file",
+      "it": "Aggiunto alla coda",
+      "ja": "キューに追加しました",
+      "pt-BR": "Adicionado à fila",
+      "zh-CN": "已添加到播放队列"
     },
     "playing": {
       "es": "Reproduciendo",
-      "en": "Playing"
+      "en": "Playing",
+      "de": "Wiedergabe läuft",
+      "fr": "Lecture en cours",
+      "it": "In riproduzione",
+      "ja": "再生中",
+      "pt-BR": "Reproduzindo",
+      "zh-CN": "正在播放"
     },
     "after": {
       "es": "Se reproducirá después",
-      "en": "Playing next"
+      "en": "Playing next",
+      "de": "Wird als Nächstes gespielt",
+      "fr": "Prochaine lecture",
+      "it": "In riproduzione subito dopo",
+      "ja": "次に再生します",
+      "pt-BR": "Vai tocar em seguida",
+      "zh-CN": "已设为下一首"
     },
     "unavailable": {
       "es": "Sin enlace disponible",
-      "en": "No link available"
+      "en": "No link available",
+      "de": "Kein Link verfügbar",
+      "fr": "Aucun lien disponible",
+      "it": "Nessun link disponibile",
+      "ja": "リンクがありません",
+      "pt-BR": "Nenhum link disponível",
+      "zh-CN": "无可用链接"
     }
   },
   "panel": true,
   "icon": "Music",
   "shortcut": {
     "es": "Sonora",
-    "en": "Sonora"
+    "en": "Sonora",
+    "de": "Sonora",
+    "fr": "Sonora",
+    "it": "Sonora",
+    "ja": "Sonora",
+    "pt-BR": "Sonora",
+    "zh-CN": "Sonora"
   },
   "description": {
     "es": "Busca música y administra la cola del reproductor",
-    "en": "Search music and manage the player queue"
+    "en": "Search music and manage the player queue",
+    "de": "Musik suchen und Warteschlange verwalten",
+    "fr": "Recherchez de la musique et gérez la file de lecture",
+    "it": "Cerca musica e gestisci la coda del lettore",
+    "ja": "音楽を検索して再生キューを管理",
+    "pt-BR": "Busque músicas e gerencie a fila de reprodução",
+    "zh-CN": "搜索音乐并管理播放队列"
   },
   "notice": {
     "es": "Requiere Sonora en el equipo. La página completa da a los móviles acceso a búsquedas y cola.",
-    "en": "Requires Sonora on the host. The full page gives paired phones access to search and queue."
+    "en": "Requires Sonora on the host. The full page gives paired phones access to search and queue.",
+    "de": "Erfordert Sonora auf dem Computer. Die Vollansicht gibt gekoppelten Handys Zugriff auf Suche und Warteschlange.",
+    "fr": "Nécessite Sonora sur l’ordinateur. La page complète permet aux téléphones associés de rechercher des titres et de gérer la file.",
+    "it": "Richiede Sonora sul computer. La pagina completa consente ai telefoni associati di accedere alla ricerca e alla coda.",
+    "ja": "ホストにSonoraが必要です。全画面版ではペアリング済みのスマホから検索やキューの操作ができます。",
+    "pt-BR": "Requer o Sonora no computador. A página completa permite que os celulares pareados façam buscas e gerenciem a fila.",
+    "zh-CN": "主机需要运行 Sonora。使用完整页面时，已配对的手机可以搜索音乐并管理播放队列。"
   }
 }

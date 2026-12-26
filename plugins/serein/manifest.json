@@ -5,70 +5,166 @@
   "icon": "Headset",
   "title": {
     "es": "Serein",
-    "en": "Serein"
+    "en": "Serein",
+    "de": "Serein",
+    "fr": "Serein",
+    "it": "Serein",
+    "ja": "Serein",
+    "pt-BR": "Serein",
+    "zh-CN": "Serein"
   },
   "keywords": "discord llamada auriculares silenciar voz voice chat headphones mute deafen",
   "description": {
     "es": "Controles de voz y sonido del equipo",
-    "en": "Voice and system audio controls"
+    "en": "Voice and system audio controls",
+    "de": "Sprach- und Systemtonsteuerung",
+    "fr": "Réglages de la voix et du son du système",
+    "it": "Controlli voce e audio di sistema",
+    "ja": "通話とシステム音声の操作",
+    "pt-BR": "Controles de voz e som do sistema",
+    "zh-CN": "语音和系统音频控制"
   },
   "notice": {
     "es": "Los controles de llamada requieren la bandeja de Serein en Linux. Los controles del equipo afectan a todas las aplicaciones.",
-    "en": "Call controls require the Linux Serein tray. System controls affect all apps."
+    "en": "Call controls require the Linux Serein tray. System controls affect all apps.",
+    "de": "Die Anrufsteuerung benötigt das Serein-Symbol im Linux-Infobereich. Änderungen am Systemton betreffen alle Apps.",
+    "fr": "Les commandes d’appel nécessitent l’icône de Serein dans la zone de notification de Linux. Les commandes système affectent toutes les applis.",
+    "it": "I controlli delle chiamate richiedono l’icona di Serein nell’area di notifica di Linux. I controlli di sistema agiscono su tutte le app.",
+    "ja": "通話の操作にはLinux版Sereinのトレイアイコンが必要です。システム音声の操作はすべてのアプリに影響します。",
+    "pt-BR": "Os controles de chamada exigem o ícone do Serein na bandeja do Linux. Os controles do sistema afetam todos os apps.",
+    "zh-CN": "通话控制需要 Linux 版 Serein 的托盘图标。系统音频控制会影响所有应用。"
   },
   "fields": {},
   "messages": {
     "connected": {
       "es": "En llamada",
-      "en": "In a call"
+      "en": "In a call",
+      "de": "Im Gespräch",
+      "fr": "En appel",
+      "it": "In chiamata",
+      "ja": "通話中",
+      "pt-BR": "Em chamada",
+      "zh-CN": "通话中"
     },
     "available": {
       "es": "Fuera de llamada",
-      "en": "Not in a call"
+      "en": "Not in a call",
+      "de": "Kein Gespräch",
+      "fr": "Hors appel",
+      "it": "Nessuna chiamata",
+      "ja": "通話していません",
+      "pt-BR": "Fora de chamada",
+      "zh-CN": "未在通话"
     },
     "offline": {
       "es": "Bandeja no disponible",
-      "en": "Tray unavailable"
+      "en": "Tray unavailable",
+      "de": "Infobereich nicht verfügbar",
+      "fr": "Zone de notification indisponible",
+      "it": "Area di notifica non disponibile",
+      "ja": "トレイを利用できません",
+      "pt-BR": "Bandeja indisponível",
+      "zh-CN": "托盘不可用"
     },
     "hint": {
       "es": "Abre Serein y activa su icono de bandeja en Linux para controlar la voz.",
-      "en": "Open Serein and enable its Linux tray icon to control voice."
+      "en": "Open Serein and enable its Linux tray icon to control voice.",
+      "de": "Öffne Serein und aktiviere für die Sprachsteuerung das Symbol im Linux-Infobereich.",
+      "fr": "Ouvrez Serein et activez son icône dans la zone de notification de Linux pour gérer la voix.",
+      "it": "Apri Serein e attiva l’icona nell’area di notifica di Linux per controllare la voce.",
+      "ja": "通話を操作するには、LinuxでSereinを開き、トレイアイコンを有効にしてください。",
+      "pt-BR": "Abra o Serein e ative o ícone na bandeja do Linux para controlar a voz.",
+      "zh-CN": "要控制语音，请在 Linux 上打开 Serein 并启用托盘图标。"
     },
     "platform": {
       "es": "El control de voz de Serein requiere la bandeja de Linux.",
-      "en": "Serein voice controls require the Linux system tray."
+      "en": "Serein voice controls require the Linux system tray.",
+      "de": "Die Sprachsteuerung von Serein benötigt den Linux-Infobereich.",
+      "fr": "Les réglages de la voix dans Serein nécessitent la zone de notification de Linux.",
+      "it": "I controlli vocali di Serein richiedono l’area di notifica di Linux.",
+      "ja": "Sereinの通話操作にはLinuxのシステムトレイが必要です。",
+      "pt-BR": "Os controles de voz do Serein exigem a bandeja do Linux.",
+      "zh-CN": "Serein 语音控制需要 Linux 系统托盘。"
     },
     "active": {
       "es": "Activo",
-      "en": "On"
+      "en": "On",
+      "de": "An",
+      "fr": "Activé",
+      "it": "Attivo",
+      "ja": "オン",
+      "pt-BR": "Ativo",
+      "zh-CN": "已开启"
     },
     "muted": {
       "es": "Silenciado",
-      "en": "Muted"
+      "en": "Muted",
+      "de": "Stumm",
+      "fr": "Coupé",
+      "it": "Silenziato",
+      "ja": "ミュート中",
+      "pt-BR": "Silenciado",
+      "zh-CN": "已静音"
     },
     "listening": {
       "es": "Escuchando",
-      "en": "Listening"
+      "en": "Listening",
+      "de": "Ton an",
+      "fr": "À l’écoute",
+      "it": "In ascolto",
+      "ja": "受信中",
+      "pt-BR": "Ouvindo",
+      "zh-CN": "正在收听"
     },
     "deaf": {
       "es": "Ensordecido",
-      "en": "Deafened"
+      "en": "Deafened",
+      "de": "Ton aus",
+      "fr": "Écoute coupée",
+      "it": "Audio disattivato",
+      "ja": "受信音声オフ",
+      "pt-BR": "Áudio desativado",
+      "zh-CN": "已关闭收听"
     },
     "system": {
       "es": "Sonido del equipo",
-      "en": "System audio"
+      "en": "System audio",
+      "de": "Systemton",
+      "fr": "Son du système",
+      "it": "Audio di sistema",
+      "ja": "システム音声",
+      "pt-BR": "Som do sistema",
+      "zh-CN": "系统音频"
     },
     "refresh": {
       "es": "Actualizar",
-      "en": "Refresh"
+      "en": "Refresh",
+      "de": "Aktualisieren",
+      "fr": "Actualiser",
+      "it": "Aggiorna",
+      "ja": "更新",
+      "pt-BR": "Atualizar",
+      "zh-CN": "刷新"
     },
     "done": {
       "es": "Orden enviada",
-      "en": "Command sent"
+      "en": "Command sent",
+      "de": "Befehl gesendet",
+      "fr": "Commande envoyée",
+      "it": "Comando inviato",
+      "ja": "コマンドを送信しました",
+      "pt-BR": "Comando enviado",
+      "zh-CN": "命令已发送"
     },
     "loading": {
       "es": "Conectando…",
-      "en": "Connecting…"
+      "en": "Connecting…",
+      "de": "Verbinden…",
+      "fr": "Connexion…",
+      "it": "Connessione…",
+      "ja": "接続中…",
+      "pt-BR": "Conectando…",
+      "zh-CN": "正在连接…"
     }
   },
   "actions": [
@@ -77,7 +173,13 @@
       "handler": "serein.status",
       "title": {
         "es": "Estado de la llamada",
-        "en": "Call status"
+        "en": "Call status",
+        "de": "Anrufstatus",
+        "fr": "État de l’appel",
+        "it": "Stato chiamata",
+        "ja": "通話の状態",
+        "pt-BR": "Estado da chamada",
+        "zh-CN": "通话状态"
       },
       "internal": true
     },
@@ -86,7 +188,13 @@
       "handler": "serein.show",
       "title": {
         "es": "Mostrar Serein",
-        "en": "Show Serein"
+        "en": "Show Serein",
+        "de": "Serein anzeigen",
+        "fr": "Afficher Serein",
+        "it": "Mostra Serein",
+        "ja": "Sereinを表示",
+        "pt-BR": "Mostrar Serein",
+        "zh-CN": "显示 Serein"
       },
       "internal": true
     },
@@ -95,7 +203,13 @@
       "handler": "serein.mic",
       "title": {
         "es": "Micrófono de Serein",
-        "en": "Serein microphone"
+        "en": "Serein microphone",
+        "de": "Serein-Mikrofon",
+        "fr": "Micro de Serein",
+        "it": "Microfono di Serein",
+        "ja": "Sereinのマイク",
+        "pt-BR": "Microfone do Serein",
+        "zh-CN": "Serein 麦克风"
       },
       "internal": true
     },
@@ -104,7 +218,13 @@
       "handler": "serein.deafen",
       "title": {
         "es": "Audio de Serein",
-        "en": "Serein audio"
+        "en": "Serein audio",
+        "de": "Serein-Audio",
+        "fr": "Audio de Serein",
+        "it": "Audio di Serein",
+        "ja": "Sereinの音声",
+        "pt-BR": "Áudio do Serein",
+        "zh-CN": "Serein 音频"
       },
       "internal": true
     },
@@ -113,7 +233,13 @@
       "handler": "native.down",
       "title": {
         "es": "Volumen −",
-        "en": "Volume −"
+        "en": "Volume −",
+        "de": "Lautstärke −",
+        "fr": "Volume −",
+        "it": "Volume −",
+        "ja": "音量 −",
+        "pt-BR": "Volume −",
+        "zh-CN": "音量 −"
       },
       "internal": true
     },
@@ -122,7 +248,13 @@
       "handler": "native.mute",
       "title": {
         "es": "Silenciar salida",
-        "en": "Toggle output mute"
+        "en": "Toggle output mute",
+        "de": "Ausgabeton ein/aus",
+        "fr": "Couper ou rétablir le son",
+        "it": "Attiva o silenzia uscita",
+        "ja": "出力のミュートを切り替え",
+        "pt-BR": "Silenciar ou reativar saída",
+        "zh-CN": "切换输出静音"
       },
       "internal": true
     },
@@ -131,7 +263,13 @@
       "handler": "native.up",
       "title": {
         "es": "Volumen +",
-        "en": "Volume +"
+        "en": "Volume +",
+        "de": "Lautstärke +",
+        "fr": "Volume +",
+        "it": "Volume +",
+        "ja": "音量 +",
+        "pt-BR": "Volume +",
+        "zh-CN": "音量 +"
       },
       "internal": true
     }

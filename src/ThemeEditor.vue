@@ -58,15 +58,20 @@ async function read() {
       /></span>
     </div>
     <div class="presets flex gap-2">
-      <button class="subtle" @click="theme = null">{{ tr('Original', 'Default') }}</button>
+      <button class="subtle" :aria-pressed="theme === null" @click="theme = null">
+        {{ tr('Original', 'Default') }}
+      </button>
       <button
         class="subtle"
         v-for="p in presets"
         :key="p.name"
+        :aria-pressed="
+          !!theme && Object.entries(p.value).every(([k, v]) => current[k as keyof Theme] === v)
+        "
         :style="{ color: p.value.accent, background: p.value.surface }"
         @click="theme = { ...p.value }"
       >
-        {{ p.name }}
+        {{ tr(p.name, p.en) }}
       </button>
     </div>
     <div class="flex gap-2">
@@ -132,7 +137,12 @@ async function read() {
   flex: 1;
   min-width: 0;
 }
+.theme-editor .presets button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .presets button {
+  overflow-wrap: anywhere;
   padding: 10px 2px;
   font-size: 13px;
   border-radius: 9px;
@@ -151,7 +161,8 @@ async function read() {
 }
 .theme-size {
   display: grid;
-  grid-template-columns: 75px 1fr 46px;
+  grid-template-columns: minmax(74px, 30%) minmax(0, 1fr) 48px;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 10px;
 }

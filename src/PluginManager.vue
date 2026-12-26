@@ -2,9 +2,10 @@
 import { ref, computed, onMounted } from 'vue'
 import { Button } from '@remakelive/ui'
 import { Trash2, Upload, RefreshCw } from '@lucide/vue'
-import { tr, language, catalog, plugins, type Text } from './registry.ts'
+import { tr, localize, catalog, plugins, type Text } from './registry.ts'
 import { normalize } from './search.ts'
 import { compilePanel } from './stage/host.ts'
+import SearchBox from './SearchBox.vue'
 import { iconFor } from './icons.ts'
 const props = defineProps<{
   reload: (data?: Record<string, unknown>) => Promise<void>
@@ -33,7 +34,9 @@ const items = ref<Item[]>([]),
 const upload = ref<HTMLInputElement>()
 const visible = computed(() =>
   items.value.filter((p) =>
-    normalize(p.id + ' ' + p.title.es + ' ' + p.title.en).includes(normalize(query.value)),
+    normalize([p.id, localize(p.title), p.title.es, p.title.en].join(' ')).includes(
+      normalize(query.value),
+    ),
   ),
 )
 async function list() {
@@ -97,7 +100,8 @@ async function read() {
     const m = pkg.manifest
     if (
       !m?.id ||
-      typeof m.title?.[language.value] !== 'string' ||
+      typeof m.title?.es !== 'string' ||
+      typeof m.title?.en !== 'string' ||
       !Array.isArray(m.actions) ||
       !m.actions.every((a) => typeof a?.handler === 'string') ||
       m.panel !== !!pkg.panel
@@ -134,7 +138,7 @@ async function read() {
     </div>
     <p v-if="busy" role="status">{{ tr('Validando…', 'Validating…') }}</p>
     <div v-if="candidate" class="review grid gap-2">
-      <strong>{{ candidate.manifest.title[language] }} · {{ candidate.manifest.id }}</strong>
+      <strong>{{ localize(candidate.manifest.title) }} · {{ candidate.manifest.id }}</strong>
       <small
         >{{ candidate.manifest.panel ? 'Vue · ' : ''
         }}{{ candidate.manifest.actions.map((a) => a.handler).join(', ') }}</small
@@ -161,21 +165,21 @@ async function read() {
     </div>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="success" role="status">{{ tr('Catálogo actualizado', 'Catalog updated') }}</p>
-    <input
-      type="search"
+    <SearchBox
       v-model="query"
-      :placeholder="tr('Buscar plugins', 'Search plugins')"
-      :aria-label="tr('Buscar plugins', 'Search plugins')"
+      :label="tr('Buscar plugins', 'Search plugins')"
+      controls="managed-plugins"
+      filter-only
     />
     <small
       >{{ plugins.size }} {{ tr('activos', 'active') }} · {{ catalog.size }}
       {{ tr('acciones', 'actions') }}</small
     >
-    <div class="plugin-list">
+    <div id="managed-plugins" class="plugin-list">
       <div v-for="p in visible" :key="p.id" class="plugin-row flex items-center gap-2">
         <component :is="iconFor(p.icon)" :size="19" />
         <div>
-          <b>{{ p.title[language] }}</b
+          <b>{{ localize(p.title) }}</b
           ><small
             >{{ p.id }} · {{ p.actions }} {{ tr('acciones', 'actions') }}
             {{ p.panel ? ' · Vue' : '' }}</small
@@ -185,7 +189,7 @@ async function read() {
           v-if="p.installed"
           class="icon"
           :disabled="busy"
-          :aria-label="tr('Desinstalar ', 'Uninstall ') + p.title[language]"
+          :aria-label="tr('Desinstalar ', 'Uninstall ') + localize(p.title)"
           @click="remove === p.id ? change('remove', p.id) : (remove = p.id)"
         >
           <Trash2 v-if="remove !== p.id" :size="16" /><span v-else>{{
@@ -200,7 +204,7 @@ async function read() {
           role="switch"
           class="switch"
           :disabled="busy"
-          :aria-label="p.title[language]"
+          :aria-label="localize(p.title)"
           :aria-checked="!p.disabled"
           @click="change(p.disabled ? 'enable' : 'disable', p.id)"
         ></button>

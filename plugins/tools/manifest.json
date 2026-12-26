@@ -3,7 +3,13 @@
   "version": 1,
   "title": {
     "es": "Herramientas",
-    "en": "Tools"
+    "en": "Tools",
+    "de": "Werkzeuge",
+    "fr": "Outils",
+    "it": "Strumenti",
+    "ja": "ツール",
+    "pt-BR": "Ferramentas",
+    "zh-CN": "工具"
   },
   "icon": "Timer",
   "panel": false,
@@ -13,7 +19,13 @@
       "required": true,
       "title": {
         "es": "Duración en segundos",
-        "en": "Seconds"
+        "en": "Seconds",
+        "de": "Sekunden",
+        "fr": "Durée en secondes",
+        "it": "Secondi",
+        "ja": "秒数",
+        "pt-BR": "Duração em segundos",
+        "zh-CN": "秒数"
       },
       "minimum": 1,
       "maximum": 86400,
@@ -25,7 +37,13 @@
       "maxLength": 2048,
       "title": {
         "es": "Texto compartido con los dispositivos",
-        "en": "Text shared with devices"
+        "en": "Text shared with devices",
+        "de": "Mit Geräten geteilter Text",
+        "fr": "Texte partagé avec les appareils",
+        "it": "Testo condiviso con i dispositivi",
+        "ja": "端末間で共有するテキスト",
+        "pt-BR": "Texto compartilhado com os dispositivos",
+        "zh-CN": "与设备共享的文本"
       }
     },
     "link": {
@@ -34,7 +52,13 @@
       "maxLength": 2048,
       "title": {
         "es": "Enlace",
-        "en": "Link"
+        "en": "Link",
+        "de": "Link",
+        "fr": "Lien",
+        "it": "Link",
+        "ja": "リンク",
+        "pt-BR": "Link",
+        "zh-CN": "链接"
       }
     }
   },
@@ -44,13 +68,25 @@
       "handler": "timer",
       "title": {
         "es": "Temporizador",
-        "en": "Timer"
+        "en": "Timer",
+        "de": "Timer",
+        "fr": "Minuteur",
+        "it": "Timer",
+        "ja": "タイマー",
+        "pt-BR": "Temporizador",
+        "zh-CN": "计时器"
       },
       "icon": "Timer",
       "keywords": "cuenta atrás countdown cronómetro tiempo",
       "description": {
         "es": "Inicia o detén una cuenta atrás compartida",
-        "en": "Start or stop a shared countdown"
+        "en": "Start or stop a shared countdown",
+        "de": "Gemeinsamen Countdown starten oder stoppen",
+        "fr": "Démarre ou arrête un compte à rebours partagé",
+        "it": "Avvia o ferma un conto alla rovescia condiviso",
+        "ja": "共有カウントダウンを開始・停止",
+        "pt-BR": "Inicia ou para uma contagem regressiva compartilhada",
+        "zh-CN": "开始或停止共享倒计时"
       },
       "fields": [
         "timer"
@@ -62,13 +98,25 @@
       "handler": "counter",
       "title": {
         "es": "Contador",
-        "en": "Counter"
+        "en": "Counter",
+        "de": "Zähler",
+        "fr": "Compteur",
+        "it": "Contatore",
+        "ja": "カウンター",
+        "pt-BR": "Contador",
+        "zh-CN": "计数器"
       },
       "icon": "Hash",
       "keywords": "sumar marcador score count",
       "description": {
         "es": "Suma uno por pulsación y permite reiniciar",
-        "en": "Increment on tap or reset to zero"
+        "en": "Increment on tap or reset to zero",
+        "de": "Mit jedem Tippen um eins erhöhen oder auf null zurücksetzen",
+        "fr": "Ajoute 1 par appui ou remet le compteur à zéro",
+        "it": "Aumenta di uno a ogni tocco o azzera il contatore",
+        "ja": "タップで1ずつ加算、リセットで0に戻す",
+        "pt-BR": "Soma 1 por toque ou zera o contador",
+        "zh-CN": "点按加一，也可重置为零"
       }
     },
     {
@@ -76,13 +124,25 @@
       "handler": "clock",
       "title": {
         "es": "Reloj",
-        "en": "Clock"
+        "en": "Clock",
+        "de": "Uhr",
+        "fr": "Horloge",
+        "it": "Orologio",
+        "ja": "時計",
+        "pt-BR": "Relógio",
+        "zh-CN": "时钟"
       },
       "icon": "Clock",
       "keywords": "hora tiempo time",
       "description": {
         "es": "Muestra la hora del dispositivo",
-        "en": "Show the device time"
+        "en": "Show the device time",
+        "de": "Zeigt die Uhrzeit des Geräts an",
+        "fr": "Affiche l’heure de l’appareil",
+        "it": "Mostra l’ora del dispositivo",
+        "ja": "端末の時刻を表示",
+        "pt-BR": "Mostra a hora do dispositivo",
+        "zh-CN": "显示设备时间"
       }
     },
     {
@@ -90,13 +150,25 @@
       "handler": "link",
       "title": {
         "es": "Abrir enlace",
-        "en": "Open link"
+        "en": "Open link",
+        "de": "Link öffnen",
+        "fr": "Ouvrir un lien",
+        "it": "Apri link",
+        "ja": "リンクを開く",
+        "pt-BR": "Abrir link",
+        "zh-CN": "打开链接"
       },
       "icon": "Link",
       "keywords": "url página web website navegador browser",
       "description": {
         "es": "Abre una dirección web en otra pestaña",
-        "en": "Open a web address in another tab"
+        "en": "Open a web address in another tab",
+        "de": "Webadresse in einem anderen Tab öffnen",
+        "fr": "Ouvre une adresse web dans un autre onglet",
+        "it": "Apri un indirizzo web in un’altra scheda",
+        "ja": "別のタブでウェブページを開く",
+        "pt-BR": "Abre um endereço da web em outra aba",
+        "zh-CN": "在新标签页中打开网址"
       },
       "fields": [
         "link"
@@ -108,13 +180,25 @@
       "handler": "copy",
       "title": {
         "es": "Copiar texto",
-        "en": "Copy text"
+        "en": "Copy text",
+        "de": "Text kopieren",
+        "fr": "Copier du texte",
+        "it": "Copia testo",
+        "ja": "テキストをコピー",
+        "pt-BR": "Copiar texto",
+        "zh-CN": "复制文本"
       },
       "icon": "Copy",
       "keywords": "portapapeles clipboard texto",
       "description": {
         "es": "Copia un texto en el dispositivo actual",
-        "en": "Copy text on the current device"
+        "en": "Copy text on the current device",
+        "de": "Text auf dem aktuellen Gerät kopieren",
+        "fr": "Copie du texte sur cet appareil",
+        "it": "Copia il testo sul dispositivo in uso",
+        "ja": "この端末でテキストをコピー",
+        "pt-BR": "Copia um texto neste dispositivo",
+        "zh-CN": "在当前设备上复制文本"
       },
       "fields": [
         "copy"
@@ -122,5 +206,26 @@
       "valueField": "copy"
     }
   ],
-  "messages": {}
+  "messages": {
+    "pad.timer": {
+      "es": "Temporizador",
+      "en": "Timer",
+      "de": "Timer",
+      "fr": "Minuteur",
+      "it": "Timer",
+      "ja": "タイマー",
+      "pt-BR": "Temporizador",
+      "zh-CN": "计时器"
+    },
+    "pad.counter": {
+      "es": "Contador",
+      "en": "Counter",
+      "de": "Zähler",
+      "fr": "Compteur",
+      "it": "Contatore",
+      "ja": "カウンター",
+      "pt-BR": "Contador",
+      "zh-CN": "计数器"
+    }
+  }
 }

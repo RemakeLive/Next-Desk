@@ -2,13 +2,25 @@
   "id": "color",
   "title": {
     "es": "Selector de color",
-    "en": "Color picker"
+    "en": "Color picker",
+    "de": "Farbwahl",
+    "fr": "Sélecteur de couleur",
+    "it": "Selettore colori",
+    "ja": "カラーピッカー",
+    "pt-BR": "Seletor de cores",
+    "zh-CN": "拾色器"
   },
   "icon": "Palette",
   "keywords": "hex rgb cuentagotas eyedropper",
   "description": {
     "es": "Elige un color y consulta HEX y RGB",
-    "en": "Pick a color and view HEX and RGB"
+    "en": "Pick a color and view HEX and RGB",
+    "de": "Farbe wählen und HEX- und RGB-Werte anzeigen",
+    "fr": "Choisissez une couleur pour voir ses codes HEX et RGB",
+    "it": "Scegli un colore e visualizza i valori HEX e RGB",
+    "ja": "色を選んでHEXとRGBの値を表示",
+    "pt-BR": "Escolha uma cor para ver os códigos HEX e RGB",
+    "zh-CN": "选取颜色并查看 HEX 和 RGB 值"
   },
   "version": 1,
   "panel": true,
@@ -16,11 +28,23 @@
   "messages": {
     "picker": {
       "es": "Elige un tono",
-      "en": "Pick a shade"
+      "en": "Pick a shade",
+      "de": "Farbton wählen",
+      "fr": "Choisir une teinte",
+      "it": "Scegli una tonalità",
+      "ja": "色を選択",
+      "pt-BR": "Escolha um tom",
+      "zh-CN": "选择颜色"
     },
     "history": {
       "es": "Tonos recientes",
-      "en": "Recent shades"
+      "en": "Recent shades",
+      "de": "Letzte Farbtöne",
+      "fr": "Teintes récentes",
+      "it": "Tonalità recenti",
+      "ja": "最近の色",
+      "pt-BR": "Tons recentes",
+      "zh-CN": "最近使用的颜色"
     }
   },
   "actions": []

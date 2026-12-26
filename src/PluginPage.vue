@@ -3,7 +3,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { ArrowLeft } from '@lucide/vue'
 import { theme, themeVars } from './theme.ts'
 import { compilePanel } from './stage/host.ts'
-import { language, tr, extensions, locales } from './registry.ts'
+import { language, localize, tr, extensions, locales } from './registry.ts'
 const props = defineProps<{
   plugin: string
   action?: string
@@ -22,7 +22,7 @@ const extension = extensions.get(props.plugin)!
 function mount() {
   if (!frame.value || !artifact || !loaded || port) return
   const messages = Object.fromEntries(
-    Object.entries(locales.get(props.plugin)!).map(([key, value]) => [key, value[language.value]]),
+    Object.entries(locales.get(props.plugin)!).map(([key, value]) => [key, localize(value)]),
   )
   const channel = new MessageChannel()
   port = channel.port1
@@ -51,6 +51,7 @@ function mount() {
   frame.value.contentWindow!.postMessage(
     {
       artifact,
+      lang: language.value,
       messages,
       theme: { ...themeVars.value },
       motion: theme.value?.motion ?? true,

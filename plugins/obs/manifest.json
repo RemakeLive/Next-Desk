@@ -3,7 +3,13 @@
   "version": 1,
   "title": {
     "es": "OBS Studio",
-    "en": "OBS Studio"
+    "en": "OBS Studio",
+    "de": "OBS Studio",
+    "fr": "OBS Studio",
+    "it": "OBS Studio",
+    "ja": "OBS Studio",
+    "pt-BR": "OBS Studio",
+    "zh-CN": "OBS Studio"
   },
   "panel": false,
   "fields": {
@@ -13,7 +19,13 @@
       "maxLength": 256,
       "title": {
         "es": "Nombre de escena",
-        "en": "Scene name"
+        "en": "Scene name",
+        "de": "Szenenname",
+        "fr": "Nom de la scène",
+        "it": "Nome scena",
+        "ja": "シーン名",
+        "pt-BR": "Nome da cena",
+        "zh-CN": "场景名称"
       }
     },
     "hotkeyName": {
@@ -22,7 +34,13 @@
       "maxLength": 256,
       "title": {
         "es": "Identificador del atajo",
-        "en": "Hotkey ID"
+        "en": "Hotkey ID",
+        "de": "Tastenkürzel-ID",
+        "fr": "Identifiant du raccourci",
+        "it": "ID scorciatoia",
+        "ja": "ホットキーID",
+        "pt-BR": "ID do atalho",
+        "zh-CN": "热键 ID"
       }
     }
   },
@@ -32,7 +50,13 @@
       "rpc": "SetCurrentProgramScene",
       "title": {
         "es": "Cambiar escena",
-        "en": "Switch scene"
+        "en": "Switch scene",
+        "de": "Szene wechseln",
+        "fr": "Changer de scène",
+        "it": "Cambia scena",
+        "ja": "シーンを切り替え",
+        "pt-BR": "Trocar cena",
+        "zh-CN": "切换场景"
       },
       "fields": [
         "sceneName"
@@ -45,7 +69,13 @@
       "rpc": "TriggerHotkeyByName",
       "title": {
         "es": "Ejecutar atajo",
-        "en": "Trigger hotkey"
+        "en": "Trigger hotkey",
+        "de": "Tastenkürzel auslösen",
+        "fr": "Déclencher un raccourci",
+        "it": "Esegui scorciatoia",
+        "ja": "ホットキーを実行",
+        "pt-BR": "Executar atalho",
+        "zh-CN": "触发热键"
       },
       "fields": [
         "hotkeyName"
@@ -58,7 +88,13 @@
       "rpc": "StartRecord",
       "title": {
         "es": "Iniciar grabación",
-        "en": "Start recording"
+        "en": "Start recording",
+        "de": "Aufnahme starten",
+        "fr": "Démarrer l’enregistrement",
+        "it": "Avvia registrazione",
+        "ja": "録画開始",
+        "pt-BR": "Iniciar gravação",
+        "zh-CN": "开始录制"
       },
       "handler": "obs.rpc",
       "keywords": "studio vídeo grabar grabación recording"
@@ -68,7 +104,13 @@
       "rpc": "StopRecord",
       "title": {
         "es": "Detener grabación",
-        "en": "Stop recording"
+        "en": "Stop recording",
+        "de": "Aufnahme stoppen",
+        "fr": "Arrêter l’enregistrement",
+        "it": "Ferma registrazione",
+        "ja": "録画停止",
+        "pt-BR": "Parar gravação",
+        "zh-CN": "停止录制"
       },
       "handler": "obs.rpc",
       "keywords": "studio vídeo grabar grabación recording"
@@ -78,7 +120,13 @@
       "rpc": "ToggleRecord",
       "title": {
         "es": "Alternar grabación",
-        "en": "Toggle recording"
+        "en": "Toggle recording",
+        "de": "Aufnahme starten/stoppen",
+        "fr": "Démarrer ou arrêter l’enregistrement",
+        "it": "Avvia o ferma registrazione",
+        "ja": "録画の開始・停止",
+        "pt-BR": "Iniciar ou parar gravação",
+        "zh-CN": "切换录制状态"
       },
       "handler": "obs.rpc",
       "keywords": "studio vídeo grabar grabación recording"
@@ -88,7 +136,13 @@
       "rpc": "StartStream",
       "title": {
         "es": "Iniciar emisión",
-        "en": "Start streaming"
+        "en": "Start streaming",
+        "de": "Stream starten",
+        "fr": "Démarrer la diffusion",
+        "it": "Avvia diretta",
+        "ja": "配信開始",
+        "pt-BR": "Iniciar transmissão",
+        "zh-CN": "开始推流"
       },
       "handler": "obs.rpc",
       "keywords": "studio directo streaming transmitir transmisión live"
@@ -98,7 +152,13 @@
       "rpc": "StopStream",
       "title": {
         "es": "Detener emisión",
-        "en": "Stop streaming"
+        "en": "Stop streaming",
+        "de": "Stream stoppen",
+        "fr": "Arrêter la diffusion",
+        "it": "Ferma diretta",
+        "ja": "配信停止",
+        "pt-BR": "Parar transmissão",
+        "zh-CN": "停止推流"
       },
       "handler": "obs.rpc",
       "keywords": "studio directo streaming transmitir transmisión live"
@@ -108,7 +168,13 @@
       "rpc": "ToggleStream",
       "title": {
         "es": "Alternar emisión",
-        "en": "Toggle streaming"
+        "en": "Toggle streaming",
+        "de": "Stream starten/stoppen",
+        "fr": "Démarrer ou arrêter la diffusion",
+        "it": "Avvia o ferma diretta",
+        "ja": "配信の開始・停止",
+        "pt-BR": "Iniciar ou parar transmissão",
+        "zh-CN": "切换推流状态"
       },
       "handler": "obs.rpc",
       "keywords": "studio directo streaming transmitir transmisión live"
@@ -118,7 +184,13 @@
       "rpc": "StartVirtualCam",
       "title": {
         "es": "Iniciar cámara virtual",
-        "en": "Start virtual camera"
+        "en": "Start virtual camera",
+        "de": "Virtuelle Kamera starten",
+        "fr": "Activer la caméra virtuelle",
+        "it": "Avvia fotocamera virtuale",
+        "ja": "仮想カメラを開始",
+        "pt-BR": "Ativar câmera virtual",
+        "zh-CN": "启动虚拟摄像头"
       },
       "handler": "obs.rpc",
       "keywords": "studio cámara webcam"
@@ -128,7 +200,13 @@
       "rpc": "StopVirtualCam",
       "title": {
         "es": "Detener cámara virtual",
-        "en": "Stop virtual camera"
+        "en": "Stop virtual camera",
+        "de": "Virtuelle Kamera stoppen",
+        "fr": "Désactiver la caméra virtuelle",
+        "it": "Ferma fotocamera virtuale",
+        "ja": "仮想カメラを停止",
+        "pt-BR": "Desativar câmera virtual",
+        "zh-CN": "停止虚拟摄像头"
       },
       "handler": "obs.rpc",
       "keywords": "studio cámara webcam"
@@ -138,7 +216,13 @@
       "rpc": "ToggleVirtualCam",
       "title": {
         "es": "Alternar cámara virtual",
-        "en": "Toggle virtual camera"
+        "en": "Toggle virtual camera",
+        "de": "Virtuelle Kamera ein/aus",
+        "fr": "Activer ou désactiver la caméra virtuelle",
+        "it": "Attiva o disattiva fotocamera virtuale",
+        "ja": "仮想カメラの開始・停止",
+        "pt-BR": "Ativar ou desativar câmera virtual",
+        "zh-CN": "切换虚拟摄像头状态"
       },
       "handler": "obs.rpc",
       "keywords": "studio cámara webcam"
@@ -148,7 +232,13 @@
       "rpc": "PauseRecord",
       "title": {
         "es": "Pausar grabación",
-        "en": "Pause recording"
+        "en": "Pause recording",
+        "de": "Aufnahme pausieren",
+        "fr": "Mettre l’enregistrement en pause",
+        "it": "Metti in pausa la registrazione",
+        "ja": "録画を一時停止",
+        "pt-BR": "Pausar gravação",
+        "zh-CN": "暂停录制"
       },
       "handler": "obs.rpc",
       "keywords": "studio vídeo grabar grabación recording"
@@ -158,7 +248,13 @@
       "rpc": "ResumeRecord",
       "title": {
         "es": "Reanudar grabación",
-        "en": "Resume recording"
+        "en": "Resume recording",
+        "de": "Aufnahme fortsetzen",
+        "fr": "Reprendre l’enregistrement",
+        "it": "Riprendi registrazione",
+        "ja": "録画を再開",
+        "pt-BR": "Retomar gravação",
+        "zh-CN": "继续录制"
       },
       "handler": "obs.rpc",
       "keywords": "studio vídeo grabar grabación recording"
@@ -168,7 +264,13 @@
       "rpc": "ToggleRecordPause",
       "title": {
         "es": "Alternar pausa",
-        "en": "Toggle recording pause"
+        "en": "Toggle recording pause",
+        "de": "Aufnahme pausieren/fortsetzen",
+        "fr": "Suspendre ou reprendre l’enregistrement",
+        "it": "Sospendi o riprendi registrazione",
+        "ja": "録画の一時停止・再開",
+        "pt-BR": "Pausar ou retomar gravação",
+        "zh-CN": "暂停或继续录制"
       },
       "handler": "obs.rpc",
       "keywords": "studio vídeo grabar grabación recording"
@@ -178,6 +280,12 @@
   "icon": "Video",
   "notice": {
     "es": "Activa OBS con NEXT_DESK_OBS_PORT. Los móviles vinculados podrán usar este botón.",
-    "en": "Set NEXT_DESK_OBS_PORT on the host. Paired phones can also use this button."
+    "en": "Set NEXT_DESK_OBS_PORT on the host. Paired phones can also use this button.",
+    "de": "Lege NEXT_DESK_OBS_PORT auf dem Computer fest. Auch gekoppelte Handys können diese Taste nutzen.",
+    "fr": "Définissez NEXT_DESK_OBS_PORT sur l’ordinateur. Les téléphones associés pourront aussi utiliser ce bouton.",
+    "it": "Imposta NEXT_DESK_OBS_PORT sul computer. Anche i telefoni associati possono usare questo pulsante.",
+    "ja": "ホストでNEXT_DESK_OBS_PORTを設定してください。ペアリング済みのスマホからもこのボタンを使えます。",
+    "pt-BR": "Defina NEXT_DESK_OBS_PORT no computador. Os celulares pareados também poderão usar este botão.",
+    "zh-CN": "请在主机上设置 NEXT_DESK_OBS_PORT。已配对的手机也能使用此按钮。"
   }
 }

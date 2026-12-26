@@ -1,15 +1,7 @@
 import { validChord } from './chord.ts'
-import { ref, watchEffect, shallowReactive } from 'vue'
-export type Language = 'es' | 'en'
-export type Text = Record<Language, string>
-export const language = ref<Language>(localStorage.getItem('language') === 'en' ? 'en' : 'es')
-watchEffect(() => {
-  document.documentElement.lang = language.value
-  localStorage.setItem('language', language.value)
-})
-export function tr(es: string, en: string) {
-  return language.value === 'es' ? es : en
-}
+import { shallowReactive } from 'vue'
+import { tr, localize, type Text } from './i18n/index.ts'
+export { tr, localize, language, languages, type Text, type Language } from './i18n/index.ts'
 
 export type Action = string
 export type Config = Record<string, string | number>
@@ -26,6 +18,7 @@ export type Field = {
 }
 type Meta = { title: Text; icon?: string; description?: Text; keywords?: string; notice?: Text }
 type Command = Meta & {
+  keyStyle?: 'solid'
   id: string
   handler: string
   fields?: string[]
@@ -96,7 +89,7 @@ export function install(data: RemoteCatalog) {
 }
 export const handler = (pad: { action: string }) => catalog.get(pad.action)?.handler ?? ''
 export function title(id: string) {
-  return catalog.get(id)?.title[language.value] ?? id
+  return localize(catalog.get(id)?.title, id)
 }
 export function schema(def: Definition) {
   return {
@@ -105,7 +98,7 @@ export function schema(def: Definition) {
     properties: Object.fromEntries(
       Object.entries(def.fields).map(([key, field]) => {
         const { required, title, ...spec } = field
-        return [key, { ...spec, title: title[language.value] }]
+        return [key, { ...spec, title: localize(title) }]
       }),
     ),
   }
@@ -121,7 +114,7 @@ export function params(def: Definition, data: Config) {
   const output: Config = {}
   for (const [key, field] of Object.entries(def.fields)) {
     const value = data[key]
-    const error = Error(tr('Revisa el campo ', 'Check field ') + field.title[language.value])
+    const error = Error(tr('Revisa el campo ', 'Check field ') + localize(field.title))
     if (value == null || String(value).trim() === '') {
       if (field.required) throw error
       continue

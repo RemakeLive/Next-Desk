@@ -3,14 +3,26 @@
   "version": 1,
   "title": {
     "es": "Monitor del sistema",
-    "en": "System monitor"
+    "en": "System monitor",
+    "de": "Systemmonitor",
+    "fr": "Moniteur système",
+    "it": "Monitor di sistema",
+    "ja": "システムモニター",
+    "pt-BR": "Monitor do sistema",
+    "zh-CN": "系统监控"
   },
   "actions": [
     {
       "id": "monitor.read",
       "title": {
         "es": "Actualizar métricas",
-        "en": "Refresh metrics"
+        "en": "Refresh metrics",
+        "de": "Messwerte aktualisieren",
+        "fr": "Actualiser les mesures",
+        "it": "Aggiorna dati",
+        "ja": "測定値を更新",
+        "pt-BR": "Atualizar métricas",
+        "zh-CN": "刷新指标"
       },
       "internal": true,
       "handler": "monitor.read"
@@ -21,13 +33,25 @@
       "icon": "Cpu",
       "title": {
         "es": "Uso de CPU",
-        "en": "CPU usage"
+        "en": "CPU usage",
+        "de": "CPU-Auslastung",
+        "fr": "Utilisation du CPU",
+        "it": "Utilizzo CPU",
+        "ja": "CPU使用率",
+        "pt-BR": "Uso da CPU",
+        "zh-CN": "CPU 使用率"
       },
       "keywords": "procesador rendimiento processor",
       "format": "percent",
       "description": {
         "es": "Indicador del equipo en tiempo real",
-        "en": "Live host indicator"
+        "en": "Live host indicator",
+        "de": "Live-Anzeige für den Computer",
+        "fr": "Indicateur en temps réel de l’ordinateur",
+        "it": "Indicatore del computer in tempo reale",
+        "ja": "ホストの状態をリアルタイム表示",
+        "pt-BR": "Indicador do computador em tempo real",
+        "zh-CN": "实时显示主机状态"
       }
     },
     {
@@ -36,13 +60,25 @@
       "icon": "MemoryStick",
       "title": {
         "es": "Uso de memoria",
-        "en": "Memory usage"
+        "en": "Memory usage",
+        "de": "RAM-Auslastung",
+        "fr": "Utilisation de la mémoire",
+        "it": "Utilizzo memoria",
+        "ja": "メモリ使用率",
+        "pt-BR": "Uso da memória",
+        "zh-CN": "内存使用率"
       },
       "keywords": "memoria ram memory",
       "format": "percent",
       "description": {
         "es": "Indicador del equipo en tiempo real",
-        "en": "Live host indicator"
+        "en": "Live host indicator",
+        "de": "Live-Anzeige für den Computer",
+        "fr": "Indicateur en temps réel de l’ordinateur",
+        "it": "Indicatore del computer in tempo reale",
+        "ja": "ホストの状態をリアルタイム表示",
+        "pt-BR": "Indicador do computador em tempo real",
+        "zh-CN": "实时显示主机状态"
       }
     },
     {
@@ -51,13 +87,25 @@
       "icon": "HardDrive",
       "title": {
         "es": "Disco de usuario",
-        "en": "Home drive"
+        "en": "Home drive",
+        "de": "Benutzerlaufwerk",
+        "fr": "Disque personnel",
+        "it": "Disco utente",
+        "ja": "ホームドライブ",
+        "pt-BR": "Disco do usuário",
+        "zh-CN": "主目录所在磁盘"
       },
       "keywords": "almacenamiento storage espacio",
       "format": "percent",
       "description": {
         "es": "Indicador del equipo en tiempo real",
-        "en": "Live host indicator"
+        "en": "Live host indicator",
+        "de": "Live-Anzeige für den Computer",
+        "fr": "Indicateur en temps réel de l’ordinateur",
+        "it": "Indicatore del computer in tempo reale",
+        "ja": "ホストの状態をリアルタイム表示",
+        "pt-BR": "Indicador do computador em tempo real",
+        "zh-CN": "实时显示主机状态"
       }
     },
     {
@@ -66,13 +114,25 @@
       "icon": "ArrowUpFromLine",
       "title": {
         "es": "Datos enviados",
-        "en": "Data sent"
+        "en": "Data sent",
+        "de": "Gesendete Daten",
+        "fr": "Données envoyées",
+        "it": "Dati inviati",
+        "ja": "送信データ量",
+        "pt-BR": "Dados enviados",
+        "zh-CN": "已发送数据量"
       },
       "keywords": "red tráfico network subida",
       "format": "bytes",
       "description": {
         "es": "Indicador del equipo en tiempo real",
-        "en": "Live host indicator"
+        "en": "Live host indicator",
+        "de": "Live-Anzeige für den Computer",
+        "fr": "Indicateur en temps réel de l’ordinateur",
+        "it": "Indicatore del computer in tempo reale",
+        "ja": "ホストの状態をリアルタイム表示",
+        "pt-BR": "Indicador do computador em tempo real",
+        "zh-CN": "实时显示主机状态"
       }
     },
     {
@@ -81,13 +141,25 @@
       "icon": "ArrowDownToLine",
       "title": {
         "es": "Datos recibidos",
-        "en": "Data received"
+        "en": "Data received",
+        "de": "Empfangene Daten",
+        "fr": "Données reçues",
+        "it": "Dati ricevuti",
+        "ja": "受信データ量",
+        "pt-BR": "Dados recebidos",
+        "zh-CN": "已接收数据量"
       },
       "keywords": "red tráfico network bajada",
       "format": "bytes",
       "description": {
         "es": "Indicador del equipo en tiempo real",
-        "en": "Live host indicator"
+        "en": "Live host indicator",
+        "de": "Live-Anzeige für den Computer",
+        "fr": "Indicateur en temps réel de l’ordinateur",
+        "it": "Indicatore del computer in tempo reale",
+        "ja": "ホストの状態をリアルタイム表示",
+        "pt-BR": "Indicador do computador em tempo real",
+        "zh-CN": "实时显示主机状态"
       }
     },
     {
@@ -96,13 +168,25 @@
       "icon": "Gpu",
       "title": {
         "es": "Uso de GPU",
-        "en": "GPU usage"
+        "en": "GPU usage",
+        "de": "GPU-Auslastung",
+        "fr": "Utilisation du GPU",
+        "it": "Utilizzo GPU",
+        "ja": "GPU使用率",
+        "pt-BR": "Uso da GPU",
+        "zh-CN": "GPU 使用率"
       },
       "keywords": "grafica graphics gpu vram video",
       "format": "percent",
       "description": {
         "es": "Depende del controlador gráfico",
-        "en": "Requires graphics driver support"
+        "en": "Requires graphics driver support",
+        "de": "Erfordert Unterstützung durch den Grafiktreiber",
+        "fr": "Nécessite un pilote graphique compatible",
+        "it": "Richiede il supporto del driver grafico",
+        "ja": "グラフィックスドライバーの対応が必要です",
+        "pt-BR": "Requer um driver de vídeo compatível",
+        "zh-CN": "需要显卡驱动支持"
       }
     },
     {
@@ -111,13 +195,25 @@
       "icon": "Gpu",
       "title": {
         "es": "Memoria gráfica",
-        "en": "Graphics memory"
+        "en": "Graphics memory",
+        "de": "Grafikspeicher",
+        "fr": "Mémoire graphique",
+        "it": "Memoria video",
+        "ja": "ビデオメモリ",
+        "pt-BR": "Memória de vídeo",
+        "zh-CN": "显存"
       },
       "keywords": "grafica graphics gpu vram video",
       "format": "percent",
       "description": {
         "es": "Depende del controlador gráfico",
-        "en": "Requires graphics driver support"
+        "en": "Requires graphics driver support",
+        "de": "Erfordert Unterstützung durch den Grafiktreiber",
+        "fr": "Nécessite un pilote graphique compatible",
+        "it": "Richiede il supporto del driver grafico",
+        "ja": "グラフィックスドライバーの対応が必要です",
+        "pt-BR": "Requer um driver de vídeo compatível",
+        "zh-CN": "需要显卡驱动支持"
       }
     }
   ],
@@ -125,53 +221,135 @@
   "messages": {
     "disk": {
       "es": "Disco de usuario",
-      "en": "Home drive"
+      "en": "Home drive",
+      "de": "Benutzerlaufwerk",
+      "fr": "Disque personnel",
+      "it": "Disco utente",
+      "ja": "ホームドライブ",
+      "pt-BR": "Disco do usuário",
+      "zh-CN": "主目录所在磁盘"
     },
     "network": {
       "es": "Tráfico acumulado",
-      "en": "Network totals"
+      "en": "Network totals",
+      "de": "Datenverkehr gesamt",
+      "fr": "Trafic réseau cumulé",
+      "it": "Traffico di rete totale",
+      "ja": "累計通信量",
+      "pt-BR": "Tráfego de rede acumulado",
+      "zh-CN": "累计流量"
     },
     "in": {
       "es": "Recibidos",
-      "en": "Received"
+      "en": "Received",
+      "de": "Empfangen",
+      "fr": "Reçues",
+      "it": "Ricevuti",
+      "ja": "受信",
+      "pt-BR": "Recebidos",
+      "zh-CN": "接收"
     },
     "out": {
       "es": "Enviados",
-      "en": "Sent"
+      "en": "Sent",
+      "de": "Gesendet",
+      "fr": "Envoyées",
+      "it": "Inviati",
+      "ja": "送信",
+      "pt-BR": "Enviados",
+      "zh-CN": "发送"
     },
     "free": {
       "es": "libres",
-      "en": "free"
+      "en": "free",
+      "de": "frei",
+      "fr": "libres",
+      "it": "liberi",
+      "ja": "空き",
+      "pt-BR": "livres",
+      "zh-CN": "可用"
     },
     "ram": {
       "es": "Memoria",
-      "en": "Memory"
+      "en": "Memory",
+      "de": "Arbeitsspeicher",
+      "fr": "Mémoire",
+      "it": "Memoria",
+      "ja": "メモリ",
+      "pt-BR": "Memória",
+      "zh-CN": "内存"
     },
     "uptime": {
       "es": "Tiempo encendido",
-      "en": "Uptime"
+      "en": "Uptime",
+      "de": "Laufzeit",
+      "fr": "Temps de fonctionnement",
+      "it": "Tempo di attività",
+      "ja": "稼働時間",
+      "pt-BR": "Tempo ligado",
+      "zh-CN": "运行时间"
     },
     "title": {
       "es": "Monitor del sistema",
-      "en": "System monitor"
+      "en": "System monitor",
+      "de": "Systemmonitor",
+      "fr": "Moniteur système",
+      "it": "Monitor di sistema",
+      "ja": "システムモニター",
+      "pt-BR": "Monitor do sistema",
+      "zh-CN": "系统监控"
     },
     "live": {
       "es": "Cada 2 segundos",
-      "en": "Every 2 seconds"
+      "en": "Every 2 seconds",
+      "de": "Alle 2 Sekunden",
+      "fr": "Toutes les 2 secondes",
+      "it": "Ogni 2 secondi",
+      "ja": "2秒ごと",
+      "pt-BR": "A cada 2 segundos",
+      "zh-CN": "每 2 秒"
     },
     "loading": {
       "es": "Leyendo métricas…",
-      "en": "Reading metrics…"
+      "en": "Reading metrics…",
+      "de": "Messwerte werden erfasst…",
+      "fr": "Lecture des mesures…",
+      "it": "Lettura dati…",
+      "ja": "測定値を取得中…",
+      "pt-BR": "Lendo métricas…",
+      "zh-CN": "正在读取指标…"
     },
     "absent": {
       "es": "Sensor no disponible",
-      "en": "Sensor unavailable"
+      "en": "Sensor unavailable",
+      "de": "Sensor nicht verfügbar",
+      "fr": "Capteur indisponible",
+      "it": "Sensore non disponibile",
+      "ja": "センサーを利用できません",
+      "pt-BR": "Sensor indisponível",
+      "zh-CN": "传感器不可用"
+    },
+    "pad.monitor": {
+      "es": "Monitor",
+      "en": "Monitor",
+      "de": "Monitor",
+      "fr": "Moniteur",
+      "it": "Monitor",
+      "ja": "モニター",
+      "pt-BR": "Monitor",
+      "zh-CN": "监控"
     }
   },
   "panel": true,
   "icon": "Activity",
   "description": {
     "es": "CPU, memoria, almacenamiento y red en directo",
-    "en": "Live CPU, memory, storage and network"
+    "en": "Live CPU, memory, storage and network",
+    "de": "CPU, RAM, Laufwerk und Netzwerk in Echtzeit",
+    "fr": "CPU, mémoire, stockage et réseau en temps réel",
+    "it": "CPU, memoria, disco e rete in tempo reale",
+    "ja": "CPU、メモリ、ストレージ、ネットワークをリアルタイム表示",
+    "pt-BR": "CPU, memória, armazenamento e rede em tempo real",
+    "zh-CN": "实时查看 CPU、内存、存储和网络状态"
   }
 }

@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { padLabel } from './deck.ts'
 import { ref, computed } from 'vue'
 import { Button, TextField } from '@remakelive/ui'
 import { Folder, PanelsTopLeft, Check } from '@lucide/vue'
-import { catalog, extensions, title, tr } from './registry.ts'
+import { catalog, extensions, title, tr, localize } from './registry.ts'
 import { colors, type Board, type Page } from './deck.ts'
 import { group, folderAction } from './folders.ts'
 import { iconFor } from './icons.ts'
@@ -83,7 +84,7 @@ function submit() {
               :is="iconFor(catalog.get(p.action)?.icon)"
               :color="p.color"
               :size="17"
-            />{{ p.label }}</label
+            />{{ padLabel(p) }}</label
           >
         </div>
       </template>
@@ -108,7 +109,7 @@ function submit() {
           >
         </div>
         <p v-if="extensions.get(screen)?.notice" class="tip">
-          {{ tr(extensions.get(screen)!.notice!.es, extensions.get(screen)!.notice!.en) }}
+          {{ localize(extensions.get(screen)?.notice) }}
         </p>
       </template>
       <div class="flex items-center gap-2">

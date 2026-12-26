@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch, nextTick, onMounted } from 'vue'
 import { Star, ChevronRight, ArrowLeft, History, SearchX } from '@lucide/vue'
-import { plugins, catalog, language, tr, type Definition } from './registry.ts'
+import { plugins, catalog, language, localize, tr, type Definition } from './registry.ts'
 import { indexCatalog, search } from './search.ts'
 import { iconFor } from './icons.ts'
-import type { Board } from './deck.ts'
+import { padLabel, pageName, type Board } from './deck.ts'
 import SearchBox from './SearchBox.vue'
 import { Tabs } from '@remakelive/ui/advanced'
 import Dialog from './Dialog.vue'
@@ -21,14 +21,15 @@ const catalogIndex = computed(() => {
   if (!board) return indexCatalog()
   const entries: Definition[] = []
   for (const page of [{ ...board, id: 'home' }, ...board.pages]) {
+    const name = pageName(page.id, page.title)
     entries.push({
       id: page.id + '/',
       handler: 'page',
       plugin: '@page',
       icon: 'Folder',
       fields: {},
-      title: { es: page.title, en: page.title },
-      description: { es: 'Página', en: 'Page' },
+      title: { es: page.title, en: page.title, [language.value]: name },
+      description: { es: 'Página', en: 'Page', [language.value]: tr('Página', 'Page') },
     })
     for (const pad of page.pads) {
       const spec = catalog.get(pad.action)
@@ -37,10 +38,11 @@ const catalogIndex = computed(() => {
         ...spec,
         id: page.id + '/' + pad.id,
         keywords: [spec.id, spec.keywords, ...Object.values(pad.config ?? {})].join(' '),
-        title: { es: pad.label, en: pad.label },
+        title: { es: pad.label, en: pad.label, [language.value]: padLabel(pad) },
         description: {
           es: page.title + ' · ' + spec.title.es,
           en: page.title + ' · ' + spec.title.en,
+          [language.value]: name + ' · ' + localize(spec.title),
         },
       })
     }
@@ -65,7 +67,7 @@ const tabs = computed(() => [
   { value: 'all', label: tr('Todas', 'All') },
   { value: 'stars', label: tr('Favoritas', 'Favorites') },
   { value: 'recent', label: tr('Recientes', 'Recent') },
-  { value: 'plugins', label: 'Plugins' },
+  { value: 'plugins', label: tr('Plugins', 'Plugins') },
 ])
 const browsing = computed(() => tab.value === 'plugins' && !group.value)
 const matches = computed(() => {
@@ -84,7 +86,7 @@ const matches = computed(() => {
 })
 function pluginName(id: string) {
   const p = plugins.get(id)
-  return p?.shortcut?.[language.value] ?? p?.title[language.value] ?? tr('Páginas', 'Pages')
+  return localize(p?.shortcut ?? p?.title) || tr('Páginas', 'Pages')
 }
 const groups = computed(() => {
   const counts = new Map<string, number>()
@@ -133,11 +135,11 @@ function star(id: string) {
 }
 function detail(a: Definition) {
   return (
-    (a.description?.[language.value] ??
-      a.rpc ??
-      Object.values(a.fields)
-        .map((f) => f.title[language.value])
-        .join(' · ')) ||
+    localize(a.description) ||
+    a.rpc ||
+    Object.values(a.fields)
+      .map((f) => localize(f.title))
+      .join(' · ') ||
     ''
   )
 }
@@ -189,7 +191,11 @@ onMounted(() => {
         <span role="status"
           >{{ results.length }}
           {{
-            browsing ? 'plugins' : board ? tr('resultados', 'matches') : tr('acciones', 'actions')
+            browsing
+              ? tr('plugins', 'plugins')
+              : board
+                ? tr('resultados', 'matches')
+                : tr('acciones', 'actions')
           }}</span
         >
         <span v-if="!group" class="key-hint"
@@ -242,7 +248,7 @@ onMounted(() => {
             >
               <span class="choice-icon"><component :is="iconFor(a.icon)" :size="22" /></span>
               <span class="copy"
-                ><strong>{{ a.title[language] }}</strong
+                ><strong>{{ localize(a.title) }}</strong
                 ><small v-if="!group || detail(a)"
                   ><span v-if="!group">{{ pluginName(a.plugin) }}</span
                   ><span :class="{ 'extra-info': !group && !board }"
@@ -255,7 +261,7 @@ onMounted(() => {
             <button
               type="button"
               class="star"
-              :aria-label="tr('Favorita ', 'Favorite ') + a.title[language]"
+              :aria-label="tr('Favorita ', 'Favorite ') + localize(a.title)"
               :aria-pressed="favorites.includes(a.id)"
               @click="star(a.id)"
             >
@@ -368,14 +374,15 @@ dialog[open]:has(.finder) {
 }
 .group-item {
   padding: 10px;
-  background: #24272d;
+  min-height: 60px;
+  background: #23262c;
 }
 .group-item small {
   margin-left: auto;
 }
 .match.focus,
 .group-item.focus {
-  background: #2b3037;
+  background: color-mix(in srgb, var(--accent) 9%, #202329);
 }
 @media (hover: hover) {
   .match:hover,
@@ -393,14 +400,18 @@ dialog[open]:has(.finder) {
   width: 40px;
   height: 40px;
   flex: none;
-  background: #12161c;
+  background: #292d36;
   border-radius: 11px;
   display: grid;
   place-items: center;
-  color: #b4c3ff;
+  color: #c4d0e5;
+}
+.group-item .choice-icon {
+  background: #16191e;
 }
 .focus .choice-icon {
-  color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink, #19210f);
 }
 .copy {
   display: grid;
@@ -465,6 +476,7 @@ dialog[open]:has(.finder) {
   }
   .matches.directory {
     grid-template-columns: 1fr;
+    align-content: start;
   }
   .choice {
     padding: 9px 0 9px 6px;
@@ -500,7 +512,13 @@ dialog[open]:has(.finder) {
     display: block;
   }
   .copy strong {
-    font-size: 14px;
+    font-size: 15px;
+  }
+  .finder .base-tabs__list {
+    display: flex;
+  }
+  .finder .base-tabs__tab {
+    flex: 1 1 auto;
   }
 }
 @media (max-height: 480px) {

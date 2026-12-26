@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ink } from './theme.ts'
 import { ref, computed, defineAsyncComponent, watch, nextTick } from 'vue'
 import { Button, TextField } from '@remakelive/ui'
 import {
@@ -8,7 +9,7 @@ import {
   SlidersHorizontal,
   X,
   FolderOpen,
-  PanelsTopLeft,
+  ArrowUpRight,
   Settings as Gear,
   ArrowLeft,
   ArrowRight,
@@ -21,7 +22,16 @@ import {
   Monitor,
 } from '@lucide/vue'
 import { useDesk } from './useDesk.ts'
-import { settingsId, keys, actionId, capacity, type Pad, type Board } from './deck.ts'
+import {
+  settingsId,
+  keys,
+  padLabel,
+  pageName,
+  actionId,
+  capacity,
+  type Pad,
+  type Board,
+} from './deck.ts'
 import PadFace from './PadFace.vue'
 import { Tabs } from '@remakelive/ui/advanced'
 import { tr, title, handler, catalog, extensions } from './registry.ts'
@@ -84,8 +94,8 @@ function openPad(i: number) {
   modal.value = 'pad'
 }
 const tabs = computed(() => [
-  { value: 'home', label: board.value?.title ?? '' },
-  ...(board.value?.pages ?? []).map((p) => ({ value: p.id, label: p.title })),
+  { value: 'home', label: pageName('home', board.value?.title ?? '') },
+  ...(board.value?.pages ?? []).map((p) => ({ value: p.id, label: pageName(p.id, p.title) })),
 ])
 const pageTools = ref(false)
 watch([pageId, editing], () => (pageTools.value = false))
@@ -116,7 +126,7 @@ const { target, start, down, over, finish, click, move, inside } = useReorder(
     current.value.pads = current.value.pads.filter((p) => p.id !== item.id)
     dest.pads.push(item)
     error.value = ''
-    feedback.value = item.label + ' → ' + target.label
+    feedback.value = padLabel(item) + ' → ' + padLabel(target)
   },
   isFolder,
 )
@@ -237,10 +247,10 @@ function isDisplay(pad: Pad) {
 }
 function label(pad: Pad) {
   if (pad.id === settingsId && editing.value) return tr('Mover Ajustes', 'Move Settings')
-  if (editing.value) return tr('Editar ', 'Edit ') + pad.label
+  if (editing.value) return tr('Editar ', 'Edit ') + padLabel(pad)
   if (handler(pad) === 'timer' && (desk.value?.values[pad.id] ?? 0) > now.value)
-    return tr('Detener ', 'Stop ') + pad.label
-  return pad.label
+    return tr('Detener ', 'Stop ') + padLabel(pad)
+  return padLabel(pad)
 }
 </script>
 <template>
@@ -258,7 +268,8 @@ function label(pad: Pad) {
     <div v-if="draft" class="top flex items-center gap-3">
       <div class="title-input">
         <TextField
-          v-model="current.title"
+          :model-value="pageName(pageId, current.title)"
+          @update:model-value="current.title = $event"
           maxlength="48"
           :aria-label="tr('Nombre del panel', 'Board name')"
         />
@@ -396,10 +407,13 @@ function label(pad: Pad) {
             :disabled="(editing && working) || (!editing && isDisplay(pad))"
             :class="{
               located: highlighted === pad.id,
+              solid: catalog.get(pad.action)?.keyStyle === 'solid',
+              settingsKey: pad.id === settingsId,
+              screenKey: isScreen(pad),
               active: active === pad.id,
               running: handler(pad) === 'timer' && desk.values[pad.id] > now,
             }"
-            :style="{ '--tone': pad.color }"
+            :style="{ '--tone': pad.color, '--ink': ink(pad.color) }"
             :aria-label="label(pad)"
             :title="
               pad.id === settingsId || pad.id === backId
@@ -423,7 +437,12 @@ function label(pad: Pad) {
             </template>
             <template v-else>
               <Pencil v-if="editing" class="edit-mark" :size="15" />
-              <PadFace :pad="pad" :now="now" :value="desk.values[pad.id]" />
+              <PadFace
+                :pad="pad"
+                :now="now"
+                :value="desk.values[pad.id]"
+                :contents="isFolder(pad) ? folder(board, pad.value)?.pads : undefined"
+              />
               <span v-if="isFolder(pad)" class="folder-count">
                 {{
                   inside && target === i
@@ -431,13 +450,13 @@ function label(pad: Pad) {
                     : folder(board, pad.value)?.pads.length
                 }}
               </span>
-              <PanelsTopLeft v-else-if="isScreen(pad)" class="screen-mark" :size="17" />
+              <ArrowUpRight v-else-if="isScreen(pad)" class="screen-mark" :size="17" />
             </template>
           </button>
           <button
             v-if="editing && isFolder(pad)"
             class="reset icon enter-folder"
-            :aria-label="tr('Entrar en ', 'Enter ') + pad.label"
+            :aria-label="tr('Entrar en ', 'Enter ') + padLabel(pad)"
             @click="navigate(pad.value)"
           >
             <FolderOpen :size="17" />
@@ -445,7 +464,7 @@ function label(pad: Pad) {
           <button
             v-if="!editing && handler(pad) === 'counter' && desk.values[pad.id]"
             class="reset icon"
-            :aria-label="tr('Reiniciar ', 'Reset ') + pad.label"
+            :aria-label="tr('Reiniciar ', 'Reset ') + padLabel(pad)"
             @click="run(pad, true)"
           >
             <RotateCcw :size="15" />

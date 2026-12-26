@@ -4,14 +4,26 @@
   "icon": "AppWindow",
   "title": {
     "es": "Lanzador",
-    "en": "Launcher"
+    "en": "Launcher",
+    "de": "App-Starter",
+    "fr": "Lanceur",
+    "it": "Avvio app",
+    "ja": "ランチャー",
+    "pt-BR": "Inicializador",
+    "zh-CN": "启动器"
   },
   "fields": {
     "app": {
       "type": "string",
       "title": {
         "es": "Aplicación instalada",
-        "en": "Installed app"
+        "en": "Installed app",
+        "de": "Installierte App",
+        "fr": "Appli installée",
+        "it": "App installata",
+        "ja": "インストール済みアプリ",
+        "pt-BR": "App instalado",
+        "zh-CN": "已安装的应用"
       },
       "widget": "application",
       "required": true,
@@ -24,7 +36,13 @@
       "handler": "desktop.launch",
       "title": {
         "es": "Abrir aplicación",
-        "en": "Open application"
+        "en": "Open application",
+        "de": "App öffnen",
+        "fr": "Ouvrir une appli",
+        "it": "Apri app",
+        "ja": "アプリを開く",
+        "pt-BR": "Abrir app",
+        "zh-CN": "打开应用"
       },
       "fields": [
         "app"

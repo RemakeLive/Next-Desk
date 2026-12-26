@@ -3,7 +3,13 @@
   "version": 1,
   "title": {
     "es": "Audio y multimedia",
-    "en": "Audio and media"
+    "en": "Audio and media",
+    "de": "Audio und Medien",
+    "fr": "Audio et médias",
+    "it": "Audio e multimedia",
+    "ja": "音声とメディア",
+    "pt-BR": "Áudio e mídia",
+    "zh-CN": "音频与媒体"
   },
   "icon": "Volume2",
   "panel": false,
@@ -14,99 +20,291 @@
       "handler": "native.mic",
       "title": {
         "es": "Silenciar micrófono",
-        "en": "Mute microphone"
+        "en": "Mute microphone",
+        "de": "Mikrofon stummschalten",
+        "fr": "Couper le micro",
+        "it": "Silenzia microfono",
+        "ja": "マイクをミュート",
+        "pt-BR": "Silenciar microfone",
+        "zh-CN": "麦克风静音"
       },
       "icon": "Mic",
       "keywords": "mute micro entrada voz input",
       "description": {
         "es": "Activa o silencia el micrófono del equipo",
-        "en": "Toggle the host microphone"
-      }
+        "en": "Toggle the host microphone",
+        "de": "Schaltet das Mikrofon am Computer stumm oder wieder ein",
+        "fr": "Active ou coupe le micro de l’ordinateur",
+        "it": "Attiva o silenzia il microfono del computer",
+        "ja": "ホストのマイクのミュートを切り替え",
+        "pt-BR": "Ativa ou silencia o microfone do computador",
+        "zh-CN": "切换主机麦克风的静音状态"
+      },
+      "keyStyle": "solid"
     },
     {
       "id": "mute",
       "handler": "native.mute",
       "title": {
         "es": "Silenciar salida",
-        "en": "Mute output"
+        "en": "Mute output",
+        "de": "Ausgabe stummschalten",
+        "fr": "Couper la sortie audio",
+        "it": "Silenzia uscita",
+        "ja": "出力をミュート",
+        "pt-BR": "Silenciar saída",
+        "zh-CN": "输出静音"
       },
       "icon": "VolumeX",
       "keywords": "mute altavoz speakers audio",
       "description": {
         "es": "Alterna el silencio de la salida de audio",
-        "en": "Toggle speaker mute"
-      }
+        "en": "Toggle speaker mute",
+        "de": "Schaltet den Lautsprecherton aus oder ein",
+        "fr": "Active ou coupe le son des haut-parleurs",
+        "it": "Disattiva o riattiva l’audio degli altoparlanti",
+        "ja": "スピーカーのミュートを切り替え",
+        "pt-BR": "Ativa ou silencia os alto-falantes",
+        "zh-CN": "切换扬声器的静音状态"
+      },
+      "keyStyle": "solid"
     },
     {
       "id": "down",
       "handler": "native.down",
       "title": {
         "es": "Bajar volumen",
-        "en": "Volume down"
+        "en": "Volume down",
+        "de": "Leiser",
+        "fr": "Baisser le volume",
+        "it": "Abbassa volume",
+        "ja": "音量を下げる",
+        "pt-BR": "Diminuir volume",
+        "zh-CN": "降低音量"
       },
       "icon": "Volume1",
       "keywords": "menos sonido lower",
       "description": {
         "es": "Reduce el nivel de salida del sistema",
-        "en": "Lower system output"
-      }
+        "en": "Lower system output",
+        "de": "Senkt die Systemlautstärke",
+        "fr": "Baisse le volume du système",
+        "it": "Riduce il volume di sistema",
+        "ja": "システムの出力音量を下げる",
+        "pt-BR": "Diminui o volume do sistema",
+        "zh-CN": "降低系统输出音量"
+      },
+      "keyStyle": "solid"
     },
     {
       "id": "up",
       "handler": "native.up",
       "title": {
         "es": "Subir volumen",
-        "en": "Volume up"
+        "en": "Volume up",
+        "de": "Lauter",
+        "fr": "Augmenter le volume",
+        "it": "Alza volume",
+        "ja": "音量を上げる",
+        "pt-BR": "Aumentar volume",
+        "zh-CN": "提高音量"
       },
       "icon": "Volume2",
       "keywords": "más sonido raise",
       "description": {
         "es": "Aumenta el nivel de salida del sistema",
-        "en": "Raise system output"
-      }
+        "en": "Raise system output",
+        "de": "Erhöht die Systemlautstärke",
+        "fr": "Augmente le volume du système",
+        "it": "Aumenta il volume di sistema",
+        "ja": "システムの出力音量を上げる",
+        "pt-BR": "Aumenta o volume do sistema",
+        "zh-CN": "提高系统输出音量"
+      },
+      "keyStyle": "solid"
     },
     {
       "id": "previous",
       "handler": "native.previous",
       "title": {
         "es": "Pista anterior",
-        "en": "Previous track"
+        "en": "Previous track",
+        "de": "Vorheriger Titel",
+        "fr": "Piste précédente",
+        "it": "Brano precedente",
+        "ja": "前の曲",
+        "pt-BR": "Faixa anterior",
+        "zh-CN": "上一首"
       },
       "icon": "SkipBack",
       "keywords": "música media atrás song",
       "description": {
         "es": "Vuelve a la pista anterior del sistema",
-        "en": "Previous track on the host"
-      }
+        "en": "Previous track on the host",
+        "de": "Springt auf dem Computer zum vorherigen Titel",
+        "fr": "Revient à la piste précédente sur l’ordinateur",
+        "it": "Torna al brano precedente sul computer",
+        "ja": "ホストで前の曲に戻る",
+        "pt-BR": "Volta à faixa anterior no computador",
+        "zh-CN": "在主机上切到上一首"
+      },
+      "keyStyle": "solid"
     },
     {
       "id": "play",
       "handler": "native.play",
       "title": {
         "es": "Reproducir o pausar",
-        "en": "Play or pause"
+        "en": "Play or pause",
+        "de": "Wiedergabe oder Pause",
+        "fr": "Lecture ou pause",
+        "it": "Riproduci o metti in pausa",
+        "ja": "再生・一時停止",
+        "pt-BR": "Reproduzir ou pausar",
+        "zh-CN": "播放或暂停"
       },
       "icon": "Play",
       "keywords": "música media pausa pause",
       "description": {
         "es": "Controla el reproductor activo del equipo",
-        "en": "Control the active system player"
-      }
+        "en": "Control the active system player",
+        "de": "Steuert den aktiven Player des Computers",
+        "fr": "Contrôle le lecteur actif sur l’ordinateur",
+        "it": "Controlla il lettore attivo sul computer",
+        "ja": "ホストで使用中のプレーヤーを操作",
+        "pt-BR": "Controla o player ativo no computador",
+        "zh-CN": "控制主机上当前使用的播放器"
+      },
+      "keyStyle": "solid"
     },
     {
       "id": "next",
       "handler": "native.next",
       "title": {
         "es": "Pista siguiente",
-        "en": "Next track"
+        "en": "Next track",
+        "de": "Nächster Titel",
+        "fr": "Piste suivante",
+        "it": "Brano successivo",
+        "ja": "次の曲",
+        "pt-BR": "Próxima faixa",
+        "zh-CN": "下一首"
       },
       "icon": "SkipForward",
       "keywords": "música media saltar skip",
       "description": {
         "es": "Avanza a la siguiente pista del sistema",
-        "en": "Skip to the next track on the host"
-      }
+        "en": "Skip to the next track on the host",
+        "de": "Springt auf dem Computer zum nächsten Titel",
+        "fr": "Passe à la piste suivante sur l’ordinateur",
+        "it": "Passa al brano successivo sul computer",
+        "ja": "ホストで次の曲に進む",
+        "pt-BR": "Pula para a próxima faixa no computador",
+        "zh-CN": "在主机上切到下一首"
+      },
+      "keyStyle": "solid"
     }
   ],
-  "messages": {}
+  "messages": {
+    "pad.mic": {
+      "es": "Micrófono",
+      "en": "Microphone",
+      "de": "Mikrofon",
+      "fr": "Micro",
+      "it": "Microfono",
+      "ja": "マイク",
+      "pt-BR": "Microfone",
+      "zh-CN": "麦克风"
+    },
+    "pad.mute": {
+      "es": "Silenciar",
+      "en": "Mute",
+      "de": "Stumm",
+      "fr": "Couper le son",
+      "it": "Silenzia",
+      "ja": "ミュート",
+      "pt-BR": "Silenciar",
+      "zh-CN": "静音"
+    },
+    "pad.down": {
+      "es": "Volumen −",
+      "en": "Volume −",
+      "de": "Lautstärke −",
+      "fr": "Volume −",
+      "it": "Volume −",
+      "ja": "音量 −",
+      "pt-BR": "Volume −",
+      "zh-CN": "音量 −"
+    },
+    "pad.up": {
+      "es": "Volumen +",
+      "en": "Volume +",
+      "de": "Lautstärke +",
+      "fr": "Volume +",
+      "it": "Volume +",
+      "ja": "音量 +",
+      "pt-BR": "Volume +",
+      "zh-CN": "音量 +"
+    },
+    "pad.previous": {
+      "es": "Anterior",
+      "en": "Previous",
+      "de": "Zurück",
+      "fr": "Précédent",
+      "it": "Precedente",
+      "ja": "前の曲",
+      "pt-BR": "Anterior",
+      "zh-CN": "上一首"
+    },
+    "pad.play": {
+      "es": "Reproducir",
+      "en": "Play",
+      "de": "Abspielen",
+      "fr": "Lire",
+      "it": "Riproduci",
+      "ja": "再生",
+      "pt-BR": "Reproduzir",
+      "zh-CN": "播放"
+    },
+    "pad.next": {
+      "es": "Siguiente",
+      "en": "Next",
+      "de": "Weiter",
+      "fr": "Suivant",
+      "it": "Successivo",
+      "ja": "次の曲",
+      "pt-BR": "Próximo",
+      "zh-CN": "下一首"
+    },
+    "pad.media-mute": {
+      "es": "Silenciar",
+      "en": "Mute",
+      "de": "Stumm",
+      "fr": "Couper le son",
+      "it": "Silenzia",
+      "ja": "ミュート",
+      "pt-BR": "Silenciar",
+      "zh-CN": "静音"
+    },
+    "pad.media-down": {
+      "es": "Volumen −",
+      "en": "Volume −",
+      "de": "Lautstärke −",
+      "fr": "Volume −",
+      "it": "Volume −",
+      "ja": "音量 −",
+      "pt-BR": "Volume −",
+      "zh-CN": "音量 −"
+    },
+    "pad.media-up": {
+      "es": "Volumen +",
+      "en": "Volume +",
+      "de": "Lautstärke +",
+      "fr": "Volume +",
+      "it": "Volume +",
+      "ja": "音量 +",
+      "pt-BR": "Volume +",
+      "zh-CN": "音量 +"
+    }
+  }
 }

@@ -924,3 +924,88 @@ test('mobile editor and search fit narrow screens, keyboard height and long page
   await dialog.getByRole('tab', { name: 'Recientes' }).click()
   await expect(dialog.getByRole('option').first()).toContainText('Silenciar micrófono')
 })
+
+test('all language packs fit the phone, persist and find localized plugin actions', async ({
+  page,
+}, info) => {
+  test.setTimeout(90000)
+  await page.setViewportSize({ width: 320, height: 670 })
+  const audio = JSON.parse(await readFile('plugins/audio/manifest.json', 'utf8'))
+  const action = audio.actions.find((a: { id: string }) => a.id === 'mic')
+  const fits = async () => {
+    const clipped = await page
+      .locator(
+        'dialog,.preferences,.finder,.base-tabs__list,[role=tab],.quick-tools,.setting-row,.matches',
+      )
+      .evaluateAll((nodes) =>
+        nodes
+          .filter((n) => n.scrollWidth > n.clientWidth + 1)
+          .map((n) => n.getAttribute('class') + ':' + n.textContent?.slice(0, 20)),
+      )
+    expect(clipped).toEqual([])
+  }
+  await page.goto('/')
+  for (const lang of ['de', 'fr', 'it', 'pt-BR', 'zh-CN', 'ja', 'en', 'es']) {
+    const dict =
+      lang === 'en'
+        ? { Settings: 'Settings', 'Add button': 'Add button' }
+        : lang === 'es'
+          ? { Settings: 'Ajustes', 'Add button': 'Añadir botón' }
+          : JSON.parse(await readFile('src/i18n/' + lang + '.json', 'utf8'))
+    await page.locator('[id="tile-@settings"]').click()
+    const select = page.locator('.settings-controls select')
+    await expect(select.locator('option')).toHaveCount(8)
+    await select.selectOption(lang)
+    await expect(page.locator('html')).toHaveAttribute('lang', lang)
+    await expect(page.getByRole('heading')).toHaveText(dict.Settings)
+    await fits()
+    if (lang === 'de') await page.screenshot({ path: info.outputPath('settings-de.png') })
+    await page.getByRole('button', { name: dict['Add button'], exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('tab')).toHaveCount(4)
+    await fits()
+    await dialog.getByRole('combobox').fill(action.title[lang])
+    await expect(dialog.getByRole('option').first()).toContainText(action.title[lang])
+    if (lang === 'ja') await page.screenshot({ path: info.outputPath('search-ja.png') })
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('lang', lang)
+    await expect(page.locator('#tile-mic')).toHaveAccessibleName(audio.messages['pad.mic'][lang])
+  }
+})
+
+test('legacy plugin falls back to English without changing shared pad names', async ({
+  page,
+  request,
+}) => {
+  await page.route('**/api/catalog', async (route) => {
+    const response = await route.fetch()
+    const data = await response.json()
+    const name = { es: 'Acción antigua', en: 'Legacy counter' }
+    data.plugins.push({
+      id: 'legacy',
+      version: 1,
+      panel: false,
+      title: name,
+      fields: {},
+      messages: {},
+      actions: [{ id: 'legacy.counter', title: name, handler: 'counter' }],
+    })
+    await route.fulfill({ response, json: data })
+  })
+  const headers = { 'X-Next-Desk': '1' }
+  const { board, revision } = await (await request.get('/api/desk', { headers })).json()
+  board.pads[0].label = 'Studio A'
+  expect((await request.put('/api/desk', { headers, data: { board, revision } })).ok()).toBe(true)
+  await page.goto('/')
+  await settings(page)
+  await page.getByLabel('Idioma').selectOption('de')
+  await page.getByRole('button', { name: 'Taste hinzufügen' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('combobox').fill('@legacy')
+  await expect(dialog.getByRole('option')).toContainText('Legacy counter')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#tile-mic')).toContainText('Studio A')
+  await expect(page.locator('#tile-mute')).not.toContainText('Silenciar')
+  expect((await (await request.get('/api/desk', { headers })).json()).board).toEqual(board)
+})

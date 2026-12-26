@@ -4,14 +4,26 @@
   "icon": "SlidersHorizontal",
   "title": {
     "es": "Mezclador de aplicaciones",
-    "en": "App mixer"
+    "en": "App mixer",
+    "de": "App-Mixer",
+    "fr": "Mixeur d’applis",
+    "it": "Mixer delle app",
+    "ja": "アプリ別ミキサー",
+    "pt-BR": "Mixer de apps",
+    "zh-CN": "应用混音器"
   },
   "fields": {
     "app": {
       "type": "string",
       "title": {
         "es": "Aplicación de audio",
-        "en": "Audio app"
+        "en": "Audio app",
+        "de": "Audio-App",
+        "fr": "Appli audio",
+        "it": "App audio",
+        "ja": "音声アプリ",
+        "pt-BR": "App de áudio",
+        "zh-CN": "音频应用"
       },
       "widget": "session",
       "required": true,
@@ -21,7 +33,13 @@
       "type": "integer",
       "title": {
         "es": "Volumen",
-        "en": "Volume"
+        "en": "Volume",
+        "de": "Lautstärke",
+        "fr": "Volume",
+        "it": "Volume",
+        "ja": "音量",
+        "pt-BR": "Volume",
+        "zh-CN": "音量"
       },
       "widget": "percent",
       "required": true,
@@ -36,7 +54,13 @@
       "handler": "mixer.list",
       "title": {
         "es": "Sesiones",
-        "en": "Sessions"
+        "en": "Sessions",
+        "de": "Sitzungen",
+        "fr": "Sessions",
+        "it": "Sessioni",
+        "ja": "セッション",
+        "pt-BR": "Sessões",
+        "zh-CN": "会话"
       },
       "fields": [],
       "internal": true
@@ -46,7 +70,13 @@
       "handler": "mixer.set",
       "title": {
         "es": "Fijar volumen por aplicación",
-        "en": "Set app volume"
+        "en": "Set app volume",
+        "de": "App-Lautstärke festlegen",
+        "fr": "Régler le volume de l’appli",
+        "it": "Imposta volume app",
+        "ja": "アプリの音量を設定",
+        "pt-BR": "Definir volume do app",
+        "zh-CN": "设置应用音量"
       },
       "fields": [
         "app",
@@ -60,7 +90,13 @@
       "handler": "mixer.up",
       "title": {
         "es": "Subir volumen de aplicación",
-        "en": "Raise app volume"
+        "en": "Raise app volume",
+        "de": "App-Lautstärke erhöhen",
+        "fr": "Augmenter le volume de l’appli",
+        "it": "Alza volume app",
+        "ja": "アプリの音量を上げる",
+        "pt-BR": "Aumentar volume do app",
+        "zh-CN": "提高应用音量"
       },
       "fields": [
         "app",
@@ -74,7 +110,13 @@
       "handler": "mixer.down",
       "title": {
         "es": "Bajar volumen de aplicación",
-        "en": "Lower app volume"
+        "en": "Lower app volume",
+        "de": "App-Lautstärke senken",
+        "fr": "Baisser le volume de l’appli",
+        "it": "Abbassa volume app",
+        "ja": "アプリの音量を下げる",
+        "pt-BR": "Diminuir volume do app",
+        "zh-CN": "降低应用音量"
       },
       "fields": [
         "app",
@@ -88,7 +130,13 @@
       "handler": "mixer.mute",
       "title": {
         "es": "Silenciar aplicación",
-        "en": "Toggle app mute"
+        "en": "Toggle app mute",
+        "de": "App-Ton ein/aus",
+        "fr": "Couper ou rétablir le son de l’appli",
+        "it": "Attiva o silenzia app",
+        "ja": "アプリのミュートを切り替え",
+        "pt-BR": "Silenciar ou reativar som do app",
+        "zh-CN": "切换应用静音"
       },
       "fields": [
         "app"
@@ -102,35 +150,93 @@
   "messages": {
     "title": {
       "es": "Volumen por aplicación",
-      "en": "App volume"
+      "en": "App volume",
+      "de": "App-Lautstärke",
+      "fr": "Volume par appli",
+      "it": "Volume per app",
+      "ja": "アプリ別の音量",
+      "pt-BR": "Volume por app",
+      "zh-CN": "应用音量"
     },
     "refresh": {
       "es": "Actualizar",
-      "en": "Refresh"
+      "en": "Refresh",
+      "de": "Aktualisieren",
+      "fr": "Actualiser",
+      "it": "Aggiorna",
+      "ja": "更新",
+      "pt-BR": "Atualizar",
+      "zh-CN": "刷新"
     },
     "search": {
       "es": "Buscar aplicación",
-      "en": "Find app"
+      "en": "Find app",
+      "de": "App suchen",
+      "fr": "Rechercher une appli",
+      "it": "Cerca app",
+      "ja": "アプリを検索",
+      "pt-BR": "Buscar app",
+      "zh-CN": "搜索应用"
     },
     "mute": {
       "es": "Silenciar",
-      "en": "Mute"
+      "en": "Mute",
+      "de": "Stumm",
+      "fr": "Couper le son",
+      "it": "Silenzia",
+      "ja": "ミュート",
+      "pt-BR": "Silenciar",
+      "zh-CN": "静音"
     },
     "resume": {
       "es": "Activar sonido",
-      "en": "Unmute"
+      "en": "Unmute",
+      "de": "Ton an",
+      "fr": "Rétablir le son",
+      "it": "Riattiva audio",
+      "ja": "ミュート解除",
+      "pt-BR": "Ativar som",
+      "zh-CN": "取消静音"
     },
     "loading": {
       "es": "Leyendo audio…",
-      "en": "Reading audio…"
+      "en": "Reading audio…",
+      "de": "Audio wird erfasst…",
+      "fr": "Détection audio…",
+      "it": "Lettura audio…",
+      "ja": "音声を取得中…",
+      "pt-BR": "Detectando áudio…",
+      "zh-CN": "正在读取音频…"
     },
     "empty": {
       "es": "Reproduce audio en el equipo. En macOS usa Música o Spotify.",
-      "en": "Play audio on the host. On macOS use Music or Spotify."
+      "en": "Play audio on the host. On macOS use Music or Spotify.",
+      "de": "Spiele auf dem Computer Ton ab. Verwende unter macOS Musik oder Spotify.",
+      "fr": "Lancez un son sur l’ordinateur. Sur macOS, utilisez Musique ou Spotify.",
+      "it": "Riproduci dell’audio sul computer. Su macOS usa Musica o Spotify.",
+      "ja": "ホストで音声を再生してください。macOSでは「ミュージック」またはSpotifyを使用してください。",
+      "pt-BR": "Reproduza um áudio no computador. No macOS, use o app Música ou o Spotify.",
+      "zh-CN": "请在主机上播放音频。macOS 请使用“音乐”或 Spotify。"
     },
     "none": {
       "es": "Sin coincidencias",
-      "en": "No matches"
+      "en": "No matches",
+      "de": "Keine Treffer",
+      "fr": "Aucun résultat",
+      "it": "Nessuna corrispondenza",
+      "ja": "該当なし",
+      "pt-BR": "Nenhum resultado",
+      "zh-CN": "无匹配项"
+    },
+    "pad.media-mixer": {
+      "es": "Mezclador",
+      "en": "Mixer",
+      "de": "Mixer",
+      "fr": "Mixeur",
+      "it": "Mixer",
+      "ja": "ミキサー",
+      "pt-BR": "Mixer",
+      "zh-CN": "混音器"
     }
   }
 }

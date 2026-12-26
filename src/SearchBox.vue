@@ -8,7 +8,8 @@ const props = defineProps<{
   placeholder?: string
   controls: string
   active?: string
-  expanded: boolean
+  expanded?: boolean
+  filterOnly?: boolean
   onBack?: () => void
 }>()
 const emit = defineEmits<{
@@ -23,6 +24,7 @@ function clear() {
 }
 function key(e: KeyboardEvent) {
   if (e.isComposing) return
+  if (props.filterOnly && e.key !== 'Escape') return
   const steps: Record<string, number> = { ArrowDown: 1, ArrowUp: -1, PageDown: 6, PageUp: -6 }
   if (Object.hasOwn(steps, e.key)) emit('move', steps[e.key])
   else if (e.key === 'Enter') emit('choose')
@@ -44,10 +46,10 @@ defineExpose({ focus: () => field.value?.focus({ preventScroll: true }) })
       @keydown="key"
       :placeholder="placeholder || label"
       :aria-label="label"
-      role="combobox"
+      :role="filterOnly ? 'searchbox' : 'combobox'"
       type="search"
-      aria-autocomplete="list"
-      :aria-expanded="expanded"
+      :aria-autocomplete="filterOnly ? undefined : 'list'"
+      :aria-expanded="filterOnly ? undefined : expanded"
       :aria-controls="controls"
       :aria-activedescendant="active"
       maxlength="120"
@@ -73,7 +75,11 @@ defineExpose({ focus: () => field.value?.focus({ preventScroll: true }) })
 }
 .desk-search:focus-within {
   border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
   color: var(--accent);
+}
+.desk-search input:focus-visible {
+  outline: none;
 }
 .desk-search input {
   flex: 1;

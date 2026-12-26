@@ -3,7 +3,13 @@
   "version": 1,
   "title": {
     "es": "Navegación y panel",
-    "en": "Navigation and board"
+    "en": "Navigation and board",
+    "de": "Navigation und Board",
+    "fr": "Navigation et panneau",
+    "it": "Navigazione e pannello",
+    "ja": "ナビゲーションとボード",
+    "pt-BR": "Navegação e painel",
+    "zh-CN": "导航与面板"
   },
   "icon": "Folder",
   "panel": false,
@@ -14,13 +20,25 @@
       "handler": "page",
       "title": {
         "es": "Abrir carpeta o página",
-        "en": "Open folder or page"
+        "en": "Open folder or page",
+        "de": "Ordner oder Seite öffnen",
+        "fr": "Ouvrir un dossier ou une page",
+        "it": "Apri cartella o pagina",
+        "ja": "フォルダーまたはページを開く",
+        "pt-BR": "Abrir pasta ou página",
+        "zh-CN": "打开文件夹或页面"
       },
       "icon": "Folder",
       "keywords": "carpeta folder ir abrir pestaña tab",
       "description": {
         "es": "Enlaza otra carpeta del panel",
-        "en": "Link another folder on this board"
+        "en": "Link another folder on this board",
+        "de": "Anderen Ordner auf diesem Board verlinken",
+        "fr": "Crée un lien vers un autre dossier du panneau",
+        "it": "Collega un’altra cartella del pannello",
+        "ja": "このボードの別のフォルダーにリンク",
+        "pt-BR": "Cria um link para outra pasta do painel",
+        "zh-CN": "链接到面板上的其他文件夹"
       }
     },
     {
@@ -28,13 +46,25 @@
       "handler": "back",
       "title": {
         "es": "Atrás",
-        "en": "Back"
+        "en": "Back",
+        "de": "Zurück",
+        "fr": "Retour",
+        "it": "Indietro",
+        "ja": "戻る",
+        "pt-BR": "Voltar",
+        "zh-CN": "返回"
       },
       "icon": "ArrowLeft",
       "keywords": "return volver regresar",
       "description": {
         "es": "Regresa a la última página visitada",
-        "en": "Return to the last page"
+        "en": "Return to the last page",
+        "de": "Zur zuletzt besuchten Seite zurückkehren",
+        "fr": "Revient à la dernière page consultée",
+        "it": "Torna all’ultima pagina visitata",
+        "ja": "直前のページに戻る",
+        "pt-BR": "Volta à última página visitada",
+        "zh-CN": "返回上一页"
       }
     },
     {
@@ -42,13 +72,25 @@
       "handler": "fullscreen",
       "title": {
         "es": "Pantalla completa",
-        "en": "Fullscreen"
+        "en": "Fullscreen",
+        "de": "Vollbild",
+        "fr": "Plein écran",
+        "it": "Schermo intero",
+        "ja": "全画面",
+        "pt-BR": "Tela cheia",
+        "zh-CN": "全屏"
       },
       "icon": "Maximize",
       "keywords": "ampliar expand maximizar",
       "description": {
         "es": "Alterna la pantalla completa del navegador",
-        "en": "Toggle browser fullscreen"
+        "en": "Toggle browser fullscreen",
+        "de": "Vollbildmodus des Browsers ein- oder ausschalten",
+        "fr": "Active ou quitte le plein écran du navigateur",
+        "it": "Attiva o disattiva lo schermo intero del browser",
+        "ja": "ブラウザーの全画面表示を切り替え",
+        "pt-BR": "Ativa ou desativa a tela cheia do navegador",
+        "zh-CN": "切换浏览器全屏"
       }
     },
     {
@@ -56,13 +98,25 @@
       "handler": "reload",
       "title": {
         "es": "Recargar panel",
-        "en": "Reload desk"
+        "en": "Reload desk",
+        "de": "Board neu laden",
+        "fr": "Recharger le panneau",
+        "it": "Ricarica pannello",
+        "ja": "ボードを再読み込み",
+        "pt-BR": "Recarregar painel",
+        "zh-CN": "重新加载面板"
       },
       "icon": "RefreshCw",
       "keywords": "actualizar refresh",
       "description": {
         "es": "Vuelve a cargar esta pestaña",
-        "en": "Refresh the current tab"
+        "en": "Refresh the current tab",
+        "de": "Aktuellen Tab neu laden",
+        "fr": "Actualise l’onglet actif",
+        "it": "Ricarica la scheda attuale",
+        "ja": "現在のタブを再読み込み",
+        "pt-BR": "Atualiza a aba atual",
+        "zh-CN": "刷新当前标签页"
       }
     },
     {
@@ -70,15 +124,48 @@
       "handler": "blank",
       "title": {
         "es": "Espacio vacío",
-        "en": "Empty slot"
+        "en": "Empty slot",
+        "de": "Freier Platz",
+        "fr": "Case vide",
+        "it": "Spazio vuoto",
+        "ja": "空き枠",
+        "pt-BR": "Espaço vazio",
+        "zh-CN": "空位"
       },
       "icon": "SquareDashed",
       "keywords": "hueco separador spacer",
       "description": {
         "es": "Reserva un espacio en la cuadrícula",
-        "en": "Reserve space in the grid"
+        "en": "Reserve space in the grid",
+        "de": "Platz im Raster reservieren",
+        "fr": "Réserve une place dans la grille",
+        "it": "Riserva uno spazio nella griglia",
+        "ja": "グリッドに空き枠を確保",
+        "pt-BR": "Reserva um espaço na grade",
+        "zh-CN": "在网格中预留空位"
       }
     }
   ],
-  "messages": {}
+  "messages": {
+    "pad.media": {
+      "es": "Multimedia",
+      "en": "Media",
+      "de": "Medien",
+      "fr": "Médias",
+      "it": "Multimedia",
+      "ja": "メディア",
+      "pt-BR": "Multimídia",
+      "zh-CN": "多媒体"
+    },
+    "pad.fullscreen": {
+      "es": "Pantalla completa",
+      "en": "Fullscreen",
+      "de": "Vollbild",
+      "fr": "Plein écran",
+      "it": "Schermo intero",
+      "ja": "全画面",
+      "pt-BR": "Tela cheia",
+      "zh-CN": "全屏"
+    }
+  }
 }

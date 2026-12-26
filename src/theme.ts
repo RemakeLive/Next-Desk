@@ -1,4 +1,13 @@
+import { tr } from './i18n/index.ts'
 import { ref, watch } from 'vue'
+// Pick the higher contrast ink for a plugin's solid key, including custom colors.
+export function ink(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff'
+}
 export const base = {
   background: '#101113',
   surface: '#282a30',
@@ -12,6 +21,7 @@ export type Theme = typeof base
 export const presets = [
   {
     name: 'Menta',
+    en: 'Mint',
     value: {
       ...base,
       background: '#0a1616',
@@ -23,6 +33,7 @@ export const presets = [
   },
   {
     name: 'Índigo',
+    en: 'Indigo',
     value: {
       ...base,
       background: '#101020',
@@ -35,6 +46,7 @@ export const presets = [
   },
   {
     name: 'Grafito',
+    en: 'Graphite',
     value: {
       ...base,
       background: '#060606',
@@ -60,7 +72,7 @@ export function parseTheme(data: Theme): Theme {
     typeof motion !== 'boolean' ||
     typeof uniform !== 'boolean'
   )
-    throw Error('Tema inválido / Invalid theme')
+    throw Error(tr('Tema inválido', 'Invalid theme'))
   return { background, surface, accent, radius, gap, motion, uniform }
 }
 const key = 'next-desk-theme-v1'
@@ -131,12 +143,14 @@ watch(
     root.classList.toggle('uniform', !!t?.uniform)
     if (!t) {
       localStorage.removeItem(key)
+      root.style.removeProperty('--accent-ink')
       delete root.dataset.theme
       apply({})
       return
     }
     const settings = parseTheme(t)
     localStorage.setItem(key, JSON.stringify(settings))
+    root.style.setProperty('--accent-ink', ink(t.accent))
     root.dataset.theme = 'local'
     apply({
       '--background': t.background,

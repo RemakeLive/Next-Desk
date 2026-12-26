@@ -1,4 +1,13 @@
-import { catalog, handler, params, tr, type Action, type Config } from './registry.ts'
+import {
+  catalog,
+  handler,
+  locales,
+  localize,
+  params,
+  tr,
+  type Action,
+  type Config,
+} from './registry.ts'
 export type { Action }
 export const colors = ['#96edc9', '#a4b5ff', '#ffab98', '#fbd384', '#d4a6ff', '#e8ecf4']
 export type Pad = {
@@ -16,6 +25,18 @@ export type Board = Layout & { pages: Page[]; columns: number }
 export type Network = { interfaces: string[]; active: string[]; port: number; devices: number }
 export type NetworkUpdate = { enabled: false } | { enabled: true; address: string; port: number }
 export const settingsId = '@settings'
+// Localize only unchanged starter labels. Saving and reordering always
+// operate on the original strings, including custom names shared over LAN.
+export function padLabel(pad: Pad) {
+  const spec = catalog.get(pad.action)
+  const starter = spec && locales.get(spec.plugin)?.['pad.' + pad.id]
+  return starter?.es === pad.label ? localize(starter) : pad.label
+}
+export function pageName(id: string, name: string) {
+  if (id === 'home' && name === 'Mi escritorio') return tr('Mi escritorio', 'My desk')
+  if (id === 'media-controls' && name === 'Multimedia') return tr('Multimedia', 'Media')
+  return name
+}
 export function layout(page?: Layout) {
   const tiles = page?.pads.slice() ?? []
   tiles.splice(page?.settingsIndex ?? tiles.length, 0, {

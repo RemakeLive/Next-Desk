@@ -2,6 +2,7 @@ import { catalog, tr, handler, install, type RemoteCatalog } from './registry.ts
 import { computed, watch, onMounted, onUnmounted, ref } from 'vue'
 import {
   layout,
+  padLabel,
   settingsId,
   keys,
   validate,
@@ -121,7 +122,10 @@ export function useDesk() {
     clear: ReturnType<typeof setTimeout>
 
   function report(e: unknown) {
-    error.value = e instanceof Error ? e.message : 'No se pudo completar la acción.'
+    error.value =
+      e instanceof Error
+        ? e.message
+        : tr('No se pudo completar la acción.', 'Could not complete the action.')
   }
   async function api<T>(route: string, body?: unknown, method = body ? 'POST' : 'GET'): Promise<T> {
     const response = await fetch('/api/' + route, {
@@ -335,7 +339,9 @@ export function useDesk() {
           else await api('plugin', { id: pad.id, revision: desk.value.revision })
       }
       feedback.value =
-        (reset ? tr('Reiniciado', 'Reset') : tr('Última acción', 'Last action')) + ' · ' + pad.label
+        (reset ? tr('Reiniciado', 'Reset') : tr('Última acción', 'Last action')) +
+        ' · ' +
+        padLabel(pad)
     } catch (e) {
       report(e)
     } finally {

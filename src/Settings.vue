@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { language, tr, catalog } from './registry.ts'
+import { language, languages, tr, catalog } from './registry.ts'
 import { validate, capacity, type Network, type NetworkUpdate, type Board } from './deck.ts'
 import Dialog from './Dialog.vue'
 import { importWebDeck } from './webdeck.ts'
 import { Button } from '@remakelive/ui'
 import { Tabs } from '@remakelive/ui/advanced'
 import {
+  Languages,
+  Layers,
+  House,
   Pencil,
   Plus,
   Search,
@@ -15,11 +18,13 @@ import {
   RefreshCw,
   Smartphone,
   Download,
+  Upload,
   Wifi,
   WifiOff,
 } from '@lucide/vue'
 import ThemeEditor from './ThemeEditor.vue'
 import PluginManager from './PluginManager.vue'
+const upload = ref<HTMLInputElement>()
 const preview = ref<ReturnType<typeof importWebDeck>>()
 const props = defineProps<{
   board: Board
@@ -51,7 +56,7 @@ const sections = computed(() => [
   { value: 'theme', label: tr('Tema', 'Theme') },
   ...(props.host
     ? [
-        { value: 'plugins', label: 'Plugins' },
+        { value: 'plugins', label: tr('Plugins', 'Plugins') },
         { value: 'lan', label: tr('Red LAN', 'LAN') },
       ]
     : []),
@@ -138,7 +143,7 @@ async function read(event: Event) {
       />
       <template v-if="tab === 'panel'">
         <div class="grid gap-2">
-          <div class="choices" v-if="host">
+          <div class="choices quick-tools" v-if="host">
             <Button class="primary" :disabled="disabled" @click="emit('edit')"
               ><template #icon><Pencil :size="16" /></template
               >{{ tr('Editar panel', 'Edit board') }}</Button
@@ -159,16 +164,17 @@ async function read(event: Event) {
             <button
               v-for="item in tabs"
               :key="item.value"
-              class="setting-row"
+              class="setting-row page-link"
               :aria-current="page === item.value ? 'page' : undefined"
               :aria-label="tr('Ir a ', 'Go to ') + item.label"
               @click="emit('navigate', item.value)"
             >
-              {{ item.label }}<ChevronRight :size="16" />
+              <component :is="item.value === 'home' ? House : Layers" :size="17" />{{ item.label
+              }}<ChevronRight :size="16" />
             </button>
           </template>
         </div>
-        <div class="grid">
+        <div class="grid settings-controls">
           <button class="shortcut setting-row" :aria-pressed="shortcuts" @click="emit('toggle')">
             <Keyboard :size="17" />{{ tr('Atajos de teclado', 'Keyboard shortcuts')
             }}<span class="toggle"></span>
@@ -182,10 +188,11 @@ async function read(event: Event) {
             {{ tr('Mostrar teclas', 'Show key labels') }}<span class="toggle"></span>
           </button>
           <label class="setting-row"
-            >{{ tr('Idioma', 'Language')
+            ><Languages :size="17" />{{ tr('Idioma', 'Language')
             }}<select v-model="language">
-              <option value="es">Español</option>
-              <option value="en">English</option>
+              <option v-for="(name, code) in languages" :key="code" :value="code" :lang="code">
+                {{ name }}
+              </option>
             </select></label
           >
         </div>
@@ -194,10 +201,11 @@ async function read(event: Event) {
             ><template #icon><Download :size="16" /></template
             >{{ tr('Exportar panel (JSON)', 'Export board (JSON)') }}</Button
           >
-          <label
-            >{{ tr('Importar como borrador', 'Import as draft')
-            }}<input type="file" accept=".json,application/json" @change="read"
-          /></label>
+          <input ref="upload" type="file" hidden accept=".json,application/json" @change="read" />
+          <Button class="subtle" @click="upload?.click()"
+            ><template #icon><Upload :size="16" /></template>
+            {{ tr('Importar como borrador', 'Import as draft') }}</Button
+          >
           <template v-if="preview">
             <p>
               WebDeck v2 · {{ preview.board.pages.length + 1 }} {{ tr('carpetas', 'folders') }} ·
@@ -299,15 +307,104 @@ async function read(event: Event) {
 </template>
 <style>
 dialog:has(.preferences) {
-  width: min(480px, calc(100% - 24px));
+  width: min(508px, calc(100% - 24px));
 }
 .preferences .base-tabs__list {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: 5px;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #0f1014;
 }
-.preferences .base-tabs__tab,
+.preferences .base-tabs__tab {
+  font-size: 14px;
+  min-width: 0;
+  background: none;
+}
+.preferences .base-tabs__tab[aria-selected='true'] {
+  background: #30343c;
+}
+.preferences .quick-tools .base-button {
+  min-height: 48px;
+}
+.preferences .settings-controls {
+  border-radius: 12px;
+  background: #22252c;
+  padding: 4px;
+}
+.settings-controls .setting-row {
+  padding: 6px 9px;
+  min-height: 46px;
+}
+.settings-controls select {
+  max-width: 62%;
+  font-size: 14px;
+}
+.preferences .page-link {
+  padding: 6px 10px;
+  border-radius: 10px;
+}
+.preferences .page-link[aria-current] {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.preferences .setting-row small {
+  font-size: 12px;
+  padding: 3px 6px;
+  background: #333740;
+  border-radius: 5px;
+}
+.preferences .setting-row > svg:first-child {
+  opacity: 0.82;
+}
+.preferences .group-label {
+  padding: 9px 6px 0;
+  border: 0;
+}
+.preferences .backup {
+  padding-top: 12px;
+}
+@media (max-width: 540px) {
+  dialog[open]:has(.preferences) {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    margin: 0;
+    padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  }
+  .preferences {
+    margin-top: 10px;
+  }
+  .preferences .base-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  .preferences .base-tabs__list {
+    display: flex;
+  }
+  .preferences .base-tabs__tab {
+    flex: 1 1 auto;
+    min-height: 39px;
+    padding: 0 1px;
+  }
+  .preferences .quick-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .preferences .quick-tools .base-button {
+    gap: 5px;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .preferences .base-button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
 .choices .base-button {
   padding: 0 5px;
 }

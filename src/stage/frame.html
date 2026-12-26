@@ -10,6 +10,7 @@ window.addEventListener('message',function start(event){
   if(event.source!==parent||!event.ports[0])return
   window.removeEventListener('message',start)
   const port=event.ports[0]
+  document.documentElement.lang=event.data.lang
   const {artifact,messages,action,config,theme,motion}=event.data
   for(const [k,v] of Object.entries(theme))document.documentElement.style.setProperty(k,v)
   if(!motion||matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('still')

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import SearchBox from './SearchBox.vue'
 import { ref, computed, onMounted, watch, nextTick, useId } from 'vue'
-import { type Field, language, tr } from './registry.ts'
+import { type Field, localize, tr } from './registry.ts'
 import { Keyboard, RefreshCw, Check } from '@lucide/vue'
 import { record } from './chord.ts'
 import { normalize } from './search.ts'
@@ -39,7 +39,7 @@ watch(filtered, () => {
   if (list.value) list.value.scrollTop = 0
 })
 const selected = computed(() => choices.value.find((c) => c.id === props.modelValue))
-const label = computed(() => props.field.title[language.value])
+const label = computed(() => localize(props.field.title))
 async function refresh() {
   loading.value = true
   error.value = ''

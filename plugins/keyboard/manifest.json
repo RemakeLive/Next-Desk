@@ -4,14 +4,26 @@
   "icon": "Keyboard",
   "title": {
     "es": "Teclado",
-    "en": "Keyboard"
+    "en": "Keyboard",
+    "de": "Tastatur",
+    "fr": "Clavier",
+    "it": "Tastiera",
+    "ja": "キーボード",
+    "pt-BR": "Teclado",
+    "zh-CN": "键盘"
   },
   "fields": {
     "chord": {
       "type": "string",
       "title": {
         "es": "Combinación",
-        "en": "Key combination"
+        "en": "Key combination",
+        "de": "Tastenkombination",
+        "fr": "Combinaison de touches",
+        "it": "Combinazione di tasti",
+        "ja": "キーの組み合わせ",
+        "pt-BR": "Combinação de teclas",
+        "zh-CN": "组合键"
       },
       "widget": "shortcut",
       "required": true,
@@ -24,7 +36,13 @@
       "handler": "desktop.key",
       "title": {
         "es": "Enviar atajo de teclado",
-        "en": "Send keyboard shortcut"
+        "en": "Send keyboard shortcut",
+        "de": "Tastenkürzel senden",
+        "fr": "Envoyer un raccourci clavier",
+        "it": "Invia scorciatoia da tastiera",
+        "ja": "ショートカットキーを送信",
+        "pt-BR": "Enviar atalho de teclado",
+        "zh-CN": "发送键盘快捷键"
       },
       "fields": [
         "chord"
@@ -37,6 +55,12 @@
   "messages": {},
   "notice": {
     "es": "Se envía a la ventana activa del equipo. Wayland puede pedir permiso.",
-    "en": "Sent to the active window on the host. Wayland may request permission."
+    "en": "Sent to the active window on the host. Wayland may request permission.",
+    "de": "Wird an das aktive Fenster des Computers gesendet. Wayland fragt eventuell nach einer Berechtigung.",
+    "fr": "Le raccourci est envoyé à la fenêtre active de l’ordinateur. Wayland peut demander une autorisation.",
+    "it": "Inviata alla finestra attiva del computer. Wayland potrebbe chiedere l’autorizzazione.",
+    "ja": "ホストで現在操作中のウィンドウに送信します。Waylandでは許可が求められる場合があります。",
+    "pt-BR": "O atalho é enviado para a janela ativa do computador. O Wayland pode pedir permissão.",
+    "zh-CN": "发送到主机的当前活动窗口。Wayland 可能会请求权限。"
   }
 }

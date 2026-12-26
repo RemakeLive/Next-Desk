@@ -1,4 +1,4 @@
-import { catalog, plugins, language, type Definition } from './registry.ts'
+import { catalog, plugins, localize, type Text, type Definition } from './registry.ts'
 
 export const normalize = (text: string) =>
   text
@@ -20,21 +20,26 @@ function near(a: string, b: string) {
     (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2))
   )
 }
+// Index the active language plus both base languages. A near match in an
+// unrelated translation should not outrank a local keyword.
+function terms(text?: Text) {
+  return text ? [...new Set([localize(text), text.es, text.en])] : []
+}
 export function indexCatalog(entries = [...catalog.values()]) {
   return entries.map((action) => {
     const group = plugins.get(action.plugin)
-    const label = normalize(action.title[language.value])
-    const primary = normalize([action.id, action.rpc, ...Object.values(action.title)].join(' '))
+    const label = normalize(localize(action.title))
+    const primary = normalize([action.id, action.rpc, ...terms(action.title)].join(' '))
     const extra = normalize(
       [
         action.plugin,
-        ...Object.values(group?.title ?? {}),
+        ...terms(group?.title),
         action.keywords,
-        ...Object.values(action.description ?? {}),
-        ...Object.values(action.fields).flatMap((f) => Object.values(f.title)),
+        ...terms(action.description),
+        ...Object.values(action.fields).flatMap((f) => terms(f.title)),
       ].join(' '),
     )
-    const initials = Object.values(action.title).map((s) =>
+    const initials = terms(action.title).map((s) =>
       normalize(s)
         .split(' ')
         .map((w) => w[0])

@@ -2,19 +2,87 @@
   "manifest": {
     "id": "focus",
     "version": 1,
-    "title": { "es": "Concentración", "en": "Focus" },
+    "title": {
+      "es": "Concentración",
+      "en": "Focus",
+      "de": "Fokus",
+      "fr": "Concentration",
+      "it": "Concentrazione",
+      "ja": "集中",
+      "pt-BR": "Foco",
+      "zh-CN": "专注"
+    },
     "icon": "Timer",
     "panel": true,
     "messages": {
-      "start": { "es": "Iniciar", "en": "Start" },
-      "pause": { "es": "Pausar", "en": "Pause" },
-      "reset": { "es": "Reiniciar", "en": "Reset" }
+      "start": {
+        "es": "Iniciar",
+        "en": "Start",
+        "de": "Starten",
+        "fr": "Démarrer",
+        "it": "Avvia",
+        "ja": "開始",
+        "pt-BR": "Iniciar",
+        "zh-CN": "开始"
+      },
+      "pause": {
+        "es": "Pausar",
+        "en": "Pause",
+        "de": "Pause",
+        "fr": "Pause",
+        "it": "Pausa",
+        "ja": "一時停止",
+        "pt-BR": "Pausar",
+        "zh-CN": "暂停"
+      },
+      "reset": {
+        "es": "Reiniciar",
+        "en": "Reset",
+        "de": "Zurücksetzen",
+        "fr": "Réinitialiser",
+        "it": "Azzera",
+        "ja": "リセット",
+        "pt-BR": "Redefinir",
+        "zh-CN": "重置"
+      }
     },
     "fields": {
-      "minutes": { "type": "integer", "minimum": 1, "maximum": 180, "required": true, "default": 25, "title": { "es": "Minutos", "en": "Minutes" } }
+      "minutes": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 180,
+        "required": true,
+        "default": 25,
+        "title": {
+          "es": "Minutos",
+          "en": "Minutes",
+          "de": "Minuten",
+          "fr": "Minutes",
+          "it": "Minuti",
+          "ja": "分",
+          "pt-BR": "Minutos",
+          "zh-CN": "分钟"
+        }
+      }
     },
     "actions": [
-      { "id": "focus.open", "handler": "view", "title": { "es": "Sesión de concentración", "en": "Focus session" }, "fields": ["minutes"] }
+      {
+        "id": "focus.open",
+        "handler": "view",
+        "title": {
+          "es": "Sesión de concentración",
+          "en": "Focus session",
+          "de": "Fokuszeit",
+          "fr": "Session de concentration",
+          "it": "Sessione di concentrazione",
+          "ja": "集中タイム",
+          "pt-BR": "Sessão de foco",
+          "zh-CN": "专注时段"
+        },
+        "fields": [
+          "minutes"
+        ]
+      }
     ]
   },
   "panel": "<script setup>\nimport { ref, onUnmounted } from 'vue'\nconst { config, messages }=defineProps(['config','messages'])\nconst total=(config.minutes||25)*60\nconst left=ref(total),running=ref(false)\nlet deadline=0\nfunction toggle(){ if(!left.value)left.value=total; deadline=Date.now()+1000*left.value; running.value=!running.value }\nfunction reset(){running.value=false;left.value=total}\nconst timer=setInterval(()=>{if(running.value){left.value=Math.max(0,Math.ceil((deadline-Date.now())/1000));if(!left.value)running.value=false}},200)\nonUnmounted(()=>clearInterval(timer))\n</script>\n<template><main class='grid place-items-center'><div class='grid gap-3'><strong>{{ Math.floor(left/60) }}:{{ String(left%60).padStart(2,'0') }}</strong><progress :max='total' :value='total-left'></progress><div class='flex gap-3'><button @click='toggle'>{{running?messages.pause:messages.start}}</button><button @click='reset'>{{messages.reset}}</button></div></div></main></template>\n<style>main{height:100dvh}strong{font-size:23vmin;font-variant-numeric:tabular-nums;text-align:center;color:var(--accent,#c0f388)}progress{width:100%;accent-color:var(--accent,#c0f388)}button{flex:1;border:1px solid #ffffff26;border-radius:var(--radius,12px);background:var(--surface,#282a30);padding:14px 18px}</style>"

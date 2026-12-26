@@ -1,10 +1,21 @@
 <script setup lang="ts">
+import { ink } from './theme.ts'
 import { ref, computed } from 'vue'
 import { Button, TextField } from '@remakelive/ui'
 import { SchemaForm, type JsonObject } from '@remakelive/ui/advanced'
 import { ArrowLeft, ArrowRight, Check, Trash2, CopyPlus } from '@lucide/vue'
-import { actionId, colors, capacity, validatePad, type Pad } from './deck.ts'
-import { catalog, tr, title, params, schema, defaults, locales, language } from './registry.ts'
+import { actionId, colors, capacity, padLabel, validatePad, type Pad } from './deck.ts'
+import {
+  catalog,
+  tr,
+  title,
+  params,
+  schema,
+  defaults,
+  locales,
+  localize,
+  language,
+} from './registry.ts'
 import DesktopField from './DesktopField.vue'
 import ActionPicker from './ActionPicker.vue'
 import { iconFor } from './icons.ts'
@@ -74,7 +85,7 @@ const fieldOptions = computed(() =>
         {
           options: field.enum!.map((value) => ({
             value,
-            label: locales.get(def.value.plugin ?? '')?.[value]?.[language.value] ?? value,
+            label: localize(locales.get(def.value.plugin)?.[value], value),
           })),
         },
       ]),
@@ -150,7 +161,11 @@ function apply(duplicate = false) {
         >
           <ArrowLeft :size="18" />
         </button>
-        <div class="pad preview" :style="{ '--tone': item.color }">
+        <div
+          class="pad preview"
+          :class="{ solid: def.keyStyle === 'solid' }"
+          :style="{ '--tone': item.color, '--ink': ink(item.color) }"
+        >
           <PadFace :pad="preview" :now="0" />
         </div>
         <button
@@ -168,7 +183,12 @@ function apply(duplicate = false) {
         {{ tr('Posición', 'Position') }} {{ position + 1 }} / {{ pads.length }}
       </div>
       <label
-        >{{ tr('Nombre', 'Name') }}<TextField v-model="item.label" maxlength="36" required
+        >{{ tr('Nombre', 'Name')
+        }}<TextField
+          :model-value="padLabel(item)"
+          @update:model-value="item.label = $event"
+          maxlength="36"
+          required
       /></label>
       <div class="action-select">
         <span>{{ tr('Acción', 'Action') }}</span>
@@ -203,7 +223,13 @@ function apply(duplicate = false) {
       >
       <label class="flex items-center gap-2" v-for="[key, field] in optional" :key="key">
         <input type="checkbox" :checked="model[key] !== undefined" @change="toggle(key, $event)" />
-        {{ tr('Usar', 'Use') }} {{ field.title[language].toLowerCase() }}
+        {{
+          language === 'ja'
+            ? localize(field.title) + 'を使用'
+            : language === 'de'
+              ? localize(field.title) + ' verwenden'
+              : tr('Usar', 'Use') + ' ' + localize(field.title)
+        }}
       </label>
       <DesktopField
         v-for="[key, field] in special"
@@ -230,9 +256,9 @@ function apply(duplicate = false) {
         >{{ tr('Icono opcional', 'Optional icon')
         }}<TextField v-model="item.symbol" placeholder="★" maxlength="8"
       /></label>
-      <p v-if="def.notice" class="tip">{{ def.notice[language] }}</p>
+      <p v-if="def.notice" class="tip">{{ localize(def.notice) }}</p>
       <fieldset>
-        <legend>Color</legend>
+        <legend>{{ tr('Color', 'Color') }}</legend>
         <div class="flex gap-2">
           <button
             v-for="(color, i) of colors"
