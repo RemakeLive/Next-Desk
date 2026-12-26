@@ -391,7 +391,7 @@ function label(pad: Pad) {
         tag="section"
         name="tiles"
         class="pads flex flex-wrap"
-        :class="{ editing }"
+        :class="{ editing, swiping: swipe && !editing && (paging || rootIndex < 0) }"
         :aria-label="tr('Botones del panel', 'Board buttons')"
         :style="{ '--share': 100 / board.columns + '%' }"
         @click.capture="click"

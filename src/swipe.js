@@ -41,9 +41,17 @@ export function installSwipe(enabled, navigate) {
     (event) => {
       if (!start) return
       const touch = event.touches[0]
-      if (event.touches.length !== 1 || Math.abs(touch.clientY - start.y) > 48) start = undefined
+      const dx = Math.abs(touch.clientX - start.x)
+      const dy = Math.abs(touch.clientY - start.y)
+      if (event.touches.length !== 1 || dy > 48 || (dy > 10 && dy > dx)) {
+        start = undefined
+        return
+      }
+      // Claim a horizontal drag before Chrome starts a fling. Otherwise Chrome
+      // can consume a subsequent tap to stop momentum on the previous page.
+      if (event.cancelable && dx > 10 && dx > dy * 2.4) event.preventDefault()
     },
-    { signal, passive: true, capture: true },
+    { signal, passive: false, capture: true },
   )
   document.addEventListener(
     'touchend',

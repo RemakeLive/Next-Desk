@@ -1206,7 +1206,13 @@ test('touch navigation goes up one level in either direction and keeps Back by d
     await expect(name).toHaveText('Directo')
     await swipe(85, 174)
     await expect(name).toHaveText('Mi escritorio')
-    await page.locator('#tile-media').tap()
+    const media = page.locator('#tile-media')
+    await media.evaluate(async (el) => {
+      const cell = el.closest('.cell')!
+      await Promise.all(cell.getAnimations().map((animation) => animation.finished))
+    })
+    await media.tap()
+    await expect(page).toHaveURL(/#folder=media-controls/)
     await expect(back).toBeVisible()
     await swipe(85, 3, 310, 112)
     await expect(back).toBeVisible()

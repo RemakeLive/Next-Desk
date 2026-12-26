@@ -184,6 +184,11 @@ svg {
   padding: 2px;
   align-content: stretch;
 }
+/* A horizontal fling must not consume the first tap on the new page. */
+.pads.swiping {
+  touch-action: pan-y pinch-zoom;
+  overscroll-behavior-x: contain;
+}
 .pads > * {
   flex: 1 0 calc(var(--share) - var(--gutter));
   min-width: 0;
