@@ -4,6 +4,16 @@ on:
   push:
     branches: [main, 'codex/**']
   pull_request:
+  workflow_dispatch:
+    inputs:
+      architecture:
+        description: macOS 26 manual verification
+        type: choice
+        required: true
+        options:
+          - arm64
+          - x86_64
+          - both
 
 permissions:
   contents: read
@@ -13,7 +23,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest, macos-15-intel]
+        os: >-
+          ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["ubuntu-latest","windows-latest"]'
+            || inputs.architecture == 'both' && '["macos-26","macos-26-intel"]'
+            || inputs.architecture == 'x86_64' && '["macos-26-intel"]'
+            || '["macos-26"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -26,6 +40,22 @@ jobs:
           cache: npm
       - run: rustup toolchain install stable --profile minimal --component rustfmt --no-self-update
       - run: rustup default stable
+      - if: runner.os == 'macOS'
+        name: Record native test environment
+        run: |
+          {
+            echo "$GITHUB_SHA"
+            sw_vers
+            uname -m
+            rustc -Vv
+            node --version
+          } | tee macos-environment.txt
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 26
+          if [[ "${{ matrix.os }}" == macos-26-intel ]]; then
+            test "$(uname -m)" = x86_64
+          else
+            test "$(uname -m)" = arm64
+          fi
       - run: cargo fmt --all --check
       - run: npm ci --no-audit --no-fund
       - run: npm run check
@@ -44,25 +74,19 @@ jobs:
           name: next-desk-${{ runner.os }}-${{ runner.arch }}
           path: ${{ runner.os == 'Windows' && 'next-desk.zip' || 'next-desk.tar.gz' }}
           if-no-files-found: error
-      # Keep a universal package available when hosted ARM runners are at capacity.
-      # The native ARM job still runs the full test suite.
-      - if: matrix.os == 'macos-15-intel'
-        name: Build and verify universal macOS executable
-        run: |
-          rustup target add aarch64-apple-darwin
-          cargo build --locked --release --target aarch64-apple-darwin
-          mkdir -p target/universal
-          lipo -create target/release/next-desk target/aarch64-apple-darwin/release/next-desk -output target/universal/next-desk
-          lipo target/universal/next-desk -verify_arch x86_64 arm64
-          tar -czf next-desk-universal.tar.gz -C target/universal next-desk -C "$GITHUB_WORKSPACE/target/release" plugins
-      - if: matrix.os == 'macos-15-intel'
+      - if: always() && runner.os == 'macOS'
         uses: actions/upload-artifact@v6
         with:
-          name: next-desk-macOS-universal
-          path: next-desk-universal.tar.gz
-          if-no-files-found: error
+          name: evidence-${{ matrix.os }}-${{ github.run_attempt }}
+          path: |
+            macos-environment.txt
+            test-results/**/*.png
+            test-results/.last-run.json
+          include-hidden-files: true
+          if-no-files-found: warn
 
   handbook:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

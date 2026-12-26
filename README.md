@@ -8,7 +8,7 @@ Control apps, audio and OBS from a browser or a paired phone. Next Desk runs on 
 
 ## Open your board
 
-1. Choose a [successful CI run](https://github.com/RemakeLive/Next-Desk/actions/workflows/ci.yml) and download the artifact for your platform. Extract the inner ZIP or TAR.GZ as well. Keep `plugins/` next to the executable. These test packages are unsigned.
+1. Choose a [successful CI run](https://github.com/RemakeLive/Next-Desk/actions/workflows/ci.yml) and download the Linux or Windows artifact for your platform. For macOS 26, use a [manual verification run](docs/MACOS.md) for Apple silicon or Intel. Extract the inner ZIP or TAR.GZ as well. Keep `plugins/` next to the executable. These test packages are unsigned.
 2. Run `./next-desk` on Linux or macOS, or `./next-desk.exe` in Windows PowerShell. Keep the terminal open.
 3. Open [Next Desk on this computer](http://127.0.0.1:5178). If the interface opens in Spanish, select **Ajustes → Panel → Idioma → English**. Each browser remembers its language and preserves your custom button names.
 4. Go to **Settings → Board → Add button**. Pick an action, press **Apply**, then **Save**.
