@@ -1,27 +1,27 @@
-# De WebDeck a Next Desk
+# From WebDeck to Next Desk
 
-La referencia son los **63 comandos** de [commands.json de WebDeck](https://github.com/Lenochxd/WebDeck/blob/e6820b16a3d3157382eafa3e85ee98b14582faf7/webdeck/commands.json). La tabla cuenta las entradas del catálogo original. Next Desk agrupa algunas operaciones y divide otras en varios botones. Las acciones disponibles dependen de los plugins instalados e incluyen funciones nuevas. El número total de botones no mide la cobertura.
+The reference is the **63 commands** in [WebDeck’s commands.json](https://github.com/Lenochxd/WebDeck/blob/e6820b16a3d3157382eafa3e85ee98b14582faf7/webdeck/commands.json). Counts refer to the original catalog. Next Desk groups some operations and splits others across multiple buttons. Installed plugins determine which actions appear and can add new capabilities. Compare operations to assess coverage.
 
-| Grupo original | Entradas | Qué se puede hacer en Next Desk | Diferencias y pendientes |
+| Original group | Entries | Available in Next Desk | Differences and gaps |
 | --- | ---: | --- | --- |
-| WebDeck | 4 | Pantalla completa, recarga, abrir página y abrir ajustes. Hay pestañas de edición, navegación atrás y una tecla Ajustes protegida en cada página. | Agrupación, anidación y pantallas de plugins desde la cuadrícula. Se importa el diseño v2 con revisión de omisiones. Se excluyen credenciales y ajustes del servidor. |
-| Indicadores | 5 | CPU, memoria, disco de la carpeta de usuario y tráfico acumulado en botones o en la página del monitor. Incluye historial de CPU, RAM, GPU y VRAM, y tiempo encendido. | GPU y VRAM dependen del controlador. Quedan la selección de otra unidad y selección de unidades de medida por botón. |
-| Sistema | 17 | Volumen general, silencio, anterior, siguiente, reproducir o pausar, volumen por aplicación, apertura de programas instalados y enlaces HTTP(S). | El enlace se abre en el dispositivo que lo pulsa. Faltan apertura de directorios, bloqueo, apagado, reinicio, suspensión, hibernación, salvapantallas, reinicio de Explorer, cierre forzado, terminar o reiniciar procesos, Python y batch. |
-| Texto | 9 | Copiar texto configurado al portapapeles del navegador si tiene permiso. | Los atajos configurados permiten seleccionar, pegar y cortar. Quedan pendientes la escritura con o sin Enter, el historial, limpieza y reconocimiento de voz. |
-| Utilidades | 1 | Selector de color del navegador, lectura HEX y RGB. También se pueden definir colores personalizados por botón. | El cuentagotas depende del navegador. |
-| Sonidos | 2 | Los controles multimedia actúan sobre un reproductor existente. | Reproducir y detener clips locales con volumen propio. |
-| OBS Studio | 14 | Atajo por nombre y cambio de escena. Iniciar, parar o alternar grabación, transmisión y cámara virtual. Pausar, reanudar o alternar la pausa de la grabación. | Requiere activar la integración en el anfitrión. Se validan los 14 mensajes y se prueba la conexión con un servidor simulado. Falta la prueba en una sesión real de OBS. |
-| Spotify | 11 | Control multimedia del sistema y, por separado, búsqueda, reproducción y cola con Sonora. | Sin conexión directa a la API de Spotify. Faltan volumen Premium, reproducir por identificador de canción o lista, me gusta, guardar álbum, añadir, quitar o alternar canción en lista y seguir, dejar de seguir o alternar seguimiento de artista. |
+| WebDeck | 4 | Fullscreen, reload, open page and open settings. Editor tabs, back navigation and a protected Settings button on every page. | Group buttons, nest folders and open plugin screens from the grid. Import a v2 layout and review skipped items. Credentials and server settings are excluded. |
+| Indicators | 5 | CPU, memory, home disk and cumulative network traffic on buttons or the monitor page. CPU, RAM, GPU and VRAM history and uptime. | GPU and VRAM depend on drivers. Selecting another disk or per-button measurement units is pending. |
+| System | 17 | Master volume, mute, previous, next, play or pause, per-app volume, installed apps and HTTP(S) links. | Links open on the device that taps them. Missing actions include opening directories, locking, shutdown, restart, sleep, hibernation, screensaver, restarting Explorer, force quit, ending or restarting processes, Python and batch files. |
+| Text | 9 | Copy configured text to the browser clipboard with permission. | Configured shortcuts can select, paste and cut. Typing with or without Enter, clipboard history, clearing and voice recognition are pending. |
+| Utilities | 1 | Browser color picker, HEX and RGB readouts, custom button colors. | Eyedropper support depends on the browser. |
+| Sounds | 2 | Media controls operate an existing player. | Playing and stopping local clips with individual volume is pending. |
+| OBS Studio | 14 | Trigger named hotkeys and change scenes. Start, stop or toggle recording, streaming and the virtual camera. Pause, resume or toggle recording pause. | Enable integration on the host. Tests validate all 14 messages and connect to a simulated server. A live OBS session still needs testing. |
+| Spotify | 11 | System media controls plus separate search, playback and queue features in Sonora. | No direct Spotify API integration. Missing features include Premium volume, playback by track or playlist ID, likes, saving albums, adding, removing or toggling tracks in playlists and following, unfollowing or toggling artists. |
 
-## Panel y extensiones
+## Board and extensions
 
-- La cuadrícula admite 16 páginas, hasta 32 botones por página y de dos a ocho columnas de escritorio. Permite huecos, símbolos, duplicación, orden por arrastre o teclado y traslado entre páginas. La portada ocupa la primera posición. Las carpetas reutilizan las páginas y permiten agrupar, arrastrar y desagrupar botones.
-- Los botones de reloj, contador y temporizador conviven con acciones nativas. Los nombres que escribe el usuario se conservan al cambiar el idioma.
-- Una copia JSON de Next Desk se abre como borrador. Se admiten paneles anteriores con solo `title` y `pads`. Quedan pendientes perfiles simultáneos, historial de versiones, fondos e imágenes subidas por el usuario.
-- Los [plugins incluidos](PLUGINS.md) pueden registrar comandos, esquemas, traducciones y una página Vue. El anfitrión admite recarga en caliente de directorios de confianza. La web permite instalar interfaces locales, activar y desactivar plugins y desinstalar los paquetes añadidos. El gestor de actualizaciones y las dependencias entre plugins siguen pendientes.
+- The grid supports 16 pages, up to 32 buttons per page and two to eight desktop columns. It supports empty slots, symbols, duplication, drag and keyboard reordering and moving between pages. Home stays first. Folders reuse pages and support grouping, dragging and ungrouping.
+- Clock, counter and timer buttons coexist with native actions. Custom labels survive language changes.
+- A Next Desk JSON backup opens as a draft. Older boards with only `title` and `pads` are supported. Simultaneous profiles, version history, backgrounds and uploaded images are pending.
+- [Plugins](PLUGINS.md) can register commands, schemas, translations and a Vue page. The host can reload trusted directories at runtime. The web installer accepts local interfaces, enables or disables plugins and uninstalls added packages. Update management and dependencies between plugins are pending.
 
-## Otras funciones de la variante v2
+## Additional v2 features
 
-La variante v2 del fork amplía ese inventario. Las prioridades para otra iteración son permisos y revocación por dispositivo, transporte cifrado en LAN y permisos distintos para leer métricas, controlar el sonido y emitir en OBS. Hoy el QR da acceso al conjunto de botones guardados. Ocultar una página de la navegación no limita el acceso.
+The v2 fork expands the original inventory. Priorities include per-device permissions and revocation, encrypted LAN transport and separate permissions for metrics, audio and OBS streaming. Today a pairing code grants access to all saved buttons. Hiding a page from navigation does not restrict access.
 
-Las automatizaciones, solicitudes HTTP configurables, control de ventanas, ejecución de scripts y gestión del cortafuegos quedan fuera de esta versión. Antes de habilitar operaciones sensibles conviene separar las acciones exclusivas del equipo de las que puede activar cada móvil y probar la revocación mientras hay solicitudes en curso.
+Automation, configurable HTTP requests, window management, script execution and firewall management remain outside this release. Before adding sensitive operations, separate host-only actions from those each phone can trigger and test revocation while requests are in flight.

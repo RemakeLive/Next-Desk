@@ -1,110 +1,115 @@
-# Guía del panel
+# User guide
 
-[Inicio](../README.md) · [Crear un plugin](PLUGINS.md) · [Grabar la demo](DEMO.md)
+[English](GUIDE.md) · [Español](es/GUIDE.md) · [Deutsch](de/GUIDE.md) · [Français](fr/GUIDE.md) · [Italiano](it/GUIDE.md) · [Português (Brasil)](pt-BR/GUIDE.md) · [日本語](ja/GUIDE.md) · [简体中文](zh-CN/GUIDE.md)
 
-## Primeros pasos
+[Home](../README.md) · [Create plugins](PLUGINS.md) · [Record the demo](DEMO.md)
 
-Abre Next Desk en tu ordenador y visita [el panel local](http://127.0.0.1:5178/). Si aún no tienes el programa, descarga el paquete de tu sistema desde una [ejecución correcta](https://github.com/RemakeLive/Next-Desk/actions/workflows/ci.yml). Extrae ambos archivos comprimidos y conserva la carpeta `plugins` junto al ejecutable.
+## Get started
 
-![Tablero inicial con controles de audio, carpetas y herramientas](demo/board.png)
+Run Next Desk on your computer and open the [local board](http://127.0.0.1:5178/). If you need the app, download the package for your operating system from a [successful build](https://github.com/RemakeLive/Next-Desk/actions/workflows/ci.yml). Extract both the downloaded archive and the archive inside it. Keep the `plugins` directory next to the executable.
 
-Pulsa **Ajustes → Panel → Idioma**. Puedes usar español, inglés, alemán, francés, italiano, portugués de Brasil, japonés y chino simplificado. El navegador guarda tu elección. Los títulos de la plantilla cambian de idioma y los nombres personalizados se conservan. Puedes tener el móvil en un idioma y el ordenador en otro.
+![The starter board with audio controls, a folder and tools](images/board.png)
 
-<img src="demo/settings.png" width="280" alt="Idioma y preferencias del panel">
+Open **Settings → Board → Language**. If the app starts in Spanish, choose **Ajustes → Panel → Idioma → English**. Each browser remembers its own language. You can choose English, Spanish, German, French, Italian, Brazilian Portuguese, Japanese or Simplified Chinese. The starter labels follow your selection. Names you enter yourself stay as written.
 
-Para practicar sin enviar órdenes al equipo, pulsa **Contador**. La flecha circular lo devuelve a cero. Entra en **Multimedia** para ver el contenido de una carpeta. Las pequeñas flechas diagonales identifican pantallas completas. **Atrás** te devuelve al panel.
+<img src="images/settings.png" width="280" alt="Language and board preferences">
 
-## Encontrar o añadir una acción
+Try **Counter** to practice without sending a command to your computer. The circular arrow resets it. Open **Media** to explore a folder. Small diagonal arrows mark full-screen plugin views. Use **Back** to return.
 
-**Ajustes → Panel → Buscar en el panel** localiza botones y páginas. En un teclado usa Ctrl+K o ⌘K. Al elegir un resultado se muestra su ubicación sin ejecutarlo. **Añadir botón** usa el mismo buscador con todas las acciones disponibles para crear un botón.
+## Find or add an action
 
-| Vista | Para qué sirve |
+Open **Settings → Board → Search board** or press Ctrl+K or ⌘K. Pick a result to see its location without running it. To make a new button, choose **Add button**. This opens the same search with the full action catalog.
+
+| Tab | What you can do |
 | --- | --- |
-| Todas | Buscar en tu idioma, español o inglés, por nombre, campo o comando. |
-| Favoritas | Recuperar acciones que hayas marcado con la estrella. |
-| Recientes | Volver a las últimas ocho selecciones de este navegador. |
-| Plugins | Elegir un grupo, ver el número de coincidencias y filtrar por acción. La flecha devuelve a la lista de plugins. |
+| All | Search names, fields or commands in your language, English or Spanish. |
+| Favorites | Find actions you marked with a star. |
+| Recent | Revisit the last eight choices in this browser. |
+| Plugins | Choose a group, check the match count and filter its actions. Use the arrow to return to the directory. |
 
-El campo de búsqueda funciona como un cuadro combinado. Las flechas recorren los resultados. Av Pág y Re Pág avanzan o retroceden seis posiciones. Enter selecciona la opción resaltada. Escape limpia el texto y, si el campo está vacío, vuelve al directorio de plugins o cierra el diálogo. En el móvil toca el campo cuando necesites el teclado.
+Use the arrow keys to move through suggestions. Page Up and Page Down jump six results at a time. Enter picks the highlighted item. Escape clears your query. When the field is empty, Escape returns to the plugin directory or closes the dialog. On a phone, tap the field to bring up the keyboard.
 
-| Escribe | Qué encontrarás |
+| Try | What you’ll find |
 | --- | --- |
-| `micrfono` | Acciones de micrófono aunque falten una letra y la tilde. |
-| `@obs grabacion -pausar` | Grabación en OBS, excluyendo los títulos que contienen «pausar». |
-| `@keyboard "atajo de teclado"` | Una frase concreta dentro del plugin de teclado. |
-| `@mixer volumen` | Controles individuales de las aplicaciones de audio. |
+| `micrphone` | Microphone actions even with a letter missing. |
+| `@obs recording -pause` | OBS recording actions excluding titles that match “pause”. |
+| `@keyboard "keyboard shortcut"` | An exact phrase within the keyboard plugin. |
+| `@mixer volume` | Volume controls for individual apps. |
 
-<p><img src="demo/plugins.png" width="260" alt="Directorio móvil de plugins"><img src="demo/search.png" width="260" alt="Filtro de acciones de grabación en OBS"></p>
+<p><img src="images/plugins.png" width="260" alt="Plugin directory on a narrow screen"><img src="images/search.png" width="260" alt="Recording actions in OBS Studio"></p>
 
-## Editar en el móvil
+## Edit on a small screen
 
-En el equipo abre **Ajustes → Panel → Editar panel**. Usa el menú contextual de un botón para editarlo directamente. Arrastra para reordenar o usa Alt y las flechas. Los cambios se conservan al pulsar **Guardar**. La X de la barra superior cancela el borrador completo.
+On the host computer, open **Settings → Board → Edit board** or right-click a button to edit it directly. Drag buttons to reorder them or hold Alt and use the arrow keys. Press **Save** to keep your changes. The X in the toolbar discards the entire draft.
 
-En pantallas estrechas, selecciona la página por nombre y número. Los iconos de carpeta y lista añaden carpetas y páginas. El control de deslizadores muestra columnas, orden y eliminación de páginas. La portada no se elimina. En el escritorio, hasta tres páginas se muestran en pestañas y las colecciones más largas pasan al selector. El móvil vinculado por LAN solo puede navegar y usar sus preferencias locales.
+On narrow screens, pick a page by number and name. The folder and list icons add folders and pages. The sliders icon reveals column count, page order and deletion controls. The home page is permanent. On wider screens, up to three pages appear as tabs. Longer lists use the selector. A phone connected over LAN can navigate the board and change its own preferences. Editing the shared layout requires the host.
 
-El botón **Ajustes** puede cambiar de posición y siempre se conserva. Las teclas `1234`, `QWER` y `ASDF` activan las primeras doce posiciones si habilitas los atajos locales. El plugin **Enviar atajo de teclado** envía una combinación al equipo.
+You can move **Settings** and it always stays on the board. Enable local keyboard shortcuts to trigger the first twelve positions with `1234`, `QWER` and `ASDF`. To send a key combination to the active window on the host, use **Send keyboard shortcut**.
 
-<p><img src="demo/editor.png" width="260" alt="Editor con opciones de página"><img src="demo/theme.png" width="260" alt="Editor del tema Índigo"></p>
+<p><img src="images/editor.png" width="260" alt="Page layout controls"><img src="images/theme.png" width="260" alt="Indigo theme settings"></p>
 
-## Personalización
+## Customize the board
 
-En **Ajustes → Tema** elige Menta, Índigo o Grafito, o ajusta fondo, botones, acento, esquinas y espaciado. Puedes unificar los iconos, reducir el movimiento y compartir el tema como JSON. **Original** restablece el diseño. Cada navegador conserva su elección, también en LAN. WindRust WASM compila los colores y las medidas en el navegador. Se respetan las preferencias de movimiento del sistema.
+In **Settings → Theme**, choose Mint, Indigo or Graphite. You can change the background, buttons, accent, corners and spacing, use a single icon color, reduce motion and share a theme as JSON. **Original** restores the default look. Each browser keeps its own theme, including over LAN. WindRust WASM compiles colors and dimensions in your browser. The board respects the system’s reduced motion preference.
 
-## Carpetas y pantallas
+## Folders and plugin screens
 
-En la plantilla inicial, **Multimedia** agrupa las teclas de reproducción y volumen. **Sonora**, **Serein** y **Monitor** abren sus pantallas desde la cuadrícula. La tecla **Atrás** vuelve al nivel anterior. También sirven los controles de navegación del navegador. Recargar conserva la carpeta o pantalla abierta.
+On the starter board, **Media** groups playback and volume controls. **Sonora**, **Serein** and **Monitor** open directly from the grid. Use **Back** or browser navigation to return. Reloading keeps the current folder or plugin screen open.
 
-![Carpeta Multimedia con controles de reproducción, volumen y acceso a plugins](demo/media.png)
+![Media folder with playback, volume and plugin controls](images/media.png)
 
-En el ordenador, entra en edición con Ctrl+E, con **Ajustes → Panel → Editar panel** o con el botón derecho sobre una tecla.
+On the host, press Ctrl+E, choose **Settings → Board → Edit board** or right-click a button.
 
-- **Nueva carpeta → Botones** agrupa las teclas seleccionadas en su orden actual. Puedes empezar con la carpeta vacía. Usa el icono de carpeta abierta en la esquina para entrar sin salir del editor y crear otra dentro.
-- Arrastra al centro de una carpeta para mover un botón dentro. Suelta sobre el borde para reordenarlo. También puedes elegir la ubicación en el editor del botón.
-- **Nueva carpeta → Pantalla** coloca una vista Vue del plugin elegido en la cuadrícula. Puedes personalizar nombre y color. Para pantallas con parámetros usa **Añadir botón** y elige la acción del plugin.
-- **Desagrupar y conservar botones** devuelve el contenido al nivel superior cuando hay sitio y la carpeta tiene un único enlace. Eliminar solo el enlace deja la página disponible desde el selector de páginas o las pestañas de edición.
+- **New folder → Buttons** groups your selection in its current order. You can also start with an empty folder. Use the open folder icon in the corner to edit its contents or create a nested folder.
+- Drag a button to the center of a folder to move it inside. Drop it on the edge to reorder it. You can also set its location in the button editor.
+- **New folder → Screen** puts a plugin’s Vue screen on the grid. Choose a label and color. For screens with parameters, use **Add button** and choose the plugin action.
+- **Ungroup and keep buttons** moves the contents up one level if there’s room and the folder has a single link. Removing just the link keeps the page available through the page selector or editor tabs.
 
-Termina con **Guardar**. Los paneles guardados conservan su distribución al actualizar. Puedes importar la [plantilla inicial](../plugins/default.json) como borrador desde **Ajustes → Panel**.
+Press **Save**. Updates preserve saved layouts. To try the [starter layout](../plugins/default.json) again, import it as a draft from **Settings → Board**.
 
-### Importar WebDeck v2
+### Import WebDeck v2
 
-En **Importar como borrador**, elige un JSON con `schema_version: 2` y `layout.folders`. Revisa la lista de omisiones antes de abrir el borrador. Se convierten las carpetas, sus enlaces, Ajustes, pantalla completa, recarga, volver, huecos, métricas compatibles, reproducción, silencio de salida, ajustes de volumen de cinco puntos, volumen por aplicación, combinaciones de teclas compatibles y enlaces HTTP(S). Los colores oscuros se adaptan al fondo de la cuadrícula. Los scripts, credenciales y ajustes de red se quedan fuera. Antes de sustituir un panel propio conviene exportarlo.
+Export your current board as a backup first. Choose **Import as draft** and select a JSON file with `schema_version: 2` and `layout.folders`. Review any skipped items before opening the draft.
+
+The importer converts folders, links between pages, settings, fullscreen, reload, back, empty slots, supported metrics, playback, output mute, five-point volume changes, per-app volume, supported key combinations and HTTP(S) links. Dark colors adapt to the grid background. Scripts, credentials and network settings stay out of the import.
 
 ## Plugins
 
-Desde el equipo, abre **Ajustes → Plugins** para buscar, activar, desactivar, instalar y retirar paquetes web. Prueba [Concentración](../examples/focus.ndplugin) con **Instalar archivo**, revisa sus acciones y confirma. Después añade **Sesión de concentración** y elige la duración. Consulta la [guía de plugins](PLUGINS.md) para crear los tuyos.
+On the host, open **Settings → Plugins** to search, enable, disable, install or remove web packages. Try [Focus](../examples/focus.ndplugin) with **Install file**. Review its actions and confirm, then add **Focus session** and set the duration. Follow [Create plugins](PLUGINS.md) to build your own.
 
-- **Enviar atajo de teclado** graba o escribe una combinación para la ventana activa del equipo. Admite Ctrl, Alt, Shift y Meta con letras, cifras, F1–F12 y teclas de navegación. En Wayland, autoriza el teclado en el portal de escritorio. X11 requiere `xdotool`, Windows usa SendInput y macOS requiere Accesibilidad.
-- **Abrir aplicación** busca programas instalados por nombre o identificador. Usa entradas gráficas XDG y `gtk-launch` en Linux, el menú Inicio en Windows y paquetes de Aplicaciones en macOS. Al pulsar el botón se vuelve a comprobar el identificador en el equipo.
-- **Multimedia → Mezclador** ajusta las sesiones de audio con deslizadores, pasos de cinco puntos y silencio. En un panel anterior, añade **Mezclador de aplicaciones** desde **Añadir botón**. También puedes guardar un control individual de volumen o silencio. Reproduce audio al configurar el botón para localizar la aplicación. Linux usa `pactl` en formato JSON y Windows usa las sesiones de Core Audio del dispositivo predeterminado. En macOS se admiten Música y Spotify en ejecución mediante Automatización. El silencio de estos dos reproductores guarda el volumen anterior en memoria y lo pone a cero.
+- **Send keyboard shortcut** lets you record or type a combination for the active window. Combine Ctrl, Alt, Shift and Meta with letters, numbers, F1–F12 and navigation keys. On Wayland, grant keyboard access in the desktop portal. X11 needs `xdotool`, Windows uses SendInput and macOS requires Accessibility permission.
+- **Open application** finds installed apps by name or ID. It uses graphical XDG entries and `gtk-launch` on Linux, the Start menu on Windows and Applications bundles on macOS. The host checks the ID again when you press the button.
+- **Media → Mixer** adjusts audio sessions with sliders, five-point steps and mute. On an older board, add the app mixer from **Add button** or save an individual volume or mute action. Play audio while setting up the button so your app appears. Linux uses `pactl` with JSON output. Windows uses Core Audio sessions on the default device. On macOS, running instances of Music and Spotify use Automation. Muting stores the previous level in memory and sets the volume to zero.
+- **Serein** shows call, microphone and listening status when the Serein tray is running on Linux with `busctl`. Toggle either control or show the window. The lower controls adjust system audio on Linux, Windows and macOS. Sharing this screen also lets a paired phone unmute the Serein microphone.
+- **Sonora** controls playback, filters the queue and searches tracks, playlists, albums and artists. Select a result to play now, play next or add to the queue. **Open saved search** shows results without starting playback. Run Sonora with protocol 2 on the host. Set `SONORA_SOCKET` to use another socket.
+- **System monitor** shows host metrics. You can also add buttons for CPU, memory, home disk, data sent and received, and the clock. Network totals include virtual interfaces. Disk space refreshes every ten seconds. While open, the monitor keeps two minutes of CPU, RAM, GPU and VRAM history. Graphics data depends on the driver. Sources include DRM on Linux, NVIDIA SMI on Linux and Windows, GPU engine counters on Windows and IOAccelerator on macOS. A dash means no reading is available.
+- **OBS Studio** offers 14 actions. Enable [OBS WebSocket v5](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md) and set `NEXT_DESK_OBS_PORT` in the Next Desk environment before starting the app. Set `NEXT_DESK_OBS_PASSWORD` if OBS requires authentication. The connection stays local and the password stays out of the board file.
 
-- **Serein** muestra el estado de la llamada, el micrófono y la escucha cuando está activa la bandeja de Serein en Linux con `busctl`. Puedes alternar ambos controles y mostrar la ventana. Las teclas inferiores regulan el sonido general del equipo en Linux, Windows y macOS. Si compartes esta pantalla con un móvil, también podrá reactivar el micrófono de Serein.
-- **Sonora** controla la reproducción, filtra la cola y busca canciones, listas, álbumes o artistas. Elige un resultado concreto para reproducir ahora, poner a continuación o añadir a la cola. **Abrir búsqueda guardada** muestra resultados sin iniciar la reproducción. Requiere Sonora en el equipo con el protocolo 2. Puedes indicar un socket alternativo con `SONORA_SOCKET`.
-- **Monitor del sistema** muestra las métricas del equipo. También hay botones individuales de CPU, memoria, disco de usuario, datos enviados y recibidos, y reloj. Los totales de red suman las interfaces del equipo, incluidas las virtuales. El espacio de disco se actualiza cada diez segundos. El monitor mantiene dos minutos de historial de CPU, RAM, GPU y VRAM mientras permanece abierto. Los sensores gráficos dependen del controlador. Consulta DRM en Linux, NVIDIA SMI en Linux y Windows, contadores de motores GPU en Windows e IOAccelerator en macOS. Un guion indica que el dato está ausente.
-- **OBS Studio** ofrece 14 acciones en el editor. Para habilitarlas, activa el servidor [OBS WebSocket v5](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md) y configura `NEXT_DESK_OBS_PORT` en el entorno de Next Desk antes de iniciarlo. Si OBS requiere autenticación, proporciona también `NEXT_DESK_OBS_PASSWORD`. La conexión es local y la contraseña queda fuera del tablero.
+**Paired phones can run every saved button**, including shortcuts and app launches. The full mixer exposes audio sessions and lets phones change them. For a fixed level, save an individual action and remove the mixer screen. Review imported actions before saving. In Sonora, **Open player** grants access to the entire screen. A single command limits access to its stored parameters.
 
-**Los móviles vinculados pueden ejecutar todos los botones guardados**, incluidos los atajos y la apertura de aplicaciones. La pantalla completa del mezclador expone las sesiones de audio y permite cambiarlas. Si solo necesitas un nivel fijo, guarda la acción individual y quita la pantalla del mezclador. Revisa las acciones de los paneles que importes antes de guardarlos. Guarda un botón de Sonora con la acción **Abrir reproductor** para dar acceso a toda la página o elige un único comando para limitarlo a lo configurado.
+![Mixer with simulated sessions](images/mixer.png)
 
-![Mezclador con sesiones simuladas](demo/mixer.png)
+## Compatibility
 
-## Compatibilidad
-
-| Sistema anfitrión | Audio y micrófono | Reproducción |
+| Host | Audio and microphone | Playback |
 | --- | --- | --- |
-| Windows | Core Audio controla los dispositivos multimedia predeterminados. | Teclas multimedia del sistema. |
-| Linux | `pactl` con PulseAudio o PipeWire con compatibilidad PulseAudio. | `gdbus` controla el primer reproductor MPRIS de la sesión. |
-| macOS | `osascript` ajusta la salida y alterna el nivel de entrada entre cero y el nivel anterior. El dispositivo debe admitir este ajuste. | Spotify o Música, en ese orden si ambos están abiertos. macOS puede solicitar permisos de Automatización. |
+| Windows | Core Audio controls the default multimedia devices. | System media keys. |
+| Linux | `pactl` with PulseAudio or PipeWire’s PulseAudio compatibility layer. | `gdbus` controls the first MPRIS player in the session. |
+| macOS | `osascript` adjusts output and toggles input between zero and the previous level on supported devices. | Spotify or Music, in that order if both are open. macOS may ask for Automation permission. |
 
-En macOS, bajar la entrada a cero no garantiza el silencio físico de un micrófono externo. Next Desk solo restaura un nivel que haya guardado durante la sesión. Si el micrófono ya estaba a cero, ajusta primero la entrada en el sistema.
+On macOS, setting input to zero cannot guarantee that an external microphone is physically muted. Next Desk can restore only a level it saved in the current session. If the input started at zero, set it in the system first.
 
-Los contadores y temporizadores se comparten entre los dispositivos. Los enlaces y la pantalla completa se abren en el navegador que pulsa el botón. Copiar texto necesita permiso y un contexto seguro como localhost.
+Counters and timers are shared across devices. Links and fullscreen open in the browser that triggered the action. Copying text requires permission and a secure context such as localhost.
 
-## Vincular un móvil
+## Pair a phone
 
-1. En [Next Desk en el ordenador](http://127.0.0.1:5178) abre **Ajustes → Red LAN**.
-2. Elige la IPv4 privada de la red que comparte el móvil y un puerto libre entre 1024 y 65535. Pulsa **Activar LAN**.
-3. Pulsa **Vincular móvil** y escanea el QR. Caduca en 60 segundos y admite un solo uso. Genera otro para cada dispositivo.
-4. **Revocar accesos** cierra las sesiones y anula la invitación. **Aplicar cambios** y **Desactivar LAN** también revocan los accesos. Si falla la apertura de un puerto nuevo, se mantiene el anterior.
+1. On the [host computer](http://127.0.0.1:5178), open **Settings → LAN**.
+2. Choose the private IPv4 address on the network shared with your phone and a free port from 1024 to 65535. Press **Enable LAN**.
+3. Press **Pair phone** and scan the QR code. It expires in 60 seconds and works once. Generate a new invitation for each device.
+4. **Revoke access** ends all sessions and cancels the invitation. **Apply changes** and **Disable LAN** also revoke access. If a new port fails to open, the previous one stays active.
 
-Los cambios son inmediatos y duran hasta cerrar el proceso. Al arrancar, el servidor escucha únicamente en el equipo local salvo que uses `--lan` para habilitar todas las IPv4 privadas disponibles. Solo el equipo local puede editar, cambiar la LAN y emitir invitaciones. **Usa solo una red de confianza**. El tráfico viaja por HTTP sin cifrar. Evita exponer el puerto a Internet. Los dispositivos vinculados pueden activar botones y leer su contenido, incluido el texto para copiar. Evita guardar secretos.
+Changes take effect immediately and last until the process stops. By default, the server starts on localhost. Starting with `--lan` enables all available private IPv4 addresses. Only the host can edit the board, change LAN settings and issue invitations.
 
-El servidor conserva el archivo `~/.next-desk/board.json` de la versión anterior, dentro de la carpeta personal del usuario. Puedes cambiar la ruta con `NEXT_DESK_FILE` y el puerto con `PORT`. Inicia una sola instancia por archivo. Los contadores, temporizadores y accesos se pierden al reiniciar. El móvil guarda su acceso en la pestaña durante un máximo de ocho horas.
+**Use a trusted network.** Traffic travels over unencrypted HTTP. Keep the port off the public internet. Paired devices can trigger buttons and read their contents, including text configured for copying. Keep secrets out of the board.
+
+The server reuses `~/.next-desk/board.json` in your home directory. Override its path with `NEXT_DESK_FILE` and the port with `PORT`. Run one instance per board file. Restarting clears counters, timers and access grants. A phone keeps its grant in the current tab for up to eight hours.

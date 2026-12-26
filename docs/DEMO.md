@@ -1,12 +1,12 @@
-# Grabar la demo con Playwright
+# Record the demo with Playwright
 
-[Ver el vídeo](demo/next-desk.mp4) · [Guion automatizado](../scripts/demo.mjs) · [Diseño de la presentación](../scripts/demo.html)
+[Watch the video](demo/next-desk.mp4) · [Automation script](../scripts/demo.mjs) · [Presentation layout](../scripts/demo.html)
 
-La demo recorre siete escenas con rótulos en español. Playwright maneja Chromium, graba la interfaz compilada y captura los estados de la guía. FFmpeg convierte el vídeo WebM en un MP4 H.264 de 1440 × 900 sin pista de audio. La duración depende del equipo.
+The seven-scene walkthrough has Spanish captions. Playwright drives Chromium, records the production interface and takes screenshots for the Spanish guide. FFmpeg converts the WebM recording into a silent 1440 × 900 H.264 MP4. Duration varies by machine.
 
-## Primera grabación
+## First recording
 
-Usa las [herramientas de compilación](DEVELOPMENT.md) e instala FFmpeg con soporte para `libx264`. Desde la raíz del repositorio ejecuta estos comandos.
+Install the [build tools](DEVELOPMENT.md) and FFmpeg with `libx264` support. Run these commands from the repository root.
 
 ```sh
 npm ci
@@ -15,39 +15,39 @@ ffmpeg -version
 npm run demo
 ```
 
-En un entorno Linux sin dependencias de navegador, `npx playwright install --with-deps chromium` instala también las bibliotecas necesarias. El proceso puede pedir permisos de administrador. El comando de grabación construye la aplicación de producción, arranca Rust en un puerto local libre y cierra el proceso al terminar. Puedes mantener tu panel habitual abierto.
+On Linux, `npx playwright install --with-deps chromium` can install missing browser libraries. It may require administrator privileges. The recording command builds the production app, starts Rust on an available local port and closes the process when finished. You can leave your usual board running.
 
-Si ya compilaste la aplicación y solo cambiaste el guion o los rótulos, ejecuta `node scripts/demo.mjs`. Después de editar componentes Vue, Rust o los estilos, vuelve a ejecutar `npm run demo`.
+If the app is already built and you changed only the script or captions, run `node scripts/demo.mjs`. After changing Vue, Rust or styles, run `npm run demo` again.
 
-## Qué se graba
+## Scenes
 
-| Escena | Interacción | Archivo de la guía |
+| Scene | Interaction | Guide screenshot |
 | --- | --- | --- |
-| 1. Tu panel de control | Abrir la carpeta Multimedia. | [Panel](demo/board.png) y [carpeta](demo/media.png) |
-| 2. Audio por aplicación | Subir una salida cinco puntos y silenciar otra. | [Mezclador](demo/mixer.png) |
-| 3. Busca desde el móvil | Abrir Plugins, elegir OBS Studio y escribir «grabacion». | [Plugins](demo/plugins.png) y [búsqueda](demo/search.png) |
-| 4. Guarda tus favoritas | Marcar una acción, abrirla desde Favoritas y cancelar el borrador. | Solo vídeo |
-| 5. Elige tu idioma | Cambiar a japonés, francés y español sin recargar. | [Ajustes](demo/settings.png) |
-| 6. Personaliza el tema | Elegir Índigo en el navegador temporal. | [Tema](demo/theme.png) |
-| 7. Organiza tus páginas | Cambiar de página y desplegar las opciones de diseño. | [Editor](demo/editor.png) |
+| 1. Your board | Open the Media folder. | [Board](demo/board.png) and [folder](demo/media.png) |
+| 2. Per-app audio | Raise one output by five points and mute another. | [Mixer](demo/mixer.png) |
+| 3. Mobile search | Open Plugins, select OBS Studio and type “grabacion”. | [Plugins](demo/plugins.png) and [search](demo/search.png) |
+| 4. Save favorites | Star an action, open it from Favorites and discard the draft. | Video only |
+| 5. Choose a language | Switch to Japanese, French and Spanish without reloading. | [Settings](demo/settings.png) |
+| 6. Customize the theme | Select Indigo in the temporary browser. | [Theme](demo/theme.png) |
+| 7. Organize pages | Change pages and expand the layout controls. | [Editor](demo/editor.png) |
 
-Se usa un tablero temporal y un perfil de Chromium nuevo. Las sesiones de sonido son ficticias. El guion intercepta los comandos del mezclador, deja pasar las consultas locales necesarias para la interfaz y bloquea el resto de las API y el tráfico externo. No se conecta a OBS ni se muestran aplicaciones personales o códigos de vinculación.
+The script uses a temporary board, a fresh Chromium profile and simulated audio sessions. It intercepts mixer commands, allows local queries needed by the interface and blocks other APIs and external traffic. It avoids connecting to OBS or exposing personal applications and pairing codes.
 
-## Adaptar el recorrido
+## Adapt the walkthrough
 
-- Cambia el texto de cada llamada a `chapter` en el guion. Su último argumento alterna entre el panel de escritorio de 820 × 600 y la vista estrecha de 356 × 768. La vista estrecha usa el ancho de un teléfono en Chromium.
-- Localiza los controles mediante su rol y nombre accesible. `click` mueve el indicador al control, pulsa y da tiempo para ver el cambio. Para acciones dentro de un plugin usa el localizador `panel` del segundo iframe.
-- Usa `shot` después de comprobar el estado de destino. Si añades una captura, incluye su nombre en la lista de archivos que se copian a `docs/demo/`. Si cambias el número de escenas, actualiza también el máximo de la barra de progreso y el total del rótulo.
-- Las capturas y el MP4 se reemplazan después de la conversión. Revisa los cambios con `git status --short docs/demo` antes de publicarlos.
+- Edit the text in each `chapter` call. Its last argument switches between the 820 × 600 desktop board and a phone-sized 356 × 768 Chromium viewport.
+- Locate controls by role and accessible name. The `click` helper moves the pointer, clicks and leaves time to see the change. Use the `panel` locator for the second iframe to interact inside a plugin.
+- Call `shot` after verifying the target state. Add any new filename to the list copied to `docs/demo/`. If the scene count changes, update both the progress maximum and the caption total.
+- Conversion replaces the screenshots and MP4. Review `git status --short docs/demo` before publishing.
 
-La exportación descarta los fotogramas blancos de arranque y los destellos grises de Chromium al tomar capturas. Si cambias el fondo oscuro de la presentación por uno claro, ajusta el filtro `blackframe` y el umbral de `metadata` en el paso de FFmpeg.
+Export filters out white startup frames and gray flashes from Chromium screenshots. If you change the presentation from dark to light, adjust the `blackframe` filter and `metadata` threshold in the FFmpeg step.
 
-## Comprobar el resultado
+## Verify the result
 
-Abre [el MP4](demo/next-desk.mp4) y comprueba que se leen los textos, el cursor sigue cada pulsación y la grabación llega a la escena final. Para revisar el formato y la duración, usa el comando siguiente.
+Open the [MP4](demo/next-desk.mp4). Check text readability, pointer movement at each click and the final scene. Inspect the format and duration with this command.
 
 ```sh
 ffprobe -v error -show_entries stream=codec_name,width,height:format=duration,size docs/demo/next-desk.mp4
 ```
 
-Si falta Chromium, vuelve a instalarlo con la versión local de Playwright. Si aparece `Unknown encoder 'libx264'`, usa una distribución de FFmpeg que incluya ese codificador. Si un control cambió de nombre, revisa el último título de escena impreso por el guion y actualiza el localizador correspondiente. La comprobación de diseño se ejecuta con `npm run e2e -- -g "mobile editor"` después de compilar.
+If Chromium is missing, reinstall it with the project’s Playwright version. For `Unknown encoder 'libx264'`, choose an FFmpeg build that includes that encoder. If a control was renamed, check the last scene title in the log and update its locator. After building, run `npm run e2e -- -g "mobile editor"` to check the layout.

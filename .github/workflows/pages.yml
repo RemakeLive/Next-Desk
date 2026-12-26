@@ -1,0 +1,69 @@
+name: Documentation
+
+on:
+  push:
+    branches: [main]
+    paths: &sources
+      - 'docs/**'
+      - 'handbook/**'
+      - 'public/icon.svg'
+      - 'scripts/check-guides.mjs'
+      - '.github/workflows/pages.yml'
+  pull_request:
+    paths: *sources
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VIZEPRESS_BASE: /Next-Desk/
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            handbook/package-lock.json
+            package-lock.json
+      - run: npm ci --prefix handbook --ignore-scripts --no-audit --no-fund
+      - run: npm run build --prefix handbook
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Check both guides in every language
+        run: |
+          npm run preview --prefix handbook -- --host 127.0.0.1 --port 4180 &
+          preview=$!
+          trap 'kill "$preview"' EXIT
+          url="http://127.0.0.1:4180${VIZEPRESS_BASE}"
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null "$url"
+          node scripts/check-guides.mjs "$url"
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: handbook/.vizepress/dist
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

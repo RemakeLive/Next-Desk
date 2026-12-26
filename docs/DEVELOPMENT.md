@@ -1,6 +1,6 @@
-# Desarrollo
+# Development
 
-Necesitas Node.js 24 o posterior, npm, Rust estable 1.100 o posterior y el enlazador de tu plataforma.
+Install Node.js 24 or later, npm, stable Rust 1.100 or later and your platform’s linker.
 
 ```sh
 git clone https://github.com/RemakeLive/Next-Desk.git
@@ -9,17 +9,17 @@ npm ci
 npm run package
 ```
 
-El binario con la interfaz integrada y la carpeta de plugins se generan en `target/release/`. Para desarrollo, `npm run dev` compila e inicia Rust y Vite en [127.0.0.1:5173](http://127.0.0.1:5173). Reinicia el comando después de cambiar el código Rust. Para usar la versión de depuración sin Vite, ejecuta `npm run build` y después `npm start` o `npm run lan`.
+Find the executable with the embedded interface and the plugins directory in `target/release/`. For development, `npm run dev` builds and starts Rust and Vite at [127.0.0.1:5173](http://127.0.0.1:5173). Restart the command after Rust changes. For a debug build without Vite, run `npm run build` followed by `npm start` or `npm run lan`.
 
-## Arquitectura
+## Architecture
 
-- Vue 3, TypeScript y Vize componen la interfaz. [Remake UI](https://github.com/RemakeLive/remake-ui) aporta botones, campos de texto, pestañas y formularios dinámicos.
-- [WindRust](https://github.com/RemakeLive/windrust) genera CSS a partir de clases literales en las plantillas Vue durante la compilación. Las páginas de plugins se compilan bajo demanda en el navegador con Vize y WindRust WASM, usando código de [Stage Engine](https://github.com/RemakeLive/stage-engine).
-- [RemakeLive Host](https://github.com/RemakeLive/host-runtime) sirve el panel local con Axum. Cada dirección LAN tiene su propio servidor con permisos limitados. Ambos usan el mismo estado en Rust.
-- `server/board.rs` valida el panel antes de guardarlo mediante un archivo temporal. `server/controls/` implementa las acciones permitidas por plataforma. El servidor resuelve los botones por identificador y valida los comandos de plugins con sus manifiestos.
-- La fuente Figtree se sirve localmente bajo la [SIL Open Font License](../public/OFL.txt).
+- Vue 3, TypeScript and Vize power the interface. [Remake UI](https://github.com/RemakeLive/remake-ui) supplies buttons, text fields, tabs and dynamic forms.
+- [WindRust](https://github.com/RemakeLive/windrust) generates CSS from literal classes in Vue templates at build time. Plugin pages compile on demand in the browser with Vize and WindRust WASM using code from [Stage Engine](https://github.com/RemakeLive/stage-engine).
+- [RemakeLive Host](https://github.com/RemakeLive/host-runtime) serves the local board through Axum. Each LAN address gets a separate server with limited permissions. All servers share Rust state.
+- `server/board.rs` validates the board before saving through a temporary file. `server/controls/` implements allowed operations per platform. The server resolves buttons by ID and validates plugin commands against their manifests.
+- Next Desk serves Figtree locally under the [SIL Open Font License](../public/OFL.txt).
 
-## Pruebas
+## Tests
 
 ```sh
 npm run check
@@ -29,22 +29,33 @@ npx playwright install chromium
 npm run e2e
 ```
 
-Las pruebas de Rust usan archivos temporales y simulan el audio. Comprueban validación, permisos, vinculación, revocación y persistencia. Playwright abre el servidor real y verifica en Chromium la edición, el guardado, los atajos, el QR con una invitación simulada y el espacio disponible en ocho tamaños de pantalla. También comprueba la carga diferida de WASM, el aislamiento del iframe, una cola simulada de Sonora, el mezclador, las pestañas del buscador, la instalación del plugin de ejemplo, el monitor real, el orden de los botones, la importación y el cambio de idioma.
+`npm run check` checks translation coverage for the app and bundled manifests. External plugins can ship just the two base languages. Rust tests use temporary files and simulated audio to check validation, permissions, pairing, revocation and persistence.
 
-## Recorrido visual
+Playwright opens the real server in Chromium. It covers editing, saving, shortcuts, a QR code with a simulated invitation and layout at eight viewport sizes. It also tests lazy WASM loading, iframe isolation, a simulated Sonora queue, the mixer, search tabs, installation of the sample plugin, real system monitoring, button order, import and language switching.
 
-Usa [la guía de grabación](DEMO.md) para regenerar el MP4 y las capturas a partir del paquete de producción. El proyecto incluye las fuentes y la receta del vídeo. Las pruebas de regresión no necesitan grabarlo.
+## Screenshots and video
 
-## Sitio de las guías
+Follow [Record the demo](DEMO.md) to regenerate the Spanish MP4 and screenshots. After `npm run package` and `npx playwright install chromium`, run `node scripts/guide-images.mjs` to refresh the other seven sets of screenshots. Pass a language ID such as `ja` to refresh just one. The script uses a temporary board and simulated mixer, Sonora and Serein responses. Regression tests do not need a video recording.
 
-El sitio se construye aparte con [VizePress](https://github.com/RemakeLive/vizepress), versión alfa fijada en `handbook/package-lock.json`. Requiere Node 24. Desde la raíz ejecuta lo siguiente.
+## Documentation site
+
+The [site](https://remakelive.github.io/Next-Desk/) uses [VizePress](https://github.com/RemakeLive/vizepress), pinned to an alpha release in `handbook/package-lock.json`. To build and preview it independently with Node 24, run these commands from the repository root.
 
 ```sh
 npm ci --prefix handbook
 npm run build --prefix handbook
-npm run preview --prefix handbook
+npm run preview --prefix handbook -- --host 127.0.0.1 --port 4180
 ```
 
-Edita [GUIDE.md](GUIDE.md) y [PLUGINS.md](PLUGINS.md). El paso de preparación genera las dos páginas y copia las capturas enlazadas. Las notas de desarrollo, la paridad, la grabación y las propuestas internas quedan fuera del sitio. Para servir en una subruta, define `VIZEPRESS_BASE` con las barras inicial y final al compilar y previsualizar. La salida estática queda en `handbook/.vizepress/dist/`.
+Edit the English [user guide](GUIDE.md) and [plugin guide](PLUGINS.md) under `docs/`. Translations use the same filenames in `docs/<locale>/`. Keep English first in GitHub navigation. [Language settings](../handbook/languages.mjs) define the labels and paths. The [preparation script](../handbook/prepare.mjs) rebuilds `handbook/source/` from these two guides per language and copies only linked screenshots and the site icon. Development, parity and recording notes stay on GitHub.
 
-`npm run check` comprueba que todos los idiomas de la interfaz y los manifiestos distribuidos tengan traducciones. Los plugins externos pueden ofrecer solo los idiomas base.
+The static output is in `handbook/.vizepress/dist/`. To reproduce the GitHub Pages paths, set `VIZEPRESS_BASE=/Next-Desk/` for both build and preview. From another terminal with the root dependencies and Chromium installed, run `node scripts/check-guides.mjs http://127.0.0.1:4180/Next-Desk/`. For a root preview, omit `Next-Desk/`. The [documentation workflow](../.github/workflows/pages.yml) checks all 16 pages and deploys guide changes from `main`. You can also run it manually.
+
+## Opportunities for shared components
+
+Next Desk already uses `Button`, `TextField`, `Tabs` and `SchemaForm`. Two improvements could benefit other Remake UI projects.
+
+- Generalize [useReorder](../src/reorder.ts) for lists and grids. Accept IDs and emit moves, with pointer and keyboard input, focus handling and position announcements for screen readers.
+- Add an explicit empty state for optional integers in `SchemaForm`. Next Desk currently uses a checkbox to distinguish an unset position from the first position.
+
+Stage Engine could package the component compiler separately. Permissions, the board model and the Sonora and OBS adapters belong to Next Desk.

@@ -1,29 +1,31 @@
-# Crear un plugin para Next Desk
+# Create plugins for Next Desk
 
-Un plugin puede registrar comandos para los botones, una página que sustituye a la cuadrícula o ambas cosas. El botón **Atrás** pertenece al anfitrión, así que se puede volver incluso si el componente falla al compilar. La tecla Escape también cierra la página.
+[English](PLUGINS.md) · [Español](es/PLUGINS.md) · [Deutsch](de/PLUGINS.md) · [Français](fr/PLUGINS.md) · [Italiano](it/PLUGINS.md) · [Português (Brasil)](pt-BR/PLUGINS.md) · [日本語](ja/PLUGINS.md) · [简体中文](zh-CN/PLUGINS.md)
 
-| Ejemplo | Interfaz | Límite del anfitrión |
+A plugin can register button commands, supply a page that takes over the grid, or do both. The host owns the **Back** button, so you can always return even if the component fails to compile. Escape also closes the page.
+
+| Example | Interface | What the host exposes |
 | --- | --- | --- |
-| [Sonora](../plugins/sonora/) | Reproductor, búsqueda, cola y búsquedas guardadas. | [Adaptador de protocolo 2](../server/sonora.rs) sobre socket Unix o canal con nombre de Windows. Hasta 100 entradas próximas y 40 resultados de búsqueda. El servidor conserva el enlace y acepta un identificador temporal durante un máximo de diez minutos para actuar sobre el resultado exacto. |
-| [Serein](../plugins/serein/) | Micrófono, escucha, estado de voz y volumen del equipo. | [Bandeja de Linux](../server/serein.rs) y operaciones nativas de audio declaradas en el manifiesto. |
-| [Monitor](../plugins/monitor/) | Historial de CPU, memoria, disco, tráfico acumulado y tiempo encendido. | Una lectura interna de métricas agregadas, sin nombres de procesos ni rutas. |
-| [OBS Studio](../plugins/obs/) | Catorce comandos y campos específicos para escena y atajo. | [Cliente de OBS](../server/obs.rs) conectado a la interfaz de bucle local. Solo se aceptan los comandos de los botones guardados. |
+| [Sonora](../plugins/sonora/) | Player, search, queue and saved searches. | The [protocol 2 adapter](../server/sonora.rs) uses a Unix socket or Windows named pipe. It returns up to 100 upcoming tracks and 40 search results. The server keeps the link and accepts a temporary ID for up to ten minutes to act on the exact result. |
+| [Serein](../plugins/serein/) | Microphone, listening, voice status and host volume. | The [Linux tray](../server/serein.rs) and native audio operations declared in the manifest. |
+| [Monitor](../plugins/monitor/) | CPU history, memory, disk, cumulative traffic and uptime. | An internal read of aggregate metrics that excludes process names and file paths. |
+| [OBS Studio](../plugins/obs/) | Fourteen commands with fields for scenes and hotkeys. | The [OBS client](../server/obs.rs) connects over loopback and accepts commands from saved buttons only. |
 
-![Página de Sonora con una cola simulada](sonora.png)
+![Sonora with a simulated queue](images/sonora.png)
 
-## Instalación desde el navegador
+## Install from a browser
 
-En **Ajustes → Plugins → Instalar archivo** selecciona un manifiesto JSON, o selecciona juntos `manifest.json` y `Panel.vue`. También puedes distribuir ambos como JSON en un archivo `.ndplugin` con las propiedades `manifest` y `panel` (texto Vue). El [ejemplo de concentración](../examples/focus.ndplugin) incluye un esquema de minutos y una pantalla con pausa. El temporizador de este ejemplo vive mientras la pantalla está abierta.
+Go to **Settings → Plugins → Install file**. Select a JSON manifest or select `manifest.json` and `Panel.vue` together. You can bundle both in a single `.ndplugin` JSON file containing `manifest` and `panel` (Vue source text). The [Focus example](../examples/focus.ndplugin) defines a minutes field and a screen with a pause control. Its timer lives only while the screen is open.
 
-El instalador compila el componente antes de pedir confirmación. Instala solo código de confianza. La web acepta `view`, `blank`, `counter`, `clock`, `timer`, las métricas de la tabla del monitor y `monitor.read`. Las capacidades de teclado, lanzamiento de programas, mezclador, OBS y otros controles nativos requieren instalar el manifiesto en el directorio del anfitrión. No se descargan ejecutables.
+The installer compiles the component before asking you to confirm. Install only trusted code. Web packages can use `view`, `blank`, `counter`, `clock`, `timer`, the monitor’s metrics and `monitor.read`. For keyboard input, app launches, the mixer, OBS and other native controls, install the manifest in the host directory. The installer never downloads executables.
 
-El servidor guarda las instalaciones y los plugins desactivados junto al panel en `board.json.plugins.json`. Se admiten 64 paquetes, 256 KiB por manifiesto, 512 KiB por componente y 8 MiB en total. Los identificadores deben ser únicos. Al desactivar o eliminar un plugin, se comprueban todas las carpetas guardadas. El catálogo activo se conserva si falta una acción. Los móviles vinculados no pueden cambiar el catálogo.
+The server stores installations and disabled plugins in `board.json.plugins.json` next to the board. Limits are 64 packages, 256 KiB per manifest, 512 KiB per component and 8 MiB total. IDs must be unique. Disabling or removing a plugin checks all saved folders. If the change would leave an action missing, the current catalog stays active. Paired phones cannot change the catalog.
 
-## Registrar una extensión
+## Register a plugin
 
-[Rust](../server/plugins.rs) descubre las carpetas de plugins junto al ejecutable. Puedes definir otra raíz mediante `NEXT_DESK_PLUGINS`. El archivo opcional `default.json` en esa raíz define la cuadrícula inicial cuando aún no existe un panel guardado. Con una raíz vacía, el panel solo contiene la tecla protegida de Ajustes. El JSON del panel guarda referencias a acciones y parámetros.
+[Rust](../server/plugins.rs) discovers plugin directories next to the executable. Override the root with `NEXT_DESK_PLUGINS`. An optional `default.json` there defines the starting grid when no board has been saved. With an empty root, only the protected Settings button appears. Board JSON stores action references and parameters.
 
-1. Coloca este manifiesto en `plugins/demo/manifest.json`. Usa identificadores únicos. Una acción con `handler: "view"` abre la página del plugin con la configuración del botón. Para un paquete sin página usa `panel: false`. Las acciones con `internal: true` se reservan para llamadas desde una página.
+1. Save this manifest as `plugins/demo/manifest.json`. Use unique IDs. An action with `handler: "view"` opens the plugin page with the button’s configuration. Set `panel: false` for a package without a page. Actions marked `internal: true` are reserved for calls from a page.
 
 ```json
 {
@@ -45,7 +47,7 @@ El servidor guarda las instalaciones y los plugins desactivados junto al panel e
 }
 ```
 
-2. Crea `plugins/demo/Panel.vue`. El único módulo importable es `vue`. Usa clases literales de WindRust. El anfitrión entrega las propiedades `messages` con traducciones, `invoke` para las operaciones permitidas, `action` con el identificador y `config` con los parámetros.
+2. Create `plugins/demo/Panel.vue`. The only module you can import is `vue`. Use literal WindRust classes. The host passes `messages` for translations, `invoke` for allowed operations, `action` for the action ID and `config` for parameters.
 
 ```vue
 <script setup>
@@ -56,50 +58,41 @@ const props = defineProps(['config'])
 </template>
 ```
 
-3. Abre **Ajustes → Plugins → Recargar plugins** en el ordenador. Rust valida manifiestos, identificadores y compatibilidad con el tablero antes de publicar el catálogo completo. Si rechaza el cambio, la sesión conserva el catálogo anterior. Corrige los archivos antes de reiniciar. El navegador compila el componente al abrirlo.
-4. En **Ajustes → Panel → Añadir botón**, busca **Mostrar nota**, escribe el texto y guarda. Para retirar un plugin elimina primero sus botones guardados, después retira la carpeta y recarga el catálogo.
+3. On the host, open **Settings → Plugins → Reload plugins**. Rust validates the manifests, IDs and compatibility with the saved board before publishing the complete catalog. If validation fails, the previous catalog stays active for this session. Fix the files before restarting. The browser compiles the component when you open it.
+4. In **Settings → Board → Add button**, find **Show note**, enter some text and save. To remove the plugin, delete its saved buttons first, then remove the directory and reload the catalog.
 
-Puedes añadir páginas y reutilizar operaciones registradas sin recompilar Next Desk. Las capacidades nativas como audio, Sonora, OBS y lectura de métricas tienen adaptadores explícitos en Rust. Una operación nueva del sistema requiere implementar, validar y compilar su adaptador. El manifiesto no puede ejecutar comandos arbitrarios.
+You can add screens and reuse registered operations without rebuilding Next Desk. Native capabilities such as audio, Sonora, OBS and metrics use explicit Rust adapters. To add a new system operation, implement, validate and compile its adapter. Manifests cannot run arbitrary commands.
 
-## Esquemas e idiomas
+## Schemas and languages
 
-Cada título, descripción, aviso y mensaje incluye `es` y `en`. Puedes añadir `de`, `fr`, `it`, `pt-BR`, `ja` y `zh-CN`. Si falta el idioma elegido, Next Desk usa el texto en inglés de esa entrada. Por ejemplo, para traducir el campo del ejemplo anterior, sustituye su propiedad `title` por este objeto.
+Each title, description, notice and message includes `en` and `es`. You can add `de`, `fr`, `it`, `pt-BR`, `ja` and `zh-CN`. Next Desk falls back to English for individual entries missing the selected language. To translate the field above, replace its `title` with this object.
 
 ```json
 { "es": "Texto", "en": "Text", "de": "Text", "fr": "Texte", "it": "Testo", "pt-BR": "Texto", "ja": "テキスト", "zh-CN": "文本" }
 ```
 
-En la plantilla inicial puedes registrar en `messages` una clave `pad.<id del botón>`. Solo se traduce si coincide la etiqueta española guardada. Para destacar controles directos como los de audio, puedes añadir `"keyStyle": "solid"` a la acción. El tema personalizado tiene prioridad sobre este acabado.
+For starter buttons, register a `pad.<button ID>` key in `messages`. Translation applies only when the saved Spanish label matches. To emphasize direct controls such as audio buttons, add `"keyStyle": "solid"` to the action. A custom theme takes precedence.
 
-Cada entrada en `fields` define un título por idioma y un tipo. Las acciones usan una lista de claves de esos campos. Se admiten cadenas con límite de longitud o enumeración y enteros con mínimo y máximo no negativos. Usa `required` para marcar campos obligatorios y `default` para definir el valor inicial. El [manifiesto de Sonora](../plugins/sonora/manifest.json) ilustra las tres variantes. Las claves de una enumeración se traducen con `messages`, conservando su valor original en el archivo.
+Each entry in `fields` defines a localized title and a type. Actions list the field keys they use. Strings support length limits or an enumeration. Integers support nonnegative minimum and maximum values. Use `required` for mandatory fields and `default` for the initial value. The [Sonora manifest](../plugins/sonora/manifest.json) demonstrates all three variants. Translate enumeration keys through `messages` to preserve their stored values.
 
-El registro de acciones genera los grupos del selector. El editor convierte la definición en un esquema para `SchemaForm` de Remake UI y valida antes de guardar. Rust vuelve a validar las claves, tipos y límites con el mismo manifiesto. Las etiquetas personalizadas preservan el idioma en que se escribieron. Algunos diagnósticos del anfitrión siguen en español.
+The action registry supplies the picker groups. The editor turns each definition into a Remake UI `SchemaForm` schema and validates it before saving. Rust checks keys, types and bounds again against the same manifest. Custom labels stay as written. Some host diagnostics still appear in Spanish.
 
-El campo `widget` permite elegir un control compacto. Usa `shortcut` para una combinación, `application` para un identificador instalado, `session` para un flujo de audio o `percent` para un entero entre 0 y 100. Consulta los manifiestos de [teclado](../plugins/keyboard/manifest.json), [lanzador](../plugins/launcher/manifest.json) y [mezclador](../plugins/mixer/manifest.json). El grabador comparte la ordenación de modificadores de [TikTools](https://github.com/RemakeLive/plugins-example-tiktools/tree/96c25a600adcfa89dceb4d8eee11e3a76a494de8/plugins/hotkeys) bajo [MIT](../plugins/keyboard/LICENSE).
+Use `widget` for compact controls. Pick `shortcut` for a key combination, `application` for an installed app ID, `session` for an audio stream or `percent` for an integer from 0 to 100. See the [keyboard](../plugins/keyboard/manifest.json), [launcher](../plugins/launcher/manifest.json) and [mixer](../plugins/mixer/manifest.json) manifests. The recorder shares the modifier order from [TikTools](https://github.com/RemakeLive/plugins-example-tiktools/tree/96c25a600adcfa89dceb4d8eee11e3a76a494de8/plugins/hotkeys) under the [MIT license](../plugins/keyboard/LICENSE).
 
-Los paneles reciben `theme` y las variables CSS `--accent`, `--surface`, `--background`, `--radius` y `--gap`. Proporciona valores de respaldo para el tema original. Por ejemplo, usa `color: var(--accent, #c0f388)`.
+Panels receive `theme` and the CSS variables `--accent`, `--surface`, `--background`, `--radius` and `--gap`. Supply fallbacks for the original theme, for example `color: var(--accent, #c0f388)`.
 
-## Compilación y permisos
+## Compilation and permissions
 
-El [compilador](../src/stage/) adapta la extracción de clases, el enlace de módulos y el trabajo en segundo plano de [Stage Engine](https://github.com/RemakeLive/stage-engine/tree/0e2be5e2668a47eb3e853eac96a07581fc6c4950/src/compiler) bajo [licencia MIT](../src/stage/LICENSE). Vize y WindRust se ejecutan en un worker del navegador cuando se abre la primera página de un plugin. Los dos archivos WASM suman aproximadamente 10,3 MB comprimidos en este build. Se cachean por URL y el resultado de compilar cada componente se conserva en memoria hasta recargar.
+The [compiler](../src/stage/) adapts class extraction, module linking and background work from [Stage Engine](https://github.com/RemakeLive/stage-engine/tree/0e2be5e2668a47eb3e853eac96a07581fc6c4950/src/compiler) under the [MIT license](../src/stage/LICENSE). Vize and WindRust run in a browser worker when you open the first plugin page. Together the two WASM files weigh about 10.3 MB compressed in this build. The browser caches them by URL and keeps compiled components in memory until reload.
 
-El componente se monta en un iframe con `sandbox="allow-scripts"` y una política de contenido que bloquea conexiones de red directas. Un `MessageChannel` transmite comandos y resultados. Las credenciales del usuario quedan en el anfitrión. Instala únicamente código local de confianza. La recarga admite directorios locales y no verifica firmas de terceros.
+The component mounts in an iframe with `sandbox="allow-scripts"` and a content policy that blocks direct network connections. A `MessageChannel` carries commands and results. Credentials stay on the host. Install only trusted local code. Reloading reads local directories without checking third-party signatures.
 
-En edición, **Nueva carpeta → Pantalla** convierte cualquier plugin con `panel: true` en una tecla que abre su vista completa. El anfitrión y los móviles vinculados navegan desde la misma cuadrícula. Guardar la página de Sonora concede acceso a su cola, búsquedas y transporte. Un botón de comando individual solo ejecuta sus parámetros guardados. Las páginas de la cuadrícula comparten los permisos del tablero.
+In edit mode, **New folder → Screen** turns any plugin with `panel: true` into a button that opens its full view. The host and paired phones use the same grid. Saving the Sonora page grants access to the queue, searches and playback. A single command button only executes its saved parameters. All pages share the board’s permissions.
 
-El adaptador de Sonora procede del [ejemplo de TikTools](https://github.com/RemakeLive/plugins-example-tiktools/tree/96c25a600adcfa89dceb4d8eee11e3a76a494de8/plugins/sonora) bajo [licencia MIT](../plugins/sonora/LICENSE). No hace falta ejecutar TikTools junto con Next Desk.
+The Sonora adapter comes from the [TikTools example](https://github.com/RemakeLive/plugins-example-tiktools/tree/96c25a600adcfa89dceb4d8eee11e3a76a494de8/plugins/sonora) under the [MIT license](../plugins/sonora/LICENSE). You can run Next Desk independently of TikTools.
 
 ### Serein
 
-![Pantalla de Serein con datos de llamada simulados](serein.png)
+![Serein with simulated call status](images/serein.png)
 
-El [menú de Serein](https://github.com/ViceVerse-cz/Serein/blob/cba7149f9544499ae88182176337b048e37767ec/crates/platform/src/tray.rs) agrupa dos casillas de voz y la operación de desconexión entre separadores. El adaptador Linux identifica la bandeja `serein` y comprueba la estructura antes de usar las casillas. Recupera el estado de la llamada a partir de la disponibilidad de desconexión. No solicita etiquetas de cuenta ni de canal. Solo permite cambiar el micrófono, la escucha y mostrar la ventana. Si falta la bandeja o el formato es incompatible, se conserva la sección de volumen general.
-
-## Qué conviene compartir en Remake UI
-
-Ya usamos `Button`, `TextField`, `Tabs` y `SchemaForm`. Hay dos candidatos para la biblioteca compartida.
-
-- Generalizar [useReorder](../src/reorder.ts) para listas y cuadrículas. Recibiría identificadores y emitiría movimientos, con soporte de puntero, teclado, foco y anuncios de posición para lectores de pantalla.
-- Incorporar a `SchemaForm` un estado vacío explícito para enteros opcionales. En Next Desk una casilla permite distinguir «sin posición» de «primera posición». Un control común evitaría repetir esta lógica.
-
-El compilador de componentes es candidato a un paquete de Stage Engine. Los permisos, el modelo del tablero y los adaptadores de Sonora y OBS son responsabilidad de Next Desk.
+The [Serein menu](https://github.com/ViceVerse-cz/Serein/blob/cba7149f9544499ae88182176337b048e37767ec/crates/platform/src/tray.rs) groups two voice checkboxes and a disconnect action between separators. The Linux adapter identifies the `serein` tray and verifies this structure before using the checkboxes. It infers call status from whether disconnect is available. It never requests account or channel labels. The adapter can only toggle the microphone and listening or show the window. If the tray is missing or incompatible, system volume stays available.
