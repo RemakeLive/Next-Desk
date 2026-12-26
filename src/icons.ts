@@ -1,5 +1,8 @@
 import {
   Puzzle,
+  Keyboard,
+  AppWindow,
+  SlidersHorizontal,
   Headset,
   Palette,
   Settings,
@@ -32,6 +35,9 @@ import {
 } from '@lucide/vue'
 const icons: Record<string, typeof Puzzle> = {
   Puzzle,
+  Keyboard,
+  AppWindow,
+  SlidersHorizontal,
   Headset,
   Palette,
   Settings,

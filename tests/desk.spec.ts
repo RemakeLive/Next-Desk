@@ -562,7 +562,8 @@ test('paired device gets navigation and local preferences only', async ({ page }
   await page.goto('/')
   await settings(page)
   await expect(page.getByRole('dialog')).toContainText('Idioma')
-  await expect(page.getByRole('tab')).toHaveCount(0)
+  await expect(page.getByRole('tab')).toHaveText(['Panel', 'Tema'])
+  await expect(page.getByRole('tab', { name: /Plugins|LAN/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Editar panel' })).toHaveCount(0)
   await expect(page.locator('input[type=file]')).toHaveCount(0)
 })
@@ -686,13 +687,11 @@ test('WebDeck v2 imports folder links and registered commands with a review of u
       ],
     },
   }
-  await page
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'webdeck.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(sample)),
-    })
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'webdeck.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(sample)),
+  })
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('Inicio / No compatible')
   await expect(dialog).not.toContainText('not-imported')
@@ -704,4 +703,137 @@ test('WebDeck v2 imports folder links and registered commands with a review of u
   const data = await (await request.get('/api/desk', { headers: { 'X-Next-Desk': '1' } })).json()
   expect(JSON.stringify(data.board)).not.toContain('not-imported')
   expect(data.board.settingsIndex).toBe(1)
+})
+
+test('desktop fields capture shortcuts, search installed apps and save a volume pad', async ({
+  page,
+  request,
+}) => {
+  await page.route('**/api/apps', (route) =>
+    route.fulfill({ json: [{ id: 'editor.desktop', name: 'Editor de código' }] }),
+  )
+  await page.route('**/api/mixer', (route) =>
+    route.fulfill({ json: [{ id: 'player', name: 'Player', level: 33, muted: false }] }),
+  )
+  const dialog = page.getByRole('dialog')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  async function pick(search: string) {
+    await page.goto('/')
+    await settings(page)
+    await button('Añadir botón').click()
+    await dialog.getByRole('combobox').fill(search)
+    await expect(dialog.getByRole('option')).toHaveCount(1)
+    await dialog.getByRole('option').click()
+  }
+  async function save() {
+    await button('Aplicar').click()
+    await button('Guardar').click()
+    await expect(page.getByRole('status')).toHaveText('Panel guardado')
+  }
+  await pick('@keyboard "atajo de teclado"')
+  await button('Grabar').click()
+  await page.keyboard.press('Control+Shift+K')
+  await expect(dialog.getByLabel('Combinación')).toHaveValue('ctrl+shift+K')
+  await save()
+  await pick('@launcher abrir')
+  await dialog.getByRole('searchbox').fill('codigo')
+  await dialog.getByRole('button', { name: /Editor de código/ }).click()
+  await save()
+  await pick('@mixer volumen -subir -bajar -silenciar -mezclador')
+  await dialog.getByRole('button', { name: /Player/ }).click()
+  await dialog.getByRole('slider').fill('63')
+  await save()
+  const response = await request.get('/api/desk', { headers: { 'X-Next-Desk': '1' } })
+  const { board } = await response.json()
+  expect(board.pads.slice(-3).map((p: { config: unknown }) => p.config)).toEqual([
+    { chord: 'ctrl+shift+K' },
+    { app: 'editor.desktop' },
+    { app: 'player', level: 63 },
+  ])
+})
+test('mixer loads as an isolated Vue screen with slider and mute', async ({ page }, info) => {
+  let level = 35,
+    muted = false
+  await page.route('**/api/plugin', (route) => {
+    const { command, args } = route.request().postDataJSON()
+    if (command === 'mixer.set') level = args.level
+    if (command === 'mixer.mute') muted = !muted
+    return route.fulfill({ json: [{ id: 'music', name: 'Player', level, muted }] })
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/#folder=media-controls')
+  await page.getByRole('button', { name: 'Mezclador', exact: true }).click()
+  const frame = page.frameLocator('iframe')
+  await expect(frame.getByRole('slider')).toBeVisible({ timeout: 15000 })
+  await frame.getByRole('slider').fill('73')
+  await expect.poll(() => level).toBe(73)
+  await frame.getByRole('button', { name: 'Silenciar' }).click()
+  await expect(frame.getByRole('button', { name: 'Activar sonido' })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('mixer.png') })
+})
+test('custom theme compiles via WindRust, survives reload, respects motion and resets', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await settings(page, 'Tema')
+  await page.getByRole('button', { name: 'Índigo' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'windrust', { timeout: 15000 })
+  await page.getByLabel('Animaciones').uncheck()
+  await expect(page.locator('.pad').first()).toHaveCSS('border-radius', '12px')
+  await expect(page.locator('.pads')).toHaveCSS('gap', '8px')
+  await expect(page.locator('.cell').first()).toHaveCSS('animation-name', 'none')
+  await page.screenshot({ path: info.outputPath('theme.png') })
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'windrust')
+  await expect(page.locator('.pad').first()).toHaveCSS('background-color', 'rgb(39, 36, 71)')
+  await settings(page, 'Tema')
+  await page.getByRole('button', { name: 'Original' }).click()
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme')
+})
+test('web manager reviews, installs, toggles and removes a trusted Vue package', async ({
+  page,
+}, info) => {
+  await page.goto('/')
+  await settings(page, 'Plugins')
+  await page.locator('.manager input[type=file]').setInputFiles('examples/focus.ndplugin')
+  const confirm = page.getByRole('button', { name: 'Confirmar instalación' })
+  await expect(confirm).toBeVisible({ timeout: 15000 })
+  await confirm.click()
+  const toggle = page.getByRole('switch', { name: 'Concentración' })
+  await expect(toggle).toBeChecked()
+  await toggle.click()
+  await expect(toggle).not.toBeChecked()
+  await page.reload()
+  await settings(page, 'Plugins')
+  await expect(toggle).not.toBeChecked()
+  await toggle.click()
+  await expect(toggle).toBeChecked()
+  await page.keyboard.press('Escape')
+  await settings(page)
+  await page.getByRole('button', { name: 'Añadir botón' }).click()
+  await page.getByRole('dialog').getByRole('combobox').fill('@focus "sesion de concentracion"')
+  await page.getByRole('option').click()
+  await page.getByRole('button', { name: 'Aplicar' }).click()
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  const focus = page.getByRole('button', { name: 'Sesión de concentración', exact: true })
+  await focus.click()
+  const frame = page.frameLocator('iframe')
+  await expect(frame.getByText('25:00')).toBeVisible({ timeout: 15000 })
+  await frame.getByRole('button', { name: 'Iniciar' }).click()
+  await expect(frame.getByRole('button', { name: 'Pausar' })).toBeVisible()
+  await page.getByRole('button', { name: 'Atrás' }).click()
+  await focus.click({ button: 'right' })
+  await page.getByRole('button', { name: 'Eliminar', exact: true }).click()
+  await page.getByRole('button', { name: 'Confirmar', exact: true }).click()
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await settings(page, 'Plugins')
+  await page.getByRole('searchbox').fill('concentracion')
+  await page.screenshot({ path: info.outputPath('manager.png') })
+  const remove = page.getByRole('button', { name: 'Desinstalar Concentración' })
+  await remove.click()
+  await remove.click()
+  await expect(toggle).toHaveCount(0)
+  await page.getByRole('switch', { name: 'Monitor del sistema' }).click()
+  await expect(page.getByRole('alert')).toContainText('no es compatible')
 })

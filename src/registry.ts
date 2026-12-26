@@ -1,3 +1,4 @@
+import { validChord } from './chord.ts'
 import { ref, watchEffect, shallowReactive } from 'vue'
 export type Language = 'es' | 'en'
 export type Text = Record<Language, string>
@@ -12,7 +13,8 @@ export function tr(es: string, en: string) {
 
 export type Action = string
 export type Config = Record<string, string | number>
-type Field = {
+export type Field = {
+  widget?: 'application' | 'session' | 'percent' | 'shortcut'
   type: string
   title: Text
   required?: boolean
@@ -132,6 +134,7 @@ export function params(def: Definition, data: Config) {
     } else {
       if (
         typeof value !== 'string' ||
+        (field.widget === 'shortcut' && !validChord(value)) ||
         value.length > (field.maxLength ?? 2048) ||
         (field.enum && !field.enum.includes(value))
       )

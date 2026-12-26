@@ -21,6 +21,12 @@ La vista normal dedica toda la pantalla a la cuadrícula. Abre **Ajustes → Pan
 
 ![Selector de acciones con búsqueda y favoritos](docs/picker.png)
 
+## Tema y búsqueda
+
+En **Ajustes → Tema** elige Menta, Índigo o Grafito, o ajusta fondo, botones, acento, esquinas y espaciado. Puedes unificar los iconos, reducir el movimiento y compartir el tema como JSON. **Original** restablece el diseño. Cada navegador conserva su elección, también en LAN. WindRust WASM compila los colores y las medidas en el navegador. Se respetan las preferencias de movimiento del sistema.
+
+Busca con `@mixer volumen -silenciar`, `@keyboard "atajo de teclado"` o las iniciales de un título. En el panel también puedes buscar por la aplicación o la combinación guardada. Usa las flechas, Av Pág, Re Pág y Enter.
+
 ## Carpetas y pantallas
 
 En la plantilla inicial, **Multimedia** agrupa las teclas de reproducción y volumen. **Sonora**, **Serein** y **Monitor** abren sus pantallas desde la cuadrícula. La tecla **Atrás** vuelve al nivel anterior. También sirven los controles de navegación del navegador. Recargar conserva la carpeta o pantalla abierta.
@@ -38,18 +44,22 @@ Termina con **Guardar**. Los paneles guardados conservan su distribución al act
 
 ### Importar WebDeck v2
 
-En **Importar como borrador**, elige un JSON con `schema_version: 2` y `layout.folders`. Revisa la lista de omisiones antes de abrir el borrador. Se convierten las carpetas, sus enlaces, Ajustes, pantalla completa, recarga, volver, huecos, métricas compatibles, reproducción, silencio de salida, ajustes de volumen de cinco puntos y enlaces HTTP(S). Los colores oscuros se adaptan al fondo de la cuadrícula. Los scripts, credenciales y ajustes de red se quedan fuera. Antes de sustituir un panel propio conviene exportarlo.
+En **Importar como borrador**, elige un JSON con `schema_version: 2` y `layout.folders`. Revisa la lista de omisiones antes de abrir el borrador. Se convierten las carpetas, sus enlaces, Ajustes, pantalla completa, recarga, volver, huecos, métricas compatibles, reproducción, silencio de salida, ajustes de volumen de cinco puntos, volumen por aplicación, combinaciones de teclas compatibles y enlaces HTTP(S). Los colores oscuros se adaptan al fondo de la cuadrícula. Los scripts, credenciales y ajustes de red se quedan fuera. Antes de sustituir un panel propio conviene exportarlo.
 
 ## Plugins
 
-**Ajustes → Plugins** muestra el catálogo y recarga los manifiestos. Las pantallas se abren desde los botones del panel. Se distribuyen ocho paquetes en `plugins/`.
+Desde el equipo, abre **Ajustes → Plugins** para buscar, activar, desactivar, instalar y retirar paquetes web. Prueba [Concentración](examples/focus.ndplugin) con **Instalar archivo**, revisa sus acciones y confirma. Después añade **Sesión de concentración** y elige la duración. Consulta la [guía de plugins](docs/PLUGINS.md) para crear los tuyos.
+
+- **Enviar atajo de teclado** graba o escribe una combinación para la ventana activa del equipo. Admite Ctrl, Alt, Shift y Meta con letras, cifras, F1–F12 y teclas de navegación. En Wayland, autoriza el teclado en el portal de escritorio. X11 requiere `xdotool`, Windows usa SendInput y macOS requiere Accesibilidad.
+- **Abrir aplicación** busca programas instalados por nombre o identificador. Usa entradas gráficas XDG y `gtk-launch` en Linux, el menú Inicio en Windows y paquetes de Aplicaciones en macOS. Al pulsar el botón se vuelve a comprobar el identificador en el equipo.
+- **Multimedia → Mezclador** ajusta las sesiones de audio con deslizadores, pasos de cinco puntos y silencio. En un panel anterior, añade **Mezclador de aplicaciones** desde **Añadir botón**. También puedes guardar un control individual de volumen o silencio. Reproduce audio al configurar el botón para localizar la aplicación. Linux usa `pactl` en formato JSON y Windows usa las sesiones de Core Audio del dispositivo predeterminado. En macOS se admiten Música y Spotify en ejecución mediante Automatización. El silencio de estos dos reproductores guarda el volumen anterior en memoria y lo pone a cero.
 
 - **Serein** muestra el estado de la llamada, el micrófono y la escucha cuando está activa la bandeja de Serein en Linux con `busctl`. Puedes alternar ambos controles y mostrar la ventana. Las teclas inferiores regulan el sonido general del equipo en Linux, Windows y macOS. Si compartes esta pantalla con un móvil, también podrá reactivar el micrófono de Serein.
 - **Sonora** controla la reproducción, filtra la cola y busca canciones, listas, álbumes o artistas. Elige un resultado concreto para reproducir ahora, poner a continuación o añadir a la cola. **Abrir búsqueda guardada** muestra resultados sin iniciar la reproducción. Requiere Sonora en el equipo con el protocolo 2. Puedes indicar un socket alternativo con `SONORA_SOCKET`.
-- **Monitor del sistema** muestra las métricas del equipo. También hay botones individuales de CPU, memoria, disco de usuario, datos enviados y recibidos, y reloj. Los totales de red suman las interfaces del equipo, incluidas las virtuales. El espacio de disco se actualiza cada diez segundos. En Linux las métricas de GPU y VRAM dependen de los contadores disponibles en el controlador DRM. Un guion indica que el dato está ausente.
+- **Monitor del sistema** muestra las métricas del equipo. También hay botones individuales de CPU, memoria, disco de usuario, datos enviados y recibidos, y reloj. Los totales de red suman las interfaces del equipo, incluidas las virtuales. El espacio de disco se actualiza cada diez segundos. El monitor mantiene dos minutos de historial de CPU, RAM, GPU y VRAM mientras permanece abierto. Los sensores gráficos dependen del controlador. Consulta DRM en Linux, NVIDIA SMI en Linux y Windows, contadores de motores GPU en Windows e IOAccelerator en macOS. Un guion indica que el dato está ausente.
 - **OBS Studio** ofrece 14 acciones en el editor. Para habilitarlas, activa el servidor [OBS WebSocket v5](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md) y configura `NEXT_DESK_OBS_PORT` en el entorno de Next Desk antes de iniciarlo. Si OBS requiere autenticación, proporciona también `NEXT_DESK_OBS_PASSWORD`. La conexión es local y la contraseña queda fuera del tablero.
 
-**Los móviles vinculados pueden ejecutar todos los botones guardados**, incluso iniciar una transmisión si añades ese comando. Guarda un botón de Sonora con la acción **Abrir reproductor** para dar acceso a toda la página o elige un único comando para limitarlo a lo configurado.
+**Los móviles vinculados pueden ejecutar todos los botones guardados**, incluidos los atajos y la apertura de aplicaciones. La pantalla completa del mezclador expone las sesiones de audio y permite cambiarlas. Si solo necesitas un nivel fijo, guarda la acción individual y quita la pantalla del mezclador. Revisa las acciones de los paneles que importes antes de guardarlos. Guarda un botón de Sonora con la acción **Abrir reproductor** para dar acceso a toda la página o elige un único comando para limitarlo a lo configurado.
 
 ## Compatibilidad
 

@@ -1,6 +1,6 @@
 import { catalog, plugins, language, type Definition } from './registry.ts'
 
-const normalize = (text: string) =>
+export const normalize = (text: string) =>
   text
     .toLowerCase()
     .normalize('NFD')
@@ -34,7 +34,13 @@ export function indexCatalog(entries = [...catalog.values()]) {
         ...Object.values(action.fields).flatMap((f) => Object.values(f.title)),
       ].join(' '),
     )
-    return { action, label, primary, extra, words: (primary + ' ' + extra).split(' ') }
+    const initials = Object.values(action.title).map((s) =>
+      normalize(s)
+        .split(' ')
+        .map((w) => w[0])
+        .join(''),
+    )
+    return { action, label, primary, extra, initials, words: (primary + ' ' + extra).split(' ') }
   })
 }
 export function search(
@@ -44,10 +50,25 @@ export function search(
   favorites: string[],
   recent: string[],
 ) {
-  const q = normalize(query)
-  const tokens = q.split(' ').filter(Boolean)
+  const tokens: string[] = [],
+    excluded: string[] = [],
+    scopes: string[] = [],
+    phrases: string[] = []
+  for (const match of query.replace(/[“”]/g, '"').matchAll(/([@-]?)(?:"([^"]*)"|(\S+))/g)) {
+    const word = normalize(match[2] ?? match[3])
+    if (!word) continue
+    if (match[1] === '@') scopes.push(word)
+    else if (match[1] === '-') excluded.push(word)
+    else if (match[2] !== undefined) phrases.push(word)
+    else tokens.push(...word.split(' '))
+  }
+  const q = [...tokens, ...phrases].join(' ')
   const scored: { action: Definition; score: number }[] = []
-  for (const { action, label, primary, extra, words } of index) {
+  for (const { action, label, primary, extra, initials, words } of index) {
+    if (scopes.length && !scopes.some((s) => normalize(action.plugin).startsWith(s))) continue
+    const full = primary + ' ' + extra
+    if (excluded.some((s) => primary.includes(s)) || phrases.some((s) => !full.includes(s)))
+      continue
     const starred = favorites.includes(action.id)
     if (group === '*' ? !starred : group && action.plugin !== group) continue
     let score = starred ? 12 : 0
@@ -60,6 +81,7 @@ export function search(
       if (label.split(' ').includes(token)) score += 60
       else if (label.includes(token)) score += 45
       else if (primary.includes(token)) score += 35
+      else if (token.length >= 2 && initials.includes(token)) score += 27
       else if (extra.includes(token)) score += 20
       else if (words.some((word) => near(token, word))) score += 4
       else {

@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<style>*{box-sizing:border-box}body{margin:0;background:#111316;color:#f6f6f9;color-scheme:dark;font-family:system-ui,sans-serif}button,input,select{font:inherit;color:inherit}button{cursor:pointer}</style>
+<style>*{box-sizing:border-box}body{margin:0;background:var(--background,#111316);color:#f6f6f9;color-scheme:dark;font-family:system-ui,sans-serif}button,input,select{font:inherit;color:inherit}button{cursor:pointer}</style>
 <div id="app"></div>
 <script>/*VUE_RUNTIME*/</script>
 <script>
@@ -10,9 +10,11 @@ window.addEventListener('message',function start(event){
   if(event.source!==parent||!event.ports[0])return
   window.removeEventListener('message',start)
   const port=event.ports[0]
-  const {artifact,messages,action,config}=event.data
+  const {artifact,messages,action,config,theme,motion}=event.data
+  for(const [k,v] of Object.entries(theme))document.documentElement.style.setProperty(k,v)
+  if(!motion||matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('still')
   const style=document.createElement('style')
-  style.textContent=artifact.css
+  style.textContent=artifact.css+'\n.still *,.still *::before,.still *::after{animation:none!important;transition:none!important}'
   document.head.append(style)
   const pending=new Map()
   let sequence=0
@@ -36,7 +38,7 @@ window.addEventListener('message',function start(event){
     const out={}
     window.mountPanel(name=>name==='vue'?Vue:undefined,out)
     if(artifact.scopeId)out.default.__scopeId=artifact.scopeId
-    const app=Vue.createApp(out.default,{invoke,messages,action,config})
+    const app=Vue.createApp(out.default,{invoke,messages,action,config,theme})
     app.config.errorHandler=fail
     app.mount('#app')
     window.addEventListener('keydown',e=>{if(e.key==='Escape')port.postMessage({back:true})})

@@ -132,7 +132,7 @@ export function useDesk() {
         ...(body ? { 'Content-Type': 'application/json' } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(route === 'plugin' ? 22000 : 6000),
+      signal: AbortSignal.timeout(route === 'plugin' ? 55000 : route === 'apps' ? 15000 : 6000),
     })
     const data = await response.json()
     if (response.status === 401) {
@@ -172,9 +172,12 @@ export function useDesk() {
     }
     return info
   }
-  async function reloadPlugins() {
+  async function reloadPlugins(change?: Record<string, unknown>) {
     generation++
-    const data = await api<Desk>('reload', {})
+    const data = await api<Desk>(
+      change ? 'manage' : 'reload',
+      change ? { ...change, version: catalogVersion } : {},
+    )
     await refreshCatalog(data)
     desk.value = data
   }

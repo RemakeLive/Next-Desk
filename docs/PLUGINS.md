@@ -11,6 +11,14 @@ Un plugin puede registrar comandos para los botones, una página que sustituye a
 
 ![Página de Sonora con una cola simulada](sonora.png)
 
+## Instalación desde el navegador
+
+En **Ajustes → Plugins → Instalar archivo** selecciona un manifiesto JSON, o selecciona juntos `manifest.json` y `Panel.vue`. También puedes distribuir ambos como JSON en un archivo `.ndplugin` con las propiedades `manifest` y `panel` (texto Vue). El [ejemplo de concentración](../examples/focus.ndplugin) incluye un esquema de minutos y una pantalla con pausa. El temporizador de este ejemplo vive mientras la pantalla está abierta.
+
+El instalador compila el componente antes de pedir confirmación. Instala solo código de confianza. La web acepta `view`, `blank`, `counter`, `clock`, `timer`, las métricas de la tabla del monitor y `monitor.read`. Las capacidades de teclado, lanzamiento de programas, mezclador, OBS y otros controles nativos requieren instalar el manifiesto en el directorio del anfitrión. No se descargan ejecutables.
+
+El servidor guarda las instalaciones y los plugins desactivados junto al panel en `board.json.plugins.json`. Se admiten 64 paquetes, 256 KiB por manifiesto, 512 KiB por componente y 8 MiB en total. Los identificadores deben ser únicos. Al desactivar o eliminar un plugin, se comprueban todas las carpetas guardadas. El catálogo activo se conserva si falta una acción. Los móviles vinculados no pueden cambiar el catálogo.
+
 ## Registrar una extensión
 
 [Rust](../server/plugins.rs) descubre las carpetas de plugins junto al ejecutable. Puedes definir otra raíz mediante `NEXT_DESK_PLUGINS`. El archivo opcional `default.json` en esa raíz define la cuadrícula inicial cuando aún no existe un panel guardado. Con una raíz vacía, el panel solo contiene la tecla protegida de Ajustes. El JSON del panel guarda referencias a acciones y parámetros.
@@ -58,6 +66,10 @@ Puedes añadir páginas y reutilizar operaciones registradas sin recompilar Next
 Cada entrada en `fields` define un título por idioma y un tipo. Las acciones usan una lista de claves de esos campos. Se admiten cadenas con límite de longitud o enumeración y enteros con mínimo y máximo no negativos. Usa `required` para marcar campos obligatorios y `default` para definir el valor inicial. El [manifiesto de Sonora](../plugins/sonora/manifest.json) ilustra las tres variantes. Las claves de una enumeración se traducen con `messages`, conservando su valor original en el archivo.
 
 El registro de acciones genera los grupos del selector. El editor convierte la definición en un esquema para `SchemaForm` de Remake UI y valida antes de guardar. Rust vuelve a validar las claves, tipos y límites con el mismo manifiesto. Las etiquetas personalizadas preservan el idioma en que se escribieron. Algunos diagnósticos del anfitrión siguen en español.
+
+El campo `widget` permite elegir un control compacto. Usa `shortcut` para una combinación, `application` para un identificador instalado, `session` para un flujo de audio o `percent` para un entero entre 0 y 100. Consulta los manifiestos de [teclado](../plugins/keyboard/manifest.json), [lanzador](../plugins/launcher/manifest.json) y [mezclador](../plugins/mixer/manifest.json). El grabador comparte la ordenación de modificadores de [TikTools](https://github.com/RemakeLive/plugins-example-tiktools/tree/96c25a600adcfa89dceb4d8eee11e3a76a494de8/plugins/hotkeys) bajo [MIT](../plugins/keyboard/LICENSE).
+
+Los paneles reciben `theme` y las variables CSS `--accent`, `--surface`, `--background`, `--radius` y `--gap`. Proporciona valores de respaldo para el tema original. Por ejemplo, usa `color: var(--accent, #c0f388)`.
 
 ## Compilación y permisos
 

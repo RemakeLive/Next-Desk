@@ -33,7 +33,7 @@ const catalogIndex = computed(() => {
       entries.push({
         ...spec,
         id: page.id + '/' + pad.id,
-        keywords: [spec.id, spec.keywords].join(' '),
+        keywords: [spec.id, spec.keywords, ...Object.values(pad.config ?? {})].join(' '),
         title: { es: pad.label, en: pad.label },
         description: {
           es: page.title + ' · ' + spec.title.es,
@@ -122,7 +122,7 @@ onMounted(() => {
           :placeholder="
             board
               ? tr('Página o botón…', 'Page or button…')
-              : tr('Acción, plugin o comando…', 'Action, plugin or command…')
+              : tr('Acción, @plugin, “frase”, -omitir', 'Action, @plugin, “phrase”, -omit')
           "
           :aria-label="prompt"
           type="search"
@@ -132,6 +132,8 @@ onMounted(() => {
           :aria-activedescendant="results.length ? 'choice-' + index : undefined"
           maxlength="120"
           autocomplete="off"
+          @keydown.page-down.prevent="go(index + 6)"
+          @keydown.page-up.prevent="go(index - 6)"
           @keydown.down.prevent="go(index + 1)"
           @keydown.up.prevent="go(index - 1)"
           @keydown.enter.prevent="choose(results[index]?.id)"

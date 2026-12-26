@@ -35,14 +35,17 @@ impl Device {
     }
 }
 
-#[cfg(unix)]
-async fn command(binary: &str, args: &[&str], error: &'static str) -> Result<String, &'static str> {
+pub(crate) async fn command(
+    binary: &str,
+    args: &[&str],
+    error: &'static str,
+) -> Result<String, &'static str> {
+    let mut child = tokio::process::Command::new(binary);
+    #[cfg(windows)]
+    child.creation_flags(0x08000000);
     let output = tokio::time::timeout(
         std::time::Duration::from_secs(4),
-        tokio::process::Command::new(binary)
-            .args(args)
-            .kill_on_drop(true)
-            .output(),
+        child.args(args).kill_on_drop(true).output(),
     )
     .await
     .map_err(|_| "El control del sistema tardó demasiado.")?

@@ -1,6 +1,7 @@
 mod api;
 mod board;
 mod controls;
+mod desktop;
 mod metrics;
 mod obs;
 mod plugins;

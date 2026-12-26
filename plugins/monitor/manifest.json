@@ -101,8 +101,8 @@
       "keywords": "grafica graphics gpu vram video",
       "format": "percent",
       "description": {
-        "es": "Depende del controlador gráfico en Linux",
-        "en": "Requires Linux graphics driver support"
+        "es": "Depende del controlador gráfico",
+        "en": "Requires graphics driver support"
       }
     },
     {
@@ -116,8 +116,8 @@
       "keywords": "grafica graphics gpu vram video",
       "format": "percent",
       "description": {
-        "es": "Depende del controlador gráfico en Linux",
-        "en": "Requires Linux graphics driver support"
+        "es": "Depende del controlador gráfico",
+        "en": "Requires graphics driver support"
       }
     }
   ],
@@ -162,6 +162,10 @@
     "loading": {
       "es": "Leyendo métricas…",
       "en": "Reading metrics…"
+    },
+    "absent": {
+      "es": "Sensor no disponible",
+      "en": "Sensor unavailable"
     }
   },
   "panel": true,

@@ -1,0 +1,42 @@
+{
+  "id": "keyboard",
+  "version": 1,
+  "icon": "Keyboard",
+  "title": {
+    "es": "Teclado",
+    "en": "Keyboard"
+  },
+  "fields": {
+    "chord": {
+      "type": "string",
+      "title": {
+        "es": "Combinación",
+        "en": "Key combination"
+      },
+      "widget": "shortcut",
+      "required": true,
+      "maxLength": 512
+    }
+  },
+  "actions": [
+    {
+      "id": "keyboard.send",
+      "handler": "desktop.key",
+      "title": {
+        "es": "Enviar atajo de teclado",
+        "en": "Send keyboard shortcut"
+      },
+      "fields": [
+        "chord"
+      ],
+      "keywords": "hotkey teclas combinacion macro ctrl shift keybind"
+    }
+  ],
+  "keywords": "shortcut",
+  "panel": false,
+  "messages": {},
+  "notice": {
+    "es": "Se envía a la ventana activa del equipo. Wayland puede pedir permiso.",
+    "en": "Sent to the active window on the host. Wayland may request permission."
+  }
+}

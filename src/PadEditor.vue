@@ -5,12 +5,14 @@ import { SchemaForm, type JsonObject } from '@remakelive/ui/advanced'
 import { ArrowLeft, ArrowRight, Check, Trash2, CopyPlus } from '@lucide/vue'
 import { actionId, colors, capacity, validatePad, type Pad } from './deck.ts'
 import { catalog, tr, title, params, schema, defaults, locales, language } from './registry.ts'
+import DesktopField from './DesktopField.vue'
 import ActionPicker from './ActionPicker.vue'
 import { iconFor } from './icons.ts'
 import { Search } from '@lucide/vue'
 import Dialog from './Dialog.vue'
 import PadFace from './PadFace.vue'
 const props = defineProps<{
+  api: <T>(route: string) => Promise<T>
   pads: Pad[]
   index: number
   pages: { value: string; label: string }[]
@@ -35,10 +37,16 @@ const optional = computed(() =>
     ([, f]) => f.type === 'integer' && !f.required && f.default === undefined,
   ),
 )
+const special = computed(() => Object.entries(def.value.fields).filter(([, field]) => field.widget))
+function suggest(name: string) {
+  if (!item.value.label || item.value.label === title(selected.value).slice(0, 36))
+    item.value.label = name.slice(0, 36)
+}
 const fields = computed(() => {
   const result = schema(def.value)
   for (const [key] of optional.value)
     if (model.value[key] === undefined) delete result.properties[key]
+  for (const [key] of special.value) delete result.properties[key]
   return result
 })
 function toggle(key: string, event: Event) {
@@ -197,8 +205,16 @@ function apply(duplicate = false) {
         <input type="checkbox" :checked="model[key] !== undefined" @change="toggle(key, $event)" />
         {{ tr('Usar', 'Use') }} {{ field.title[language].toLowerCase() }}
       </label>
+      <DesktopField
+        v-for="[key, field] in special"
+        :key="selected + key"
+        :api="api"
+        :field="field"
+        v-model="model[key]"
+        @suggest="suggest"
+      />
       <SchemaForm
-        v-if="Object.keys(def.fields).length"
+        v-if="Object.keys(fields.properties).length"
         :key="selected"
         v-model="model"
         :schema="fields"

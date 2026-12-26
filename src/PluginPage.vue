@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { ArrowLeft } from '@lucide/vue'
+import { theme, themeVars } from './theme.ts'
 import { compilePanel } from './stage/host.ts'
 import { language, tr, extensions, locales } from './registry.ts'
 const props = defineProps<{
@@ -48,7 +49,14 @@ function mount() {
   }
   const config = JSON.parse(JSON.stringify(props.config ?? {}))
   frame.value.contentWindow!.postMessage(
-    { artifact, messages, action: props.action ?? props.plugin, config },
+    {
+      artifact,
+      messages,
+      theme: { ...themeVars.value },
+      motion: theme.value?.motion ?? true,
+      action: props.action ?? props.plugin,
+      config,
+    },
     '*',
     [channel.port2],
   )

@@ -4,6 +4,12 @@ const { messages, invoke } = defineProps(['messages', 'invoke'])
 const sample = ref(null),
   error = ref(''),
   history = ref([])
+const stats = ['cpu', 'gpu', 'ram', 'vram']
+function points(key) {
+  return history.value
+    .map((v, i) => (60 - history.value.length + i) * 5 + ',' + (99 - v[key] * 0.98))
+    .join(' ')
+}
 function size(bytes) {
   const i = Math.min(4, Math.floor(Math.log2(Math.max(1, bytes)) / 10))
   return (bytes / 1024 ** i).toFixed(1) + ' ' + ['B', 'KiB', 'MiB', 'GiB', 'TiB'][i]
@@ -16,7 +22,7 @@ async function refresh() {
   try {
     const next = await invoke('monitor.read')
     sample.value = next
-    history.value = [...history.value.slice(-59), next.cpu]
+    history.value = [...history.value.slice(-59), next]
     error.value = ''
   } catch (e) {
     error.value = e.message
@@ -39,25 +45,31 @@ onUnmounted(() => clearInterval(interval))
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="!sample">{{ messages.loading }}</p>
     <template v-else>
-      <section class="cpu">
-        <h2>CPU</h2>
-        <strong>{{ sample.cpu }}%</strong>
-        <p v-if="sample.gpu != null || sample.vram != null">
-          GPU {{ sample.gpu == null ? '—' : sample.gpu + '%' }} · VRAM
-          {{ sample.vram == null ? '—' : sample.vram + '%' }}
-        </p>
-        <div class="history flex items-end gap-1">
-          <i
-            v-for="(v, index) of history"
-            :key="index"
-            :style="{ height: Math.max(2, v) + '%' }"
-          ></i>
-        </div>
-      </section>
-      <section>
-        <h2>{{ messages.ram }}</h2>
-        <strong>{{ sample.ram }}%</strong> <meter :value="sample.ram" min="0" max="100"></meter>
-        <p>{{ sample.used }} / {{ sample.total }} GiB</p>
+      <section
+        v-for="key in stats"
+        :key="key"
+        class="signal"
+        :class="{ missing: sample[key] == null }"
+      >
+        <h2>{{ key === 'ram' ? messages.ram : key.toUpperCase() }}</h2>
+        <strong>{{ sample[key] == null ? '—' : sample[key] + '%' }}</strong>
+        <p v-if="key === 'ram'">{{ sample.used }} / {{ sample.total }} GiB</p>
+        <p v-if="sample[key] == null">{{ messages.absent }}</p>
+        <template v-else>
+          <svg viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true">
+            <polyline
+              :points="points(key)"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              vector-effect="non-scaling-stroke"
+            />
+            <circle cx="295" :cy="99 - sample[key] * 0.98" r="3" fill="currentColor" />
+          </svg>
+          <div class="track">
+            <i :style="{ transform: 'scaleX(' + sample[key] / 100 + ')' }"></i>
+          </div>
+        </template>
       </section>
       <section>
         <h2>{{ messages.disk }}</h2>
@@ -76,7 +88,7 @@ onUnmounted(() => clearInterval(interval))
           ↑ {{ messages.out }} <b>{{ size(sample.upload) }}</b>
         </p>
       </section>
-      <section>
+      <section class="uptime">
         <h2>{{ messages.uptime }}</h2>
         <strong
           >{{ Math.floor(sample.uptime / 3600) }} h
@@ -88,102 +100,112 @@ onUnmounted(() => clearInterval(interval))
 </template>
 <style>
 main {
-  padding: 12px;
+  padding: var(--gap, 12px);
   min-height: 100dvh;
-  grid-template-columns: 1.3fr 1fr 1fr;
-  grid-template-rows: auto 1fr 1fr;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: auto 1.45fr 1fr;
 }
 header,
 [role='alert'] {
   grid-column: 1/-1;
 }
 header {
-  padding: 0 12px;
+  padding: 4px 8px;
+}
+h1,
+h2,
+p {
+  margin: 0;
 }
 h1 {
-  font-size: clamp(17px, 3vw, 26px);
+  font-size: clamp(16px, 3vw, 24px);
 }
 section {
   display: flex;
-  justify-content: center;
   flex-direction: column;
-  background: #202329;
-  padding: clamp(14px, 3vmin, 42px);
+  justify-content: center;
+  gap: 8px;
+  background: var(--surface, #202329);
+  border-radius: var(--radius, 16px);
+  padding: clamp(12px, 2vw, 32px);
   min-width: 0;
-  border-radius: 18px;
 }
-.cpu {
-  grid-row: span 2;
+.signal {
   justify-content: flex-start;
 }
-strong {
-  font-size: clamp(28px, 6vmin, 100px);
-  color: #c0f388;
+.signal svg {
+  width: 100%;
+  height: 12vh;
+  margin-top: auto;
+  color: var(--accent, #96edc9);
+  background: repeating-linear-gradient(0deg, #ffffff0d 0 1px, transparent 1px 25%);
 }
+.track {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #0004;
+}
+i {
+  display: block;
+  height: 100%;
+  background: var(--accent, #96edc9);
+  transform-origin: left;
+  transition: transform 0.5s ease-out;
+}
+strong {
+  font-size: clamp(24px, 4.4vmin, 68px);
+  color: var(--accent, #c0f388);
+  font-variant-numeric: tabular-nums;
+}
+.missing strong,
 h2,
 p,
 small {
-  color: #b4bdca;
+  color: #bbc2cd;
 }
-meter {
-  margin-top: 12px;
-  width: 100%;
+.network {
+  grid-column: span 2;
 }
-.history {
-  height: 48vh;
-  margin-top: auto;
-  justify-content: end;
-}
-i {
-  width: 1.66%;
-  background: #a4b5ff;
-  border-radius: 5px;
+.network b {
+  float: right;
+  color: var(--accent, #c0f388);
 }
 h2,
 p {
-  margin: 6px 0;
+  font-size: clamp(14px, 1.5vw, 20px);
 }
-.network b {
-  color: #c0f388;
-  float: right;
-  margin-left: 8px;
+meter {
+  width: 100%;
+  accent-color: var(--accent, #c0f388);
 }
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   main {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(150px, 1.5fr) repeat(3, minmax(105px, 1fr)) minmax(
-        82px,
-        0.85fr
-      );
-    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr 1fr auto auto auto;
     padding: 8px;
+    gap: 8px;
   }
   section {
-    padding: 8px 14px;
+    padding: 12px;
+    gap: 4px;
+  }
+  section:not(.signal) {
+    grid-column: span 2;
+  }
+  .signal svg {
+    height: 6vh;
   }
   h1 {
-    margin: 5px 0;
+    font-size: 16px;
   }
   p {
-    margin: 2px 0;
-    font-size: 14px;
+    font-size: 13px;
   }
-  meter {
-    margin-top: 3px;
-  }
-  strong {
-    font-size: 25px;
-    line-height: 1.15;
-  }
-  .history {
-    height: 8vh;
-  }
-  .cpu {
-    grid-row: span 1;
-  }
-  h2 {
-    font-size: 16px;
-    margin: 4px 0;
+  .uptime {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
   }
 }
 </style>

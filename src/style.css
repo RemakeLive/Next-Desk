@@ -755,3 +755,97 @@ code {
     font-size: 11px;
   }
 }
+
+[hidden] {
+  display: none !important;
+}
+:root[data-theme],
+:root[data-theme] body {
+  background: var(--background);
+}
+[data-theme] .workspace {
+  --gutter: var(--gap);
+}
+[data-theme] .pad,
+[data-theme] .add {
+  border-radius: var(--radius);
+}
+[data-theme] .pad {
+  background: linear-gradient(#ffffff08, transparent), var(--surface);
+}
+.uniform .pad:not(.preview) {
+  color: var(--accent);
+}
+[data-theme] .pad:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.editor.grid {
+  gap: 12px;
+}
+.editor .preview {
+  height: 92px;
+  min-height: 92px;
+  padding: 10px;
+}
+@media (max-width: 490px) {
+  dialog:has(.preferences) {
+    padding: 14px;
+  }
+  .preferences [role='tab'] {
+    padding: 8px 7px;
+    font-size: 13px;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+dialog[open],
+.plugin-page,
+.pads:not(.editing) .cell,
+.theme-editor,
+.manager {
+  animation: appear 0.18s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.still *,
+.still *::before,
+.still *::after {
+  animation: none !important;
+  transition: none !important;
+}
+.pad-meter {
+  width: 60%;
+  max-width: 240px;
+  background: #0004;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.pad-meter i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: currentColor;
+  transform-origin: left;
+  transition: transform 0.55s ease-out;
+}
+@media (max-height: 470px) {
+  .pad-meter {
+    position: absolute;
+    bottom: 5px;
+  }
+}

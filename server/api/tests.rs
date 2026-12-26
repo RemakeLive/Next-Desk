@@ -54,6 +54,10 @@ async fn pairing_permissions_and_revocation() {
         403
     );
     assert_eq!(call(LAN, "PUT", "desk", json!({}), token).await.0, 403);
+    for route in ["apps", "mixer", "manage"] {
+        assert_eq!(call(LAN, "GET", route, Value::Null, token).await.0, 403);
+    }
+    assert_eq!(call(LAN, "POST", "manage", json!({}), token).await.0, 403);
     assert_eq!(call(LAN, "POST", "reload", json!({}), token).await.0, 403);
     assert_eq!(
         call(LAN, "POST", "panel", json!({"plugin":"color"}), token)

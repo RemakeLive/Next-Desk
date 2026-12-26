@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { language, tr, catalog, plugins, locales } from './registry.ts'
+import { language, tr, catalog } from './registry.ts'
 import { validate, capacity, type Network, type NetworkUpdate, type Board } from './deck.ts'
 import Dialog from './Dialog.vue'
 import { importWebDeck } from './webdeck.ts'
@@ -18,7 +18,8 @@ import {
   Wifi,
   WifiOff,
 } from '@lucide/vue'
-import { iconFor } from './icons.ts'
+import ThemeEditor from './ThemeEditor.vue'
+import PluginManager from './PluginManager.vue'
 const preview = ref<ReturnType<typeof importWebDeck>>()
 const props = defineProps<{
   board: Board
@@ -29,7 +30,8 @@ const props = defineProps<{
   badges: boolean
   page: string
   tabs: { value: string; label: string }[]
-  reload: () => Promise<void>
+  api: <T>(route: string) => Promise<T>
+  reload: (change?: Record<string, unknown>) => Promise<void>
   network: (body?: NetworkUpdate) => Promise<Network>
 }>()
 const emit = defineEmits<{
@@ -46,6 +48,7 @@ const emit = defineEmits<{
 const tab = ref('panel')
 const sections = computed(() => [
   { value: 'panel', label: tr('Panel', 'Board') },
+  { value: 'theme', label: tr('Tema', 'Theme') },
   ...(props.host
     ? [
         { value: 'plugins', label: 'Plugins' },
@@ -97,17 +100,6 @@ async function configure(enabled?: boolean) {
   }
 }
 const error = ref('')
-const loaded = ref(false)
-async function refresh() {
-  error.value = ''
-  loaded.value = false
-  try {
-    await props.reload()
-    loaded.value = true
-  } catch (e) {
-    error.value = (e as Error).message
-  }
-}
 function download() {
   const link = document.createElement('a')
   const url = URL.createObjectURL(
@@ -139,7 +131,6 @@ async function read(event: Event) {
   <Dialog :title="tr('Ajustes', 'Settings')" @close="emit('close')">
     <div class="preferences editor grid gap-4">
       <Tabs
-        v-if="host"
         :model-value="tab"
         :tabs="sections"
         :label="tr('Secciones', 'Sections')"
@@ -224,30 +215,9 @@ async function read(event: Event) {
           </template>
         </div>
       </template>
+      <ThemeEditor v-else-if="tab === 'theme'" />
       <template v-else-if="tab === 'plugins' && host">
-        <p>
-          {{ catalog.size }} {{ tr('acciones', 'actions') }} · {{ locales.size }}
-          {{ tr('plugins instalados', 'installed plugins') }}
-        </p>
-        <div class="grid gap-2">
-          <div v-for="plugin in [...plugins.values()]" :key="plugin.id" class="setting-row">
-            <component :is="iconFor(plugin.icon)" :size="19" />{{ plugin.title[language] }}
-            <small>{{ plugin.panel ? tr('Pantalla', 'Screen') : tr('Acciones', 'Actions') }}</small>
-          </div>
-          <p>
-            {{
-              tr(
-                'Usa Nueva carpeta → Pantalla en el editor para colocar un plugin en la cuadrícula.',
-                'In the editor, use New folder → Screen to add a plugin to the grid.',
-              )
-            }}
-          </p>
-        </div>
-        <Button class="subtle" @click="refresh"
-          ><template #icon><RefreshCw :size="16" /></template
-          >{{ tr('Recargar plugins', 'Reload plugins') }}</Button
-        >
-        <p v-if="loaded" role="status">{{ tr('Catálogo actualizado', 'Catalog updated') }}</p>
+        <PluginManager :api="api" :reload="reload" />
       </template>
       <template v-else-if="tab === 'lan' && host">
         <div class="setting-row">
@@ -331,12 +301,11 @@ async function read(event: Event) {
 dialog:has(.preferences) {
   width: min(480px, calc(100% - 24px));
 }
-.preferences .base-tabs__list,
-.choices,
-.addresses {
+.preferences .base-tabs__list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 5px;
 }
 .preferences .base-tabs__tab,
 .choices .base-button {
@@ -351,10 +320,13 @@ dialog:has(.preferences) {
   background: #31343b;
 }
 .choices {
+  display: grid;
+  gap: 6px;
   grid-template-columns: 1fr 1fr;
 }
 .addresses {
   grid-template-columns: minmax(0, 1fr) 100px;
+  display: grid;
   gap: 12px;
 }
 .preferences,

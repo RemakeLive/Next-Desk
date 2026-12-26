@@ -13,6 +13,8 @@ type OldKey = {
     command?: {
       type: string
       target?: string
+      keys?: string[]
+      application?: string
       change?: { type: string; percent: number }
     }
   }
@@ -70,7 +72,30 @@ export function importWebDeck({ layout }: WebDeck) {
         const change = a.command?.change
         if (match === 'command.volume' && change?.type === 'adjust') match += '.' + change.percent
       }
-      const h = effects.get(match)
+      let h = effects.get(match)
+      const config: Record<string, string | number> = {}
+      const cmd = a?.command
+      if (
+        match === 'command.key' &&
+        Array.isArray(cmd?.keys) &&
+        cmd.keys.every((k) => typeof k === 'string')
+      ) {
+        h = 'desktop.key'
+        config.chord = cmd.keys.join('+')
+      }
+      if (
+        match === 'command.app_volume' &&
+        cmd?.application &&
+        cmd.change &&
+        Number.isInteger(cmd.change.percent)
+      ) {
+        const { type, percent } = cmd.change
+        if (type === 'adjust' || (type === 'set' && percent >= 0)) {
+          h = type === 'set' ? 'mixer.set' : percent < 0 ? 'mixer.down' : 'mixer.up'
+          config.app = cmd.application
+          config.level = Math.abs(percent)
+        }
+      }
       const target = definitions.find((def) => def.handler === h)
       const value =
         match === 'folder'
@@ -82,6 +107,7 @@ export function importWebDeck({ layout }: WebDeck) {
         const pad: Pad = {
           id: crypto.randomUUID(),
           action: target.id,
+          config,
           value,
           label: button.label,
           symbol: button.icon && button.icon.length <= 8 ? button.icon : '',

@@ -1,0 +1,38 @@
+{
+  "id": "launcher",
+  "version": 1,
+  "icon": "AppWindow",
+  "title": {
+    "es": "Lanzador",
+    "en": "Launcher"
+  },
+  "fields": {
+    "app": {
+      "type": "string",
+      "title": {
+        "es": "Aplicación instalada",
+        "en": "Installed app"
+      },
+      "widget": "application",
+      "required": true,
+      "maxLength": 512
+    }
+  },
+  "actions": [
+    {
+      "id": "launcher.open",
+      "handler": "desktop.launch",
+      "title": {
+        "es": "Abrir aplicación",
+        "en": "Open application"
+      },
+      "fields": [
+        "app"
+      ],
+      "keywords": "iniciar programa lanzar ejecutar launch app start program"
+    }
+  ],
+  "keywords": "launch",
+  "panel": false,
+  "messages": {}
+}

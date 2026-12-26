@@ -146,6 +146,13 @@
           "label": "Serein",
           "color": "#96edc9",
           "value": ""
+        },
+        {
+          "id": "media-mixer",
+          "action": "mixer",
+          "label": "Mezclador",
+          "color": "#96edc9",
+          "value": ""
         }
       ]
     }

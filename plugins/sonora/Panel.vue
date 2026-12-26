@@ -258,7 +258,7 @@ section {
 .logo,
 .primary,
 .transport button:nth-child(2) {
-  background: #c0f388;
+  background: var(--accent,#c0f388);
   color: #19210f;
 }
 .logo {
@@ -290,10 +290,10 @@ section {
   font-size: 5vmin;
 }
 .live span {
-  background: #c0f388;
+  background: var(--accent,#c0f388);
 }
 small {
-  color: #c0f388;
+  color: var(--accent,#c0f388);
   text-transform: uppercase;
   letter-spacing: 0.1em;
 }
@@ -318,7 +318,7 @@ button:disabled {
   opacity: 0.5;
 }
 button:hover {
-  border-color: #c0f388;
+  border-color: var(--accent,#c0f388);
 }
 .transport button {
   border-radius: 50%;
@@ -395,8 +395,8 @@ strong {
   padding: 6px 12px;
 }
 .types button[aria-pressed='true'] {
-  border-color: #c0f388;
-  color: #c0f388;
+  border-color: var(--accent,#c0f388);
+  color: var(--accent,#c0f388);
   background: #293529;
 }
 .result {
@@ -424,11 +424,11 @@ strong {
   font-size: 18px;
 }
 .choices button:first-child {
-  background: #c0f388;
+  background: var(--accent,#c0f388);
   color: #19210f;
 }
 .queue button {
-  color: #c0f388;
+  color: var(--accent,#c0f388);
 }
 @media (max-width: 780px) {
   main {

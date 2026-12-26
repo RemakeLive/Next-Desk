@@ -428,6 +428,7 @@ function label(pad: Pad) {
       @create="created"
     />
     <PadEditor
+      :api="api"
       v-if="modal === 'pad' && draft"
       :pads="current.pads"
       :pages="tabs"
@@ -438,6 +439,7 @@ function label(pad: Pad) {
       @unpack="unpack"
     />
     <Settings
+      :api="api"
       :reload="reloadPlugins"
       v-if="modal === 'settings'"
       :board="board"

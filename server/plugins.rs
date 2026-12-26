@@ -1,3 +1,4 @@
+pub mod manager;
 use crate::{
     board::{Pad, valid_id},
     sonora,
@@ -13,6 +14,7 @@ use url::Url;
 const INVALID: &str = "Acción de plugin no registrada.";
 type Check<T> = Result<T, &'static str>;
 pub enum Request {
+    Desktop(crate::desktop::Command),
     Sonora(Value),
     Obs(Value),
     Monitor,
@@ -82,6 +84,9 @@ impl Registry {
     fn register(&mut self, m: Value, source: Option<String>) -> Check<()> {
         let id = m["id"].as_str().filter(|id| valid_id(id)).ok_or(INVALID)?;
         if m["version"] != 1
+            || m["panel"] != source.is_some()
+            || m.get("description").is_some_and(|d| !text(d))
+            || m.get("notice").is_some_and(|d| !text(d))
             || !text(&m["title"])
             || !m["panel"].is_boolean()
             || self.manifests.iter().any(|old| old["id"] == id)
@@ -97,6 +102,12 @@ impl Registry {
         let fields = m["fields"].as_object().ok_or(INVALID)?;
         for (key, f) in fields {
             if !text(&f["title"])
+                || f.get("widget").is_some_and(|w| {
+                    !matches!(
+                        w.as_str(),
+                        Some("application" | "shortcut" | "session" | "percent")
+                    )
+                })
                 || matches!(key.as_str(), "__proto__" | "constructor" | "prototype")
                 || !matches!(f["type"].as_str(), Some("integer" | "string"))
                 || (f["type"] == "integer"
@@ -120,6 +131,8 @@ impl Registry {
             if matches!(key, "plugin" | "settings")
                 || !key.split('.').all(valid_id)
                 || !text(&a["title"])
+                || a.get("description").is_some_and(|d| !text(d))
+                || a.get("notice").is_some_and(|d| !text(d))
                 || self.panels.contains_key(key)
                 || self
                     .entries
@@ -148,7 +161,8 @@ impl Registry {
             } else if let Some(op) = h.strip_prefix("native.") {
                 serde_json::from_value::<crate::controls::Action>(json!(op))
                     .map_err(|_| INVALID)?;
-            } else if !(sonora::supports(h)
+            } else if !(crate::desktop::supports(h)
+                || sonora::supports(h)
                 || crate::serein::Command::parse(h).is_some()
                 || matches!(
                     h,
@@ -230,6 +244,7 @@ impl Registry {
         }
         validate_fields(m, entry, &args)?;
         match self.handler(pad) {
+            h if crate::desktop::supports(h) => crate::desktop::parse(h, &args, false).map(|_| ()),
             "timer" if !matches!(pad.value.parse::<u32>(), Ok(1..=86400)) => Err(INVALID),
             "link"
                 if !Url::parse(&pad.value).is_ok_and(|url| {
@@ -268,6 +283,9 @@ impl Registry {
         }
         validate_fields(manifest, entry, args)?;
         match entry["handler"].as_str().ok_or(INVALID)? {
+            h if crate::desktop::supports(h) => {
+                crate::desktop::parse(h, args, scope.is_some()).map(Request::Desktop)
+            }
             h if h.starts_with("sonora.") => sonora::request(h, args).map(Request::Sonora),
             "obs.rpc" => Ok(Request::Obs(
                 json!({"requestType":entry["rpc"],"requestData":args,"requestId":"next-desk"}),
@@ -324,6 +342,7 @@ pub async fn execute(
     device: Option<&mut crate::controls::Device>,
 ) -> Result<Value, &'static str> {
     match req {
+        Request::Desktop(cmd) => crate::desktop::execute(cmd).await,
         Request::Serein(op) => crate::serein::execute(op).await,
         Request::Native(action) => {
             device.ok_or(INVALID)?.execute(action).await?;

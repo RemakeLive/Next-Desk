@@ -1,0 +1,136 @@
+{
+  "id": "mixer",
+  "version": 1,
+  "icon": "SlidersHorizontal",
+  "title": {
+    "es": "Mezclador de aplicaciones",
+    "en": "App mixer"
+  },
+  "fields": {
+    "app": {
+      "type": "string",
+      "title": {
+        "es": "Aplicación de audio",
+        "en": "Audio app"
+      },
+      "widget": "session",
+      "required": true,
+      "maxLength": 512
+    },
+    "level": {
+      "type": "integer",
+      "title": {
+        "es": "Volumen",
+        "en": "Volume"
+      },
+      "widget": "percent",
+      "required": true,
+      "minimum": 0,
+      "maximum": 100,
+      "default": 10
+    }
+  },
+  "actions": [
+    {
+      "id": "mixer.list",
+      "handler": "mixer.list",
+      "title": {
+        "es": "Sesiones",
+        "en": "Sessions"
+      },
+      "fields": [],
+      "internal": true
+    },
+    {
+      "id": "mixer.set",
+      "handler": "mixer.set",
+      "title": {
+        "es": "Fijar volumen por aplicación",
+        "en": "Set app volume"
+      },
+      "fields": [
+        "app",
+        "level"
+      ],
+      "icon": "SlidersHorizontal",
+      "keywords": "audio app volumen volume"
+    },
+    {
+      "id": "mixer.up",
+      "handler": "mixer.up",
+      "title": {
+        "es": "Subir volumen de aplicación",
+        "en": "Raise app volume"
+      },
+      "fields": [
+        "app",
+        "level"
+      ],
+      "icon": "Volume2",
+      "keywords": "audio app volumen volume"
+    },
+    {
+      "id": "mixer.down",
+      "handler": "mixer.down",
+      "title": {
+        "es": "Bajar volumen de aplicación",
+        "en": "Lower app volume"
+      },
+      "fields": [
+        "app",
+        "level"
+      ],
+      "icon": "Volume1",
+      "keywords": "audio app volumen volume"
+    },
+    {
+      "id": "mixer.mute",
+      "handler": "mixer.mute",
+      "title": {
+        "es": "Silenciar aplicación",
+        "en": "Toggle app mute"
+      },
+      "fields": [
+        "app"
+      ],
+      "icon": "VolumeX",
+      "keywords": "audio app volumen volume"
+    }
+  ],
+  "keywords": "sonido volumen volume audio aplicaciones apps multimedia",
+  "panel": true,
+  "messages": {
+    "title": {
+      "es": "Volumen por aplicación",
+      "en": "App volume"
+    },
+    "refresh": {
+      "es": "Actualizar",
+      "en": "Refresh"
+    },
+    "search": {
+      "es": "Buscar aplicación",
+      "en": "Find app"
+    },
+    "mute": {
+      "es": "Silenciar",
+      "en": "Mute"
+    },
+    "resume": {
+      "es": "Activar sonido",
+      "en": "Unmute"
+    },
+    "loading": {
+      "es": "Leyendo audio…",
+      "en": "Reading audio…"
+    },
+    "empty": {
+      "es": "Reproduce audio en el equipo. En macOS usa Música o Spotify.",
+      "en": "Play audio on the host. On macOS use Music or Spotify."
+    },
+    "none": {
+      "es": "Sin coincidencias",
+      "en": "No matches"
+    }
+  }
+}

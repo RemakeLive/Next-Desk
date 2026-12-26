@@ -1,3 +1,4 @@
+use crate::plugins::manager::Store;
 use crate::{board::Board, controls, controls::Action, plugins::Registry};
 use axum::{
     Json,
@@ -89,7 +90,7 @@ pub struct Desk {
 }
 impl Desk {
     pub fn load(file: PathBuf, addresses: Vec<SocketAddr>) -> io::Result<Shared> {
-        let catalog = Registry::installed()?;
+        let (catalog, _) = Store::load(&file)?.build().map_err(io::Error::other)?;
         Ok(Arc::new(Mutex::new(Self {
             board: Board::load(&file, &catalog)?,
             catalog,
@@ -264,6 +265,17 @@ pub async fn handle(
             }
             return Ok(Json(desk.network(endpoint.addr.port())));
         }
+        (Method::GET, "apps" | "mixer") if owner => {
+            let _guard = desk.reads.clone().try_acquire_owned().map_err(|_| busy())?;
+            drop(desk);
+            return if route == "apps" {
+                crate::desktop::apps().await
+            } else {
+                crate::desktop::execute(crate::desktop::Command::Sessions).await
+            }
+            .map(Json)
+            .map_err(invalid);
+        }
         (Method::GET, "catalog") => {
             return Ok(Json(
                 json!({"version":desk.catalog_version,"plugins":desk.catalog.manifests}),
@@ -282,11 +294,29 @@ pub async fn handle(
             let source = desk.catalog.panels.get(name).ok_or_else(deny)?;
             return Ok(Json(json!({"source":source})));
         }
-        (Method::POST, "reload") if owner => {
-            let registry = Registry::installed().map_err(|e| {
-                eprintln!("{e}");
-                invalid("Revisa los manifiestos o sus componentes Vue.")
-            })?;
+        (Method::GET, "manage") if owner => {
+            let store = Store::load(&desk.file)
+                .map_err(|_| invalid("Revisa la instalación de plugins."))?;
+            return Ok(Json(store.build().map_err(invalid)?.1));
+        }
+        (Method::POST, "reload" | "manage") if owner => {
+            let mut store = Store::load(&desk.file)
+                .map_err(|_| invalid("Revisa la instalación de plugins."))?;
+            if route == "manage" {
+                if body["version"] != desk.catalog_version {
+                    return Err(fail(
+                        StatusCode::CONFLICT,
+                        "El catálogo cambió. Vuelve a cargarlo.",
+                    ));
+                }
+                if body["op"] == "disable"
+                    && !desk.catalog.manifests.iter().any(|m| m["id"] == body["id"])
+                {
+                    return Err(deny());
+                }
+                store.change(&body).map_err(invalid)?;
+            }
+            let (registry, _) = store.build().map_err(invalid)?;
             for pad in desk.board.all() {
                 registry.validate(pad).map_err(|_| {
                     invalid("El catálogo nuevo no es compatible con los botones guardados.")
@@ -296,6 +326,11 @@ pub async fn handle(
                         "Cambia primero los botones que usan la acción modificada.",
                     ));
                 }
+            }
+            if route == "manage" {
+                store
+                    .save(&desk.file)
+                    .map_err(|_| invalid("No se pudo guardar el catálogo. Límite de 8 MiB."))?;
             }
             desk.catalog = registry;
             desk.catalog_version = secret();
@@ -335,9 +370,13 @@ pub async fn handle(
                 return Err(deny());
             }
             let command = desk.catalog.resolve(pad, &body).map_err(invalid)?;
+            // A single volume pad must not expose unrelated audio sessions to a paired device.
+            let fixed_desktop = matches!(&command, crate::plugins::Request::Desktop(_))
+                && pad.is_some_and(|p| desk.catalog.panel_for(p).is_none());
             let read_only = matches!(
                 &command,
                 crate::plugins::Request::Monitor
+                    | crate::plugins::Request::Desktop(crate::desktop::Command::Sessions)
                     | crate::plugins::Request::Serein(crate::serein::Command::Status)
             ) || matches!(&command, crate::plugins::Request::Sonora(body) if body.get("search").is_some() || body["queue"]=="snapshot");
             let _guard = if read_only {
@@ -372,7 +411,7 @@ pub async fn handle(
             {
                 return Err(deny());
             }
-            return Ok(Json(result));
+            return Ok(Json(if fixed_desktop { json!({}) } else { result }));
         }
         (Method::POST, "run") => {
             if body["revision"] != desk.revision {
