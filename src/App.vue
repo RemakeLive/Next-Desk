@@ -64,39 +64,25 @@ function label(pad: Pad) {
 }
 </script>
 <template>
-  <header>
-    <div class="top flex items-center justify-between">
-      <div class="identity flex items-center gap-3">
-        <img src="/icon.svg" width="29" height="29" alt="" />Next Desk
-      </div>
-      <div class="tools flex items-center gap-5">
-        <span
-          class="connected inline-flex items-center gap-2"
-          :class="{ offline: offline || !desk }"
-          ><i></i
-          >{{
-            offline
-              ? 'Sin conexión'
-              : desk
-                ? desk.host
-                  ? 'Equipo local'
-                  : 'Móvil vinculado'
-                : 'Conectando'
-          }}</span
-        >
-        <Button v-if="desk?.host" class="subtle" aria-label="Vincular móvil" @click="modal = 'pair'"
-          ><template #icon><Smartphone :size="17" /></template
-          ><span class="pair-label">Vincular móvil</span></Button
-        >
-      </div>
-    </div>
-  </header>
   <main v-if="board && desk" class="workspace">
-    <section class="toolbar flex items-center justify-between gap-3">
+    <header class="top flex items-center gap-3">
+      <div class="identity flex items-center gap-2">
+        <img src="/icon.svg" width="25" height="25" alt="Next Desk" /><span>Next Desk</span>
+      </div>
       <div v-if="draft" class="title-input">
         <TextField v-model="draft.title" maxlength="48" aria-label="Nombre del panel" />
       </div>
-      <h1 v-else class="ts-title">{{ board.title }}</h1>
+      <h1 v-else class="ts-title" :title="board.title">{{ board.title }}</h1>
+      <div v-if="!editing" class="tools flex items-center gap-3">
+        <span class="connected inline-flex items-center gap-2" :class="{ offline }"
+          ><i></i
+          >{{ offline ? 'Sin conexión' : desk.host ? 'Equipo local' : 'Móvil vinculado' }}</span
+        >
+        <Button v-if="desk.host" class="subtle" aria-label="Vincular móvil" @click="modal = 'pair'">
+          <template #icon><Smartphone :size="17" /></template
+          ><span class="pair-label">Vincular móvil</span>
+        </Button>
+      </div>
       <div v-if="editing" class="flex items-center gap-2">
         <Button class="subtle" :disabled="working" @click="cancel">Cancelar</Button>
         <Button class="primary" :disabled="working" @click="save"
@@ -106,18 +92,18 @@ function label(pad: Pad) {
       <Button
         v-else-if="desk.host"
         class="primary ts-button"
+        aria-label="Editar panel"
         :disabled="working || offline"
         @click="edit"
-        ><template #icon><Pencil :size="16" /></template>Editar panel</Button
+        ><template #icon><Pencil :size="16" /></template
+        ><span class="edit-label">Editar panel</span></Button
       >
-      <span v-else class="inline-flex gap-2 items-center"><Radio :size="16" />Control remoto</span>
-    </section>
+      <span v-else class="inline-flex gap-2 items-center"
+        ><Radio :size="16" /><span class="remote-label">Control remoto</span></span
+      >
+    </header>
     <div class="console">
-      <section
-        class="pads grid grid-cols-4 gap-3"
-        :class="{ editing }"
-        aria-label="Botones del panel"
-      >
+      <section class="pads flex flex-wrap" :class="{ editing }" aria-label="Botones del panel">
         <div v-for="(pad, i) in board.pads" :key="pad.id" class="cell relative">
           <button
             class="pad"
@@ -174,9 +160,6 @@ function label(pad: Pad) {
         </div>
       </footer>
     </div>
-    <p v-if="!desk.native" class="notice">
-      El control del audio y del reproductor requiere un equipo Linux.
-    </p>
     <PadEditor
       v-if="modal === 'pad' && draft"
       :pads="draft.pads"

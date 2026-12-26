@@ -73,3 +73,36 @@ test('the pairing dialog renders a QR code and removes it on revocation', async 
   await expect(qr).toHaveCount(0)
   await expect(page.getByRole('dialog')).toContainText('Accesos revocados')
 })
+
+test('the panel uses the viewport in both orientations without scrolling', async ({
+  page,
+}, info) => {
+  await page.goto('/')
+  const keys = page.locator('.pads > *')
+  await expect(keys).toHaveCount(12)
+  for (const [width, height] of [
+    [1920, 1080],
+    [1366, 768],
+    [1024, 768],
+    [768, 1024],
+    [390, 844],
+    [320, 568],
+    [844, 390],
+    [568, 320],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const bounds = await page.locator('.pads').evaluate((el) => ({
+      x: el.scrollWidth - el.clientWidth,
+      y: el.scrollHeight - el.clientHeight,
+      overflow: document.documentElement.scrollHeight - window.innerHeight,
+    }))
+    expect(bounds, width + 'x' + height).toEqual({ x: 0, y: 0, overflow: 0 })
+    const first = await keys.first().boundingBox()
+    const last = await keys.last().boundingBox()
+    expect(first!.x).toBeLessThan(width * 0.05)
+    expect(last!.x + last!.width).toBeGreaterThan(width * 0.95)
+    expect(last!.y + last!.height).toBeGreaterThan(height - 62)
+    if (width === 844 || width === 320)
+      await page.screenshot({ path: info.outputPath(width + '.png') })
+  }
+})

@@ -1,0 +1,82 @@
+{
+  "title": "Mi escritorio",
+  "pads": [
+    {
+      "id": "mic",
+      "action": "mic",
+      "label": "Micrófono",
+      "color": "#ffab98",
+      "value": ""
+    },
+    {
+      "id": "mute",
+      "action": "mute",
+      "label": "Silenciar",
+      "color": "#fbd384",
+      "value": ""
+    },
+    {
+      "id": "down",
+      "action": "down",
+      "label": "Volumen −",
+      "color": "#fbd384",
+      "value": ""
+    },
+    {
+      "id": "up",
+      "action": "up",
+      "label": "Volumen +",
+      "color": "#fbd384",
+      "value": ""
+    },
+    {
+      "id": "previous",
+      "action": "previous",
+      "label": "Anterior",
+      "color": "#a4b5ff",
+      "value": ""
+    },
+    {
+      "id": "play",
+      "action": "play",
+      "label": "Reproducir",
+      "color": "#a4b5ff",
+      "value": ""
+    },
+    {
+      "id": "next",
+      "action": "next",
+      "label": "Siguiente",
+      "color": "#a4b5ff",
+      "value": ""
+    },
+    {
+      "id": "fullscreen",
+      "action": "fullscreen",
+      "label": "Pantalla completa",
+      "color": "#e8ecf4",
+      "value": ""
+    },
+    {
+      "id": "timer",
+      "action": "timer",
+      "label": "Temporizador",
+      "color": "#96edc9",
+      "value": "300"
+    },
+    {
+      "id": "counter",
+      "action": "counter",
+      "label": "Contador",
+      "color": "#96edc9",
+      "value": ""
+    },
+    {
+      "id": "link",
+      "action": "link",
+      "label": "YouTube",
+      "color": "#ffab98",
+      "value": "https://www.youtube.com/"
+    }
+  ]
+}

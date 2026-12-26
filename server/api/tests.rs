@@ -1,0 +1,154 @@
+use super::*;
+use axum::body::{Body, to_bytes};
+use axum::http::Request;
+use tower::ServiceExt;
+const LOCAL: &str = "127.0.0.1:5178";
+const LAN: &str = "192.168.1.11:5178";
+
+async fn send(
+    desk: &Shared,
+    addr: &str,
+    method: &str,
+    route: &str,
+    body: Value,
+    token: &str,
+) -> (u16, Value) {
+    let endpoint = Endpoint::new(desk.clone(), addr.parse().unwrap());
+    let mut req = Request::builder()
+        .method(method)
+        .uri(format!("/api/{route}"))
+        .header("host", addr)
+        .header("x-next-desk", "1")
+        .header("origin", format!("http://{addr}"));
+    if !token.is_empty() {
+        req = req.header("authorization", format!("Bearer {token}"))
+    }
+    let res = crate::router(endpoint)
+        .oneshot(req.body(Body::from(body.to_string())).unwrap())
+        .await
+        .unwrap();
+    let status = res.status().as_u16();
+    let bytes = to_bytes(res.into_body(), usize::MAX).await.unwrap();
+    (status, serde_json::from_slice(&bytes).unwrap())
+}
+
+#[tokio::test]
+async fn pairing_permissions_and_revocation() {
+    let temp = tempfile::tempdir().unwrap();
+    let shared = Desk::load(temp.path().join("board.json"), vec![LAN.parse().unwrap()]).unwrap();
+    let controls = shared.lock().await.controls.clone();
+    controls.lock().await.simulated = Some(vec![]);
+    let call = |addr, method, route, body, token| send(&shared, addr, method, route, body, token);
+    assert_eq!(call(LAN, "GET", "desk", Value::Null, "").await.0, 401);
+    let (_, ticket) = call(LOCAL, "POST", "invite", json!({}), "").await;
+    let code = ticket["urls"][0]
+        .as_str()
+        .unwrap()
+        .split_once("#pair=")
+        .unwrap()
+        .1;
+    let (_, auth) = call(LAN, "POST", "pair", json!({"code":code}), "").await;
+    let token = auth["token"].as_str().unwrap();
+    assert_eq!(
+        call(LAN, "POST", "pair", json!({"code":code}), "").await.0,
+        403
+    );
+    assert_eq!(call(LAN, "PUT", "desk", json!({}), token).await.0, 403);
+    assert_eq!(call(LAN, "POST", "invite", json!({}), token).await.0, 403);
+    let (status, mobile) = call(LAN, "GET", "desk", Value::Null, token).await;
+    assert_eq!(status, 200);
+    assert_eq!(mobile["host"], false);
+    assert_eq!(
+        call(
+            LAN,
+            "POST",
+            "run",
+            json!({"revision":0,"id":"mic","action":"play"}),
+            token
+        )
+        .await
+        .0,
+        200
+    );
+    assert_eq!(
+        controls.lock().await.simulated.as_ref().unwrap(),
+        &[Action::Mic]
+    );
+    assert_eq!(call(LOCAL, "POST", "revoke", json!({}), "").await.0, 200);
+    assert_eq!(call(LAN, "GET", "desk", Value::Null, token).await.0, 401);
+}
+
+#[tokio::test]
+async fn reject_foreign_origin_and_loopback_spoofing() {
+    let temp = tempfile::tempdir().unwrap();
+    let shared = Desk::load(temp.path().join("board.json"), vec![]).unwrap();
+    let mut headers = HeaderMap::new();
+    headers.insert("host", LOCAL.parse().unwrap());
+    headers.insert("x-next-desk", "1".parse().unwrap());
+    let local = Endpoint::new(shared.clone(), LOCAL.parse().unwrap());
+    let remote = Endpoint::new(shared, LAN.parse().unwrap());
+    assert!(local.check(&headers).is_ok());
+    assert!(remote.check(&headers).is_err());
+    headers.insert("origin", "https://example.org".parse().unwrap());
+    assert!(local.check(&headers).is_err());
+}
+
+#[tokio::test]
+async fn atomic_save_reload_and_shared_values() {
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("board.json");
+    let shared = Desk::load(file.clone(), vec![]).unwrap();
+    let call = |method, route, body| send(&shared, LOCAL, method, route, body, "");
+    let (_, mut data) = call("POST", "run", json!({"id":"counter","revision":0})).await;
+    assert_eq!(data["values"]["counter"], 1);
+    data["board"]["title"] = json!("Pruebas");
+    let (_, mut saved) = call("PUT", "desk", data.clone()).await;
+    assert_eq!(saved["revision"], 1);
+    assert_eq!(saved["values"]["counter"], 1);
+    assert_eq!(call("PUT", "desk", data).await.0, 409);
+    assert_eq!(
+        call("POST", "run", json!({"id":"mic","revision":0}))
+            .await
+            .0,
+        409
+    );
+    let timer = json!({"id":"timer","revision":1});
+    assert!(
+        call("POST", "run", timer.clone()).await.1["values"]["timer"]
+            .as_u64()
+            .unwrap()
+            > now_ms()
+    );
+    assert_eq!(call("POST", "run", timer).await.1["values"]["timer"], 0);
+    saved["board"]["pads"][9]["action"] = json!("mute");
+    let (status, result) = call("PUT", "desk", saved).await;
+    assert_eq!(status, 200);
+    assert!(result["values"]["counter"].is_null());
+    let reloaded = Desk::load(file, vec![]).unwrap();
+    assert_eq!(
+        reloaded.lock().await.snapshot(true)["board"],
+        result["board"]
+    );
+}
+
+#[test]
+fn reject_invalid_pads() {
+    for (field, value) in [
+        ("action", "exec"),
+        ("id", "play"),
+        ("color", "url(test)"),
+        ("id", "constructor"),
+        ("timer", "-5"),
+        ("link", "javascript:alert(1)"),
+    ] {
+        let mut board: Value = serde_json::from_str(include_str!("../default.json")).unwrap();
+        let first = &mut board["pads"][0];
+        if field == "timer" || field == "link" {
+            first["action"] = json!(field);
+            first["value"] = json!(value)
+        } else {
+            first[field] = json!(value)
+        }
+        assert!(!serde_json::from_value::<Board>(board).is_ok_and(|b| b.validate().is_ok()))
+    }
+}

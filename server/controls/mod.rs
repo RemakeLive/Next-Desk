@@ -1,0 +1,43 @@
+use crate::board::Action;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(windows)]
+mod windows;
+
+#[derive(Default)]
+pub struct Device {
+    #[cfg(target_os = "macos")]
+    previous_input: Option<u8>,
+    #[cfg(test)]
+    pub simulated: Option<Vec<Action>>,
+}
+impl Device {
+    pub async fn execute(&mut self, action: Action) -> Result<(), &'static str> {
+        #[cfg(test)]
+        if let Some(events) = self.simulated.as_mut() {
+            events.push(action);
+            return Ok(());
+        }
+        self.platform(action).await
+    }
+}
+
+#[cfg(unix)]
+async fn command(binary: &str, args: &[&str], error: &'static str) -> Result<String, &'static str> {
+    let output = tokio::time::timeout(
+        std::time::Duration::from_secs(4),
+        tokio::process::Command::new(binary)
+            .args(args)
+            .kill_on_drop(true)
+            .output(),
+    )
+    .await
+    .map_err(|_| "El control del sistema tardó demasiado.")?
+    .map_err(|_| error)?;
+    if !output.status.success() {
+        return Err(error);
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}

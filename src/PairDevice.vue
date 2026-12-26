@@ -4,6 +4,7 @@ import { Button } from '@remakelive/ui'
 import { QrCode, Unplug } from '@lucide/vue'
 import { toDataURL } from 'qrcode'
 import Dialog from './Dialog.vue'
+const location = window.location
 const props = defineProps<{
   now: number
   lan: boolean
@@ -69,11 +70,12 @@ onMounted(() => {
       <template v-else>
         <p>
           Este panel solo está disponible en el ordenador. Para habilitar el móvil, inicia Next Desk
-          en tu red privada desde el directorio del proyecto.
+          con la opción <strong>--lan</strong>. Si usas el código fuente, ejecuta el siguiente
+          comando.
         </p>
-        <code>npm run build &amp;&amp; npm run lan</code>
+        <code>npm run lan</code>
         <p>
-          Abre <strong>http://127.0.0.1:5178</strong> en el ordenador y vuelve a pulsar «Vincular
+          Abre <strong>{{ location.origin }}</strong> en el ordenador y vuelve a pulsar «Vincular
           móvil» para ver el código QR.
         </p>
       </template>

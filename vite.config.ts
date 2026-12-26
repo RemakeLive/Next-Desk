@@ -2,7 +2,8 @@ import { readFile, readdir } from 'node:fs/promises'
 import { defineConfig, type Plugin } from 'vite'
 import vize from '@vizejs/vite-plugin'
 import { createBundledWasmCompiler } from '@windrust/wasm'
-import { createApi } from './server/api.ts'
+import { spawn } from 'node:child_process'
+import { resolve } from 'node:path'
 
 // Run the same Rust compiler on all build hosts. No WASM ships to the controller.
 function windrust(): Plugin {
@@ -53,17 +54,59 @@ function windrust(): Plugin {
     },
   }
 }
+
+const devOrigin = 'http://127.0.0.1:5173'
+const rustOrigin = 'http://127.0.0.1:16529'
 export default defineConfig({
+  server: {
+    host: '127.0.0.1',
+    port: 5173,
+    strictPort: true,
+    cors: false,
+    proxy: {
+      '/api/': {
+        target: rustOrigin,
+        changeOrigin: true,
+        bypass(req) {
+          if (
+            req.headers.host !== new URL(devOrigin).host ||
+            (req.headers.origin && req.headers.origin !== devOrigin)
+          ) {
+            return false
+          }
+          if (req.headers.origin) req.headers.origin = rustOrigin
+        },
+      },
+    },
+  },
   plugins: [
     windrust(),
     vize(),
     {
       name: 'next-desk-local',
       configureServer(server) {
-        const api = createApi({ file: process.env.NEXT_DESK_FILE })
-        server.middlewares.use((req, res, next) => {
-          if (req.url?.startsWith('/api/')) void api(req, res)
-          else next()
+        const child = spawn(
+          resolve(
+            process.env.CARGO_TARGET_DIR ?? 'target',
+            'debug',
+            process.platform === 'win32' ? 'next-desk.exe' : 'next-desk',
+          ),
+          [],
+          {
+            stdio: 'inherit',
+            env: { ...process.env, PORT: '16529' },
+          },
+        )
+        const stop = () => {
+          child.kill()
+        }
+        process.once('exit', stop)
+        server.httpServer?.once('close', () => {
+          process.off('exit', stop)
+          stop()
+        })
+        child.on('exit', (code) => {
+          if (code) server.config.logger.error('Next Desk terminó con código ' + code)
         })
       },
     },

@@ -28,28 +28,6 @@ export type Desk = {
 export const keys = '1234QWERASDF'
 export const capacity = keys.length
 
-export function defaults(): Board {
-  function pad(action: Action, label: string, color: number, value = ''): Pad {
-    return { id: action, action, label, color: colors[color], value }
-  }
-  return {
-    title: 'Mi escritorio',
-    pads: [
-      pad('mic', 'Micrófono', 2),
-      pad('mute', 'Silenciar', 3),
-      pad('down', 'Volumen −', 3),
-      pad('up', 'Volumen +', 3),
-      pad('previous', 'Anterior', 1),
-      pad('play', 'Reproducir', 1),
-      pad('next', 'Siguiente', 1),
-      pad('fullscreen', 'Pantalla completa', 5),
-      pad('timer', 'Temporizador', 0, '300'),
-      pad('counter', 'Contador', 0),
-      pad('link', 'YouTube', 2, 'https://www.youtube.com/'),
-    ],
-  }
-}
-
 export function validate(board: Board): Board {
   if (
     typeof board?.title !== 'string' ||

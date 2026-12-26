@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'codex/**']
   pull_request:
 
 permissions:
@@ -10,8 +10,12 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
         with:
@@ -20,9 +24,21 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - run: rustup toolchain install stable --profile minimal --component rustfmt --no-self-update
+      - run: rustup default stable
+      - run: cargo fmt --all --check
       - run: npm ci --no-audit --no-fund
       - run: npm run check
-      - run: npm test
-      - run: npm run build
+      - run: npm run package
+      - run: cargo test --locked --release
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+        env:
+          DESK_BINARY: ${{ runner.os == 'Windows' && 'target/release/next-desk.exe' || './target/release/next-desk' }}
+      - if: runner.os != 'Windows'
+        run: tar -czf next-desk.tar.gz -C target/release next-desk
+      - uses: actions/upload-artifact@v6
+        with:
+          name: next-desk-${{ runner.os }}-${{ runner.arch }}
+          path: ${{ runner.os == 'Windows' && 'target/release/next-desk.exe' || 'next-desk.tar.gz' }}
+          if-no-files-found: error

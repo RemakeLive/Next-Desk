@@ -1,0 +1,263 @@
+use crate::{
+    board::{Action, Board},
+    controls,
+};
+use axum::{
+    Json,
+    body::Bytes,
+    extract::{Path, State},
+    http::{HeaderMap, Method, StatusCode},
+};
+use rand::distr::{Alphanumeric, SampleString};
+use serde_json::{Value, json};
+use std::{
+    collections::HashMap,
+    io,
+    net::SocketAddr,
+    path::PathBuf,
+    sync::Arc,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+use tokio::sync::Mutex;
+
+type Shared = Arc<Mutex<Desk>>;
+type Failure = (StatusCode, Json<Value>);
+type Reply = Result<Json<Value>, Failure>;
+fn fail(status: StatusCode, message: &str) -> Failure {
+    (status, Json(json!({"error":message})))
+}
+fn invalid(message: &str) -> Failure {
+    fail(StatusCode::BAD_REQUEST, message)
+}
+fn deny() -> Failure {
+    fail(StatusCode::FORBIDDEN, "Acceso denegado.")
+}
+fn secret() -> String {
+    Alphanumeric.sample_string(&mut rand::rng(), 36)
+}
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+}
+
+#[derive(Clone)]
+pub struct Endpoint {
+    shared: Shared,
+    addr: SocketAddr,
+}
+impl Endpoint {
+    pub fn new(shared: Shared, addr: SocketAddr) -> Self {
+        Self { shared, addr }
+    }
+    fn check(&self, headers: &HeaderMap) -> Result<(), Failure> {
+        let host = headers
+            .get("host")
+            .and_then(|h| h.to_str().ok())
+            .ok_or_else(deny)?;
+        let local = self.addr.ip().is_loopback();
+        if !(host == self.addr.to_string()
+            || local && host == format!("localhost:{}", self.addr.port()))
+            || headers.get("x-next-desk").is_none_or(|h| h != "1")
+            || headers
+                .get("origin")
+                .is_some_and(|h| h != &format!("http://{host}"))
+        {
+            return Err(deny());
+        }
+        Ok(())
+    }
+}
+pub struct Desk {
+    board: Board,
+    file: PathBuf,
+    revision: u64,
+    values: HashMap<String, u64>,
+    phones: HashMap<String, Instant>,
+    addresses: Vec<SocketAddr>,
+    invite: Option<(String, Instant)>,
+    last_action: Option<Instant>,
+    controls: Arc<Mutex<controls::Device>>,
+}
+impl Desk {
+    pub fn load(file: PathBuf, addresses: Vec<SocketAddr>) -> io::Result<Shared> {
+        Ok(Arc::new(Mutex::new(Self {
+            board: Board::load(&file)?,
+            file,
+            revision: 0,
+            values: HashMap::new(),
+            phones: HashMap::new(),
+            addresses,
+            invite: None,
+            last_action: None,
+            controls: Arc::default(),
+        })))
+    }
+    fn snapshot(&self, host: bool) -> Json<Value> {
+        Json(
+            json!({"board":self.board,"values":self.values,"revision":self.revision,"host":host,
+            "lan":!self.addresses.is_empty(),"devices":self.phones.len(),"native":true,
+            "platform":std::env::consts::OS}),
+        )
+    }
+    fn save(&mut self, mut body: Value) -> Result<(), Failure> {
+        let next: Board = serde_json::from_value(body["board"].take())
+            .map_err(|_| invalid("Formato de panel inválido."))?;
+        let next = next.validate().map_err(invalid)?;
+        next.save(&self.file).map_err(|_| {
+            fail(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "No se pudo guardar el panel.",
+            )
+        })?;
+        self.values.retain(|id, _| {
+            self.board.pads.iter().any(|old| {
+                old.id == *id
+                    && next.pads.iter().any(|new| {
+                        new.id == *id && new.action == old.action && new.value == old.value
+                    })
+            })
+        });
+        self.board = next;
+        self.revision += 1;
+        Ok(())
+    }
+    fn run(&mut self, body: &Value) -> Result<Option<Action>, Failure> {
+        let pad = self
+            .board
+            .pads
+            .iter()
+            .find(|p| body["id"] == p.id)
+            .ok_or_else(|| invalid("Botón desconocido."))?;
+        let reset = body["reset"] == true;
+        match pad.action {
+            Action::Counter => {
+                let n = self.values.entry(pad.id.clone()).or_default();
+                *n = if reset { 0 } else { n.saturating_add(1) };
+            }
+            Action::Timer => {
+                let end = self.values.entry(pad.id.clone()).or_default();
+                let now = now_ms();
+                *end = if reset || *end > now {
+                    0
+                } else {
+                    now + pad
+                        .value
+                        .parse::<u64>()
+                        .map_err(|_| invalid("Duración inválida."))?
+                        * 1000
+                };
+            }
+            Action::Copy | Action::Link | Action::Fullscreen => {
+                return Err(invalid("Esta acción se ejecuta en el navegador."));
+            }
+            action => {
+                if self
+                    .last_action
+                    .is_some_and(|t| t.elapsed() < Duration::from_millis(80))
+                {
+                    return Err(busy());
+                }
+                self.last_action = Some(Instant::now());
+                return Ok(Some(action));
+            }
+        }
+        Ok(None)
+    }
+}
+fn busy() -> Failure {
+    fail(StatusCode::TOO_MANY_REQUESTS, "Espera un instante.")
+}
+
+pub async fn handle(
+    State(endpoint): State<Endpoint>,
+    Path(route): Path<String>,
+    method: Method,
+    headers: HeaderMap,
+    bytes: Bytes,
+) -> Reply {
+    endpoint.check(&headers)?;
+    let body: Value = if bytes.is_empty() {
+        Value::Null
+    } else {
+        serde_json::from_slice(&bytes).map_err(|_| invalid("JSON inválido."))?
+    };
+    let mut desk = endpoint.shared.lock().await;
+    let now = Instant::now();
+    desk.phones.retain(|_, end| *end > now);
+    let local = endpoint.addr.ip().is_loopback();
+    let owner = local && !headers.contains_key("authorization");
+    if !local && route == "pair" && method == Method::POST {
+        if !desk
+            .invite
+            .as_ref()
+            .is_some_and(|(code, end)| *end > now && body["code"] == *code)
+        {
+            return Err(deny());
+        }
+        desk.invite = None;
+        let token = secret();
+        desk.phones
+            .insert(token.clone(), now + Duration::from_secs(8 * 3600));
+        return Ok(Json(json!({"token":token})));
+    }
+    let token = headers
+        .get("authorization")
+        .and_then(|h| h.to_str().ok())
+        .and_then(|s| s.strip_prefix("Bearer "));
+    if !owner && !token.is_some_and(|t| desk.phones.contains_key(t)) {
+        return Err(fail(
+            StatusCode::UNAUTHORIZED,
+            "Vuelve a escanear el código desde el equipo.",
+        ));
+    }
+    match (method, route.as_str()) {
+        (Method::GET, "desk") => {}
+        (Method::POST, "invite") if owner && !desk.addresses.is_empty() => {
+            let code = secret();
+            let urls: Vec<_> = desk
+                .addresses
+                .iter()
+                .map(|addr| format!("http://{addr}/#pair={code}"))
+                .collect();
+            desk.invite = Some((code, now + Duration::from_secs(60)));
+            return Ok(Json(json!({"urls":urls,"expires":now_ms()+60000})));
+        }
+        (Method::POST, "revoke") if owner => {
+            desk.invite = None;
+            desk.phones.clear();
+        }
+        (Method::PUT, "desk") if owner => {
+            if body["revision"] != desk.revision {
+                return Err(fail(
+                    StatusCode::CONFLICT,
+                    "El panel cambió. Cancela la edición y vuelve a abrirla.",
+                ));
+            }
+            desk.save(body)?;
+        }
+        (Method::POST, "run") => {
+            if body["revision"] != desk.revision {
+                return Err(fail(
+                    StatusCode::CONFLICT,
+                    "El panel cambió. Vuelve a intentarlo.",
+                ));
+            }
+            if let Some(action) = desk.run(&body)? {
+                // Serialize native changes without blocking refresh or revocation.
+                let mut device = desk.controls.clone().try_lock_owned().map_err(|_| busy())?;
+                drop(desk);
+                device.execute(action).await.map_err(invalid)?;
+                desk = endpoint.shared.lock().await;
+                if !owner && !token.is_some_and(|t| desk.phones.contains_key(t)) {
+                    return Err(deny());
+                }
+            }
+        }
+        _ => return Err(deny()),
+    }
+    Ok(desk.snapshot(owner))
+}
+#[cfg(test)]
+mod tests;

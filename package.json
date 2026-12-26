@@ -1,19 +1,20 @@
 {
   "name": "@remakelive/next-desk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
-    "build": "vite build",
-    "start": "node server/main.ts",
-    "lan": "node server/main.ts --lan",
+    "dev": "npm run build && vite",
+    "build": "vite build && cargo build --locked",
+    "start": "cargo run --locked",
+    "lan": "cargo run --locked -- --lan",
     "check": "tsc --noEmit && vize check \"src/**/*.vue\"",
-    "test": "node --test tests/*.test.ts",
-    "e2e": "playwright test"
+    "test": "cargo test --locked",
+    "e2e": "playwright test",
+    "package": "vite build && cargo build --release --locked"
   },
   "dependencies": {
     "@lucide/vue": "1.96.0",
