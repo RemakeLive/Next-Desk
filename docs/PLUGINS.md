@@ -1,4 +1,4 @@
-# Plugins en Next Desk
+# Crear un plugin para Next Desk
 
 Un plugin puede registrar comandos para los botones, una página que sustituye a la cuadrícula o ambas cosas. El botón **Atrás** pertenece al anfitrión, así que se puede volver incluso si el componente falla al compilar. La tecla Escape también cierra la página.
 
@@ -62,6 +62,14 @@ const props = defineProps(['config'])
 Puedes añadir páginas y reutilizar operaciones registradas sin recompilar Next Desk. Las capacidades nativas como audio, Sonora, OBS y lectura de métricas tienen adaptadores explícitos en Rust. Una operación nueva del sistema requiere implementar, validar y compilar su adaptador. El manifiesto no puede ejecutar comandos arbitrarios.
 
 ## Esquemas e idiomas
+
+Cada título, descripción, aviso y mensaje incluye `es` y `en`. Puedes añadir `de`, `fr`, `it`, `pt-BR`, `ja` y `zh-CN`. Si falta el idioma elegido, Next Desk usa el texto en inglés de esa entrada. Por ejemplo, para traducir el campo del ejemplo anterior, sustituye su propiedad `title` por este objeto.
+
+```json
+{ "es": "Texto", "en": "Text", "de": "Text", "fr": "Texte", "it": "Testo", "pt-BR": "Texto", "ja": "テキスト", "zh-CN": "文本" }
+```
+
+En la plantilla inicial puedes registrar en `messages` una clave `pad.<id del botón>`. Solo se traduce si coincide la etiqueta española guardada. Para destacar controles directos como los de audio, puedes añadir `"keyStyle": "solid"` a la acción. El tema personalizado tiene prioridad sobre este acabado.
 
 Cada entrada en `fields` define un título por idioma y un tipo. Las acciones usan una lista de claves de esos campos. Se admiten cadenas con límite de longitud o enumeración y enteros con mínimo y máximo no negativos. Usa `required` para marcar campos obligatorios y `default` para definir el valor inicial. El [manifiesto de Sonora](../plugins/sonora/manifest.json) ilustra las tres variantes. Las claves de una enumeración se traducen con `messages`, conservando su valor original en el archivo.
 

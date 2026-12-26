@@ -2,13 +2,25 @@
 
 [Inicio](../README.md) · [Crear un plugin](PLUGINS.md) · [Grabar la demo](DEMO.md)
 
+## Primeros pasos
+
+Abre Next Desk en tu ordenador y visita [el panel local](http://127.0.0.1:5178/). Si aún no tienes el programa, descarga el paquete de tu sistema desde una [ejecución correcta](https://github.com/RemakeLive/Next-Desk/actions/workflows/ci.yml). Extrae ambos archivos comprimidos y conserva la carpeta `plugins` junto al ejecutable.
+
+![Tablero inicial con controles de audio, carpetas y herramientas](demo/board.png)
+
+Pulsa **Ajustes → Panel → Idioma**. Puedes usar español, inglés, alemán, francés, italiano, portugués de Brasil, japonés y chino simplificado. El navegador guarda tu elección. Los títulos de la plantilla cambian de idioma y los nombres personalizados se conservan. Puedes tener el móvil en un idioma y el ordenador en otro.
+
+<img src="demo/settings.png" width="280" alt="Idioma y preferencias del panel">
+
+Para practicar sin enviar órdenes al equipo, pulsa **Contador**. La flecha circular lo devuelve a cero. Entra en **Multimedia** para ver el contenido de una carpeta. Las pequeñas flechas diagonales identifican pantallas completas. **Atrás** te devuelve al panel.
+
 ## Encontrar o añadir una acción
 
 **Ajustes → Panel → Buscar en el panel** localiza botones y páginas. En un teclado usa Ctrl+K o ⌘K. Al elegir un resultado se muestra su ubicación sin ejecutarlo. **Añadir botón** usa el mismo buscador con todas las acciones disponibles para crear un botón.
 
 | Vista | Para qué sirve |
 | --- | --- |
-| Todas | Buscar en los dos idiomas, por nombre, campo o comando. |
+| Todas | Buscar en tu idioma, español o inglés, por nombre, campo o comando. |
 | Favoritas | Recuperar acciones que hayas marcado con la estrella. |
 | Recientes | Volver a las últimas ocho selecciones de este navegador. |
 | Plugins | Elegir un grupo, ver el número de coincidencias y filtrar por acción. La flecha devuelve a la lista de plugins. |

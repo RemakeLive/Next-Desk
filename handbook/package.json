@@ -1,0 +1,13 @@
+{
+  "name": "next-desk-handbook",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node prepare.mjs && vizepress build .",
+    "preview": "vizepress preview ."
+  },
+  "devDependencies": {
+    "@remakelive/vizepress": "https://github.com/RemakeLive/vizepress/releases/download/v0.1.0-alpha.1/remakelive-vizepress-0.1.0-alpha.1.tar.gz",
+    "vue": "3.5.48"
+  }
+}

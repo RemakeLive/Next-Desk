@@ -1,0 +1,26 @@
+:root {
+  --vp-c-brand-1: #35631b;
+  --vp-c-brand-2: #457c24;
+  --vp-c-brand-3: #467b2b;
+}
+.dark {
+  --vp-c-bg: #131519;
+  --vp-c-bg-alt: #101115;
+  --vp-c-bg-soft: #202329;
+  --vp-c-brand-1: #c0f388;
+  --vp-c-brand-2: #a3df73;
+  --vp-c-brand-3: #85c455;
+}
+.vp-doc img {
+  border-radius: 12px;
+}
+.vp-doc p:has(> img + img) {
+  display: flex;
+  gap: 12px;
+  align-items: start;
+}
+.vp-doc p:has(> img + img) img {
+  min-width: 0;
+  height: auto;
+  max-width: calc(50% - 6px);
+}

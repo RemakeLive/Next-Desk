@@ -87,7 +87,7 @@ try {
     await page.evaluate(
       ({ step, title, description, mobile }) => {
         document.body.classList.toggle('mobile', mobile)
-        document.querySelector('small').textContent = '0' + step + '   /   06'
+        document.querySelector('small').textContent = '0' + step + '   /   07'
         document.querySelector('h1').textContent = title
         document.querySelector('p').textContent = description
         document.querySelector('progress').value = step
@@ -175,17 +175,32 @@ try {
   await click(button('Cancelar'))
   await chapter(
     5,
+    'Elige tu idioma',
+    'Hay ocho idiomas. Cada navegador guarda su elección y los nombres que escribas se conservan.',
+  )
+  await click(button('Ajustes'))
+  const languages = frame.locator('.settings-controls select')
+  await shot('settings')
+  await languages.selectOption('ja')
+  await frame.getByRole('heading', { name: '設定' }).waitFor()
+  await pause(1500)
+  await languages.selectOption('fr')
+  await frame.getByRole('heading', { name: 'Réglages' }).waitFor()
+  await pause(1500)
+  await languages.selectOption('es')
+  await pause(900)
+  await chapter(
+    6,
     'Personaliza el tema',
     'Cambia los colores, el espaciado y los iconos en este dispositivo.',
   )
-  await click(button('Ajustes'))
   await click(tab('Tema'))
   await click(button('Índigo'))
   await shot('theme')
   await click(button('Cerrar'))
   await pause(900)
   await chapter(
-    6,
+    7,
     'Organiza tus páginas',
     'Usa el selector para cambiar de página. Las opciones de diseño quedan a un toque.',
   )
@@ -209,9 +224,9 @@ try {
     '-i',
     raw,
     // Chromium briefly emits the cropped iframe while taking each still.
-    // Discard the white startup and gray capture frames on this dark stage.
+    // Discard the white startup and gray capture frames on this dark stage. Allow the solid media keys to occupy up to 30% of a frame.
     '-vf',
-    'blackframe=amount=0:threshold=110,metadata=mode=select:key=lavfi.blackframe.pblack:value=90:function=greater,setpts=N/(FRAME_RATE*TB)',
+    'blackframe=amount=0:threshold=110,metadata=mode=select:key=lavfi.blackframe.pblack:value=70:function=greater,setpts=N/(FRAME_RATE*TB)',
     '-an',
     '-c:v',
     'libx264',
@@ -227,7 +242,16 @@ try {
     '+faststart',
     join(dir, 'next-desk.mp4'),
   ])
-  for (const name of ['board', 'media', 'mixer', 'plugins', 'search', 'theme', 'editor'])
+  for (const name of [
+    'board',
+    'media',
+    'mixer',
+    'plugins',
+    'search',
+    'settings',
+    'theme',
+    'editor',
+  ])
     await copyFile(join(dir, name + '.png'), join(out, name + '.png'))
   await copyFile(join(dir, 'next-desk.mp4'), join(out, 'next-desk.mp4'))
 } finally {

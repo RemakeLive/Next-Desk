@@ -34,3 +34,17 @@ Las pruebas de Rust usan archivos temporales y simulan el audio. Comprueban vali
 ## Recorrido visual
 
 Usa [la guía de grabación](DEMO.md) para regenerar el MP4 y las capturas a partir del paquete de producción. El proyecto incluye las fuentes y la receta del vídeo. Las pruebas de regresión no necesitan grabarlo.
+
+## Sitio de las guías
+
+El sitio se construye aparte con [VizePress](https://github.com/RemakeLive/vizepress), versión alfa fijada en `handbook/package-lock.json`. Requiere Node 24. Desde la raíz ejecuta lo siguiente.
+
+```sh
+npm ci --prefix handbook
+npm run build --prefix handbook
+npm run preview --prefix handbook
+```
+
+Edita [GUIDE.md](GUIDE.md) y [PLUGINS.md](PLUGINS.md). El paso de preparación genera las dos páginas y copia las capturas enlazadas. Las notas de desarrollo, la paridad, la grabación y las propuestas internas quedan fuera del sitio. Para servir en una subruta, define `VIZEPRESS_BASE` con las barras inicial y final al compilar y previsualizar. La salida estática queda en `handbook/.vizepress/dist/`.
+
+`npm run check` comprueba que todos los idiomas de la interfaz y los manifiestos distribuidos tengan traducciones. Los plugins externos pueden ofrecer solo los idiomas base.

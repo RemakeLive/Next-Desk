@@ -12,7 +12,9 @@ Un panel de botones que se ejecuta en tu ordenador. Controla aplicaciones, sonid
 2. Ejecuta `./next-desk` en Linux o macOS, o `./next-desk.exe` en PowerShell en Windows. Deja la terminal abierta.
 3. Abre [Next Desk en este equipo](http://127.0.0.1:5178). En **Ajustes → Panel → Añadir botón** elige una acción, pulsa **Aplicar** y termina con **Guardar**.
 
-¿Prefieres compilarlo? Sigue la [guía de desarrollo](docs/DEVELOPMENT.md).
+¿Prefieres compilarlo? Sigue la [guía de desarrollo](docs/DEVELOPMENT.md). El [manual con búsqueda local](docs/DEVELOPMENT.md#sitio-de-las-guías) reúne el uso del panel y la creación de plugins.
+
+En **Ajustes → Panel → Idioma** puedes elegir español, inglés, alemán, francés, italiano, portugués de Brasil, japonés o chino simplificado. Los nombres personalizados se conservan.
 
 ## Probarlo en un minuto
 

@@ -2,7 +2,7 @@
 
 [Ver el vídeo](demo/next-desk.mp4) · [Guion automatizado](../scripts/demo.mjs) · [Diseño de la presentación](../scripts/demo.html)
 
-La demo recorre seis escenas en español. Playwright maneja Chromium, graba la interfaz compilada y captura los estados de la guía. FFmpeg convierte el vídeo WebM en un MP4 H.264 de 1440 × 900 sin pista de audio. La duración depende del equipo.
+La demo recorre siete escenas con rótulos en español. Playwright maneja Chromium, graba la interfaz compilada y captura los estados de la guía. FFmpeg convierte el vídeo WebM en un MP4 H.264 de 1440 × 900 sin pista de audio. La duración depende del equipo.
 
 ## Primera grabación
 
@@ -27,8 +27,9 @@ Si ya compilaste la aplicación y solo cambiaste el guion o los rótulos, ejecut
 | 2. Audio por aplicación | Subir una salida cinco puntos y silenciar otra. | [Mezclador](demo/mixer.png) |
 | 3. Busca desde el móvil | Abrir Plugins, elegir OBS Studio y escribir «grabacion». | [Plugins](demo/plugins.png) y [búsqueda](demo/search.png) |
 | 4. Guarda tus favoritas | Marcar una acción, abrirla desde Favoritas y cancelar el borrador. | Solo vídeo |
-| 5. Personaliza el tema | Elegir Índigo en el navegador temporal. | [Tema](demo/theme.png) |
-| 6. Organiza tus páginas | Cambiar de página y desplegar las opciones de diseño. | [Editor](demo/editor.png) |
+| 5. Elige tu idioma | Cambiar a japonés, francés y español sin recargar. | [Ajustes](demo/settings.png) |
+| 6. Personaliza el tema | Elegir Índigo en el navegador temporal. | [Tema](demo/theme.png) |
+| 7. Organiza tus páginas | Cambiar de página y desplegar las opciones de diseño. | [Editor](demo/editor.png) |
 
 Se usa un tablero temporal y un perfil de Chromium nuevo. Las sesiones de sonido son ficticias. El guion intercepta los comandos del mezclador, deja pasar las consultas locales necesarias para la interfaz y bloquea el resto de las API y el tráfico externo. No se conecta a OBS ni se muestran aplicaciones personales o códigos de vinculación.
 
