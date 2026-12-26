@@ -5,7 +5,7 @@ export default defineConfig({
   workers: 1,
   use: { baseURL: 'http://127.0.0.1:16528', trace: 'retain-on-failure' },
   webServer: {
-    command: process.env.DESK_BINARY ?? 'cargo run --locked',
+    command: process.env.CI ? 'cargo run --locked --release' : 'cargo run --locked',
     timeout: 120000,
     port: 16528,
     env: { PORT: '16528', NEXT_DESK_FILE: 'test-results/board.json' },

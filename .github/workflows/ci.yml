@@ -35,8 +35,6 @@ jobs:
         run: npx playwright install-deps chromium
       - run: npx playwright install --only-shell chromium
       - run: npm run e2e
-        env:
-          DESK_BINARY: ${{ runner.os == 'Windows' && 'target/release/next-desk.exe' || './target/release/next-desk' }}
       - if: runner.os != 'Windows'
         run: tar -czf next-desk.tar.gz -C target/release next-desk
       - uses: actions/upload-artifact@v6
