@@ -14,6 +14,7 @@
     "check": "tsc --noEmit && vize check \"src/**/*.vue\"",
     "test": "cargo test --locked",
     "e2e": "playwright test",
+    "demo": "npm run package && node scripts/demo.mjs",
     "package": "vite build && cargo build --release --locked && node scripts/package-plugins.mjs release"
   },
   "dependencies": {

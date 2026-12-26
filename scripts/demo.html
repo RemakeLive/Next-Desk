@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="/font.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 82% 20%, #1f2e2b 0, transparent 52%), #101216;
+      color: #f6f8f7;
+      font:
+        20px Figtree,
+        system-ui,
+        sans-serif;
+      height: 100vh;
+      overflow: hidden;
+    }
+    header,
+    footer {
+      position: absolute;
+      left: 72px;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+    header {
+      top: 66px;
+      font-size: 30px;
+      font-weight: 680;
+      letter-spacing: -1.1px;
+    }
+    footer {
+      bottom: 66px;
+      color: #a5adb7;
+      font-size: 17px;
+    }
+    section {
+      position: absolute;
+      top: 49%;
+      transform: translateY(-50%);
+      left: 72px;
+      width: 470px;
+    }
+    section p {
+      color: #b8c0cb;
+      line-height: 1.46;
+      font-size: 24px;
+      max-width: 405px;
+      margin: 0;
+    }
+    h1 {
+      font-size: 64px;
+      letter-spacing: -2.6px;
+      line-height: 1.03;
+      margin: 22px 0 28px;
+      text-wrap: balance;
+    }
+    small {
+      color: #c0f388;
+      font-weight: 650;
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
+      font-size: 17px;
+    }
+    main {
+      position: absolute;
+      top: 50%;
+      left: calc(50% + 238px);
+      transform: translate(-50%, -50%);
+      border: 1px solid #ffffff2e;
+      border-radius: 26px;
+      background: #17191c;
+      box-shadow: 0 24px 52px #0005;
+      overflow: hidden;
+    }
+    iframe {
+      border: none;
+      display: block;
+      width: 820px;
+      height: 600px;
+    }
+    .mobile main {
+      left: 70%;
+      border-width: 7px;
+      border-color: #363a41;
+      border-radius: 32px;
+    }
+    .mobile iframe {
+      width: 356px;
+      height: 768px;
+    }
+    .mobile section {
+      width: 550px;
+    }
+    .mobile h1 {
+      font-size: 74px;
+    }
+    progress {
+      display: block;
+      appearance: none;
+      position: absolute;
+      bottom: 0;
+      height: 5px;
+      width: 100%;
+    }
+    progress::-webkit-progress-bar {
+      background: #272c31;
+    }
+    progress::-webkit-progress-value {
+      background: #c0f388;
+      transition: width 0.4s ease;
+    }
+    #pointer {
+      display: none;
+      pointer-events: none;
+      position: fixed;
+      width: 23px;
+      height: 23px;
+      background: #eaffe8aa;
+      border: 2px solid #fff;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      transition:
+        top 0.32s ease,
+        left 0.32s ease;
+      box-shadow: 0 1px 10px #0008;
+    }
+  </style>
+  <header><img src="/icon.svg" width="37" alt="" />Next Desk</header>
+  <section>
+    <small>01 / 06</small>
+    <h1>Tu panel de control</h1>
+    <p>Agrupa los botones en carpetas. Abre una pantalla con un toque.</p>
+  </section>
+  <main><iframe src="/preview" title="Next Desk"></iframe></main>
+  <footer>RemakeLive / Next-Desk</footer>
+  <progress value="1" max="6"></progress>
+  <div id="pointer"></div>
+</html>
