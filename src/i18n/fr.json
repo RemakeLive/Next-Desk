@@ -187,10 +187,12 @@
   "Import image": "Importer l’image",
   "Upload image": "Importer un fichier image",
   "Choose icon": "Choisir une icône",
-  "Swipe to go back": "Balayer pour revenir",
   "Show Back button": "Afficher le bouton Retour",
-  "Press Esc or swipe horizontally to go back one level.": "Appuyez sur Échap ou balayez horizontalement pour remonter d’un niveau.",
   "Cancel dictation": "Annuler la dictée",
   "Dictate search": "Dicter la recherche",
-  "Use your keyboard microphone or type your search.": "Utilisez le micro du clavier ou saisissez votre recherche."
+  "Use your keyboard microphone or type your search.": "Utilisez le micro du clavier ou saisissez votre recherche.",
+  "Previous page": "Page précédente",
+  "Next page": "Page suivante",
+  "Swipe navigation": "Navigation par balayage",
+  "At home, swipe or use ← → to change pages. In folders and plugins, swipe or press Esc to go back.": "À l’accueil, balayez ou utilisez ← → pour changer de page. Dans un dossier ou un plugin, balayez ou appuyez sur Échap pour revenir."
 }

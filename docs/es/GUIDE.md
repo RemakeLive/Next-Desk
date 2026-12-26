@@ -42,7 +42,9 @@ Pulsa el micrófono para dictar una búsqueda. Sonora muestra resultados sin ini
 
 ## Editar en el móvil
 
-Pulsa **Esc** o desliza horizontalmente en cualquiera de los dos sentidos para volver un nivel. Empieza lejos de los bordes. En **Ajustes → Panel** puedes ocultar el botón Atrás automático en este dispositivo. Se muestra por defecto y reaparece si desactivas los gestos. En el editor, abre **Posición** y toca una casilla para mover el botón. El engranaje marca la casilla de Ajustes.
+Crea páginas en el nivel de Inicio. Si hay varias, usa las flechas o toca el nombre para elegir una. Desliza a la izquierda para avanzar y a la derecha para retroceder. También puedes usar ←/→, Re Pág/Av Pág, desplazamiento horizontal o Mayús + rueda. Dentro de una carpeta puedes crear subcarpetas.
+
+En una carpeta o un plugin, pulsa **Esc** o desliza horizontalmente en cualquiera de los dos sentidos para volver un nivel. Empieza lejos de los bordes. En **Ajustes → Panel** puedes ocultar el botón Atrás automático en este dispositivo. Se muestra por defecto y reaparece si desactivas los gestos. En el editor, abre **Posición** y toca una casilla para mover el botón. El engranaje marca la casilla de Ajustes.
 
 En el equipo abre **Ajustes → Panel → Editar panel**. Usa el menú contextual de un botón para editarlo directamente. Arrastra para reordenar o usa Alt y las flechas. Los cambios se conservan al pulsar **Guardar**. La X de la barra superior cancela el borrador completo.
 

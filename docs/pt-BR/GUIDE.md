@@ -42,7 +42,9 @@ Toque no microfone para ditar uma pesquisa. O Sonora mostra resultados sem inici
 
 ## Editar em telas pequenas
 
-Pressione **Esc** ou deslize na horizontal em qualquer sentido para voltar um nível. Comece longe das bordas. Em **Ajustes → Painel** você pode ocultar o botão Voltar automático neste dispositivo. Ele aparece por padrão e volta quando você desativa os gestos. No editor, abra **Posição** e toque no destino. A engrenagem indica as configurações.
+Crie páginas no nível inicial. Se houver várias, use as setas ou toque no nome da página. Deslize para a esquerda para avançar ou para a direita para voltar. Também é possível usar ←/→, Page Up/Page Down, rolagem horizontal ou Shift + roda do mouse. Dentro das pastas, crie subpastas.
+
+Em uma pasta ou plugin, pressione **Esc** ou deslize na horizontal em qualquer sentido para voltar um nível. Comece longe das bordas. Em **Ajustes → Painel** você pode ocultar o botão Voltar automático neste dispositivo. Ele aparece por padrão e volta quando você desativa os gestos. No editor, abra **Posição** e toque no destino. A engrenagem indica as configurações.
 
 No computador, abra **Ajustes → Painel → Editar painel**. Use o menu de contexto de um botão para editá-lo diretamente. Arraste os botões para mudar a ordem ou use Alt e as setas. Toque em **Salvar** para manter as alterações. O X na barra superior descarta o rascunho inteiro.
 

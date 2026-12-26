@@ -40,7 +40,7 @@ export function group(board: Board, page: Page | Board, spec: FolderSpec) {
   if (!spec.screen) {
     if (board.pages.length >= 15) throw Error(tr('Ya hay 16 páginas.', 'All 16 pages are in use.'))
     value = crypto.randomUUID()
-    board.pages.push({ id: value, title: spec.name.trim(), pads: items })
+    board.pages.push({ id: value, kind: 'folder', title: spec.name.trim(), pads: items })
   }
   const entry: Pad = {
     id: crypto.randomUUID(),

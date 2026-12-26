@@ -42,7 +42,9 @@ Tap the microphone to dictate a search. Sonora shows matches without starting pl
 
 ## Edit on a small screen
 
-Press **Esc** or swipe horizontally in either direction to go back one level. Start away from the screen edges. **Settings → Board** lets you hide the automatic Back button on this device. It is visible by default and returns if you disable gestures. In the button editor, open **Position** and tap a slot to move the button. The gear marks the Settings slot.
+Create pages from the home level. With two or more pages, use the arrows or tap the page name to jump directly. Swipe left for the next page or right for the previous one. You can also use ←/→, Page Up/Page Down, horizontal scrolling or Shift + mouse wheel. Inside folders, create subfolders.
+
+In a folder or plugin, press **Esc** or swipe horizontally in either direction to go back one level. Start away from the screen edges. **Settings → Board** lets you hide the automatic Back button on this device. It is visible by default and returns if you disable gestures. In the button editor, open **Position** and tap a slot to move the button. The gear marks the Settings slot.
 
 On the host computer, open **Settings → Board → Edit board** or right-click a button to edit it directly. Drag buttons to reorder them or hold Alt and use the arrow keys. Press **Save** to keep your changes. The X in the toolbar discards the entire draft.
 

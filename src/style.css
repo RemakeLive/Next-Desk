@@ -120,6 +120,60 @@ svg {
   flex: 1;
   min-height: 0;
 }
+.pager {
+  flex: none;
+  align-self: center;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 3px 0 -4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pager button,
+.pager label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  height: 40px;
+}
+.pager button {
+  flex: none;
+  width: 44px;
+}
+.pager label {
+  min-width: 0;
+  position: relative;
+  padding: 0 10px;
+  gap: 10px;
+}
+.pager button:enabled:hover,
+.pager label:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.pager label:focus-within {
+  outline: 2px solid var(--accent);
+}
+.pager select {
+  cursor: pointer;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}
+.pager-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.pager-title {
+  max-width: 30ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .pads {
   --share: 25%;
   --min: 96px;

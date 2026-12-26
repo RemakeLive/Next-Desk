@@ -42,7 +42,9 @@ Tippe zum Diktieren einer Suche auf das Mikrofon. Sonora zeigt Treffer ohne Wied
 
 ## Bearbeiten auf kleinen Bildschirmen
 
-Mit **Esc** oder einem horizontalen Wischen in beide Richtungen gehst du eine Ebene zurück. Beginne abseits der Bildschirmränder. Unter **Einstellungen → Board** kannst du die automatische Zurück-Taste auf diesem Gerät ausblenden. Sie ist standardmäßig sichtbar und erscheint wieder, wenn du Gesten deaktivierst. Öffne im Editor **Position** und tippe auf das Zielfeld. Das Zahnrad markiert die Einstellungen.
+Erstelle Seiten auf der Startseite. Bei mehreren Seiten kannst du mit den Pfeilen wechseln oder auf den Seitennamen tippen. Wische nach links für die nächste und nach rechts für die vorherige Seite. Auch ←/→, Bild auf/Bild ab, horizontales Scrollen oder Umschalt + Mausrad funktionieren. In Ordnern kannst du Unterordner anlegen.
+
+In Ordnern und Plugins gehst du mit **Esc** oder einem horizontalen Wischen in beide Richtungen eine Ebene zurück. Beginne abseits der Bildschirmränder. Unter **Einstellungen → Board** kannst du die automatische Zurück-Taste auf diesem Gerät ausblenden. Sie ist standardmäßig sichtbar und erscheint wieder, wenn du Gesten deaktivierst. Öffne im Editor **Position** und tippe auf das Zielfeld. Das Zahnrad markiert die Einstellungen.
 
 Öffne am Computer **Einstellungen → Board → Board bearbeiten**. Über das Kontextmenü einer Taste kannst du sie direkt bearbeiten. Ändere die Reihenfolge durch Ziehen oder mit Alt und den Pfeiltasten. Mit **Speichern** übernimmst du die Änderungen. Das X in der oberen Leiste verwirft den gesamten Entwurf.
 

@@ -21,7 +21,7 @@ export type Pad = {
   config?: Config
 }
 type Layout = { title: string; pads: Pad[]; settingsIndex?: number | null }
-export type Page = Layout & { id: string }
+export type Page = Layout & { id: string; kind?: 'page' | 'folder' }
 export type Board = Layout & { pages: Page[]; columns: number; icons?: Record<string, string> }
 export type Network = { interfaces: string[]; active: string[]; port: number; devices: number }
 export type NetworkUpdate = { enabled: false } | { enabled: true; address: string; port: number }
@@ -169,7 +169,22 @@ export function validate(board: Board): Board {
       }),
     }
   }
-  const result = { ...page(board), columns, pages: pages.map((p) => ({ id: p.id, ...page(p) })) }
+  const result = {
+    ...page(board),
+    columns,
+    pages: pages.map((p) => ({ id: p.id, kind: p.kind, ...page(p) })),
+  }
+  // Imported drafts may predate explicit folder types.
+  const linked = new Set(
+    [result, ...result.pages].flatMap((p) =>
+      p.pads.filter((item) => handler(item) === 'page').map((item) => item.value),
+    ),
+  )
+  for (const p of result.pages) {
+    p.kind ??= linked.has(p.id) ? 'folder' : 'page'
+    if (p.kind !== 'folder' && p.kind !== 'page')
+      throw Error(tr('Diseño inválido.', 'Invalid layout.'))
+  }
   if (Object.values(icons).reduce((n, data) => n + data.length, 0) > 2097152)
     throw Error(tr('Los iconos superan los 2 MiB.', 'Icons exceed 2 MiB.'))
   return Object.keys(icons).length ? { ...result, icons } : result

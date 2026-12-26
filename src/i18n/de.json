@@ -187,10 +187,12 @@
   "Import image": "Bild importieren",
   "Upload image": "Bild hochladen",
   "Choose icon": "Symbol wählen",
-  "Swipe to go back": "Zum Zurückgehen wischen",
   "Show Back button": "Zurück-Taste anzeigen",
-  "Press Esc or swipe horizontally to go back one level.": "Mit Esc oder horizontalem Wischen eine Ebene zurückgehen.",
   "Cancel dictation": "Diktat abbrechen",
   "Dictate search": "Suche diktieren",
-  "Use your keyboard microphone or type your search.": "Nutze das Mikrofon der Tastatur oder tippe deine Suche ein."
+  "Use your keyboard microphone or type your search.": "Nutze das Mikrofon der Tastatur oder tippe deine Suche ein.",
+  "Previous page": "Vorherige Seite",
+  "Next page": "Nächste Seite",
+  "Swipe navigation": "Wischgesten",
+  "At home, swipe or use ← → to change pages. In folders and plugins, swipe or press Esc to go back.": "Auf der Startseite wechselst du mit Wischen oder ← → die Seite. In Ordnern und Plugins kommst du mit Wischen oder Esc zurück."
 }

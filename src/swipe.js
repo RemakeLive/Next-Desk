@@ -1,6 +1,6 @@
 // Runs in both the board and the sandboxed plugin document. Coordinates stay in that document.
-/** @param {() => boolean} enabled @param {() => void} back */
-export function installSwipe(enabled, back) {
+/** @param {() => boolean} enabled @param {(step: number) => void} navigate */
+export function installSwipe(enabled, navigate) {
   const lifecycle = new AbortController()
   const { signal } = lifecycle
   let start
@@ -64,7 +64,7 @@ export function installSwipe(enabled, back) {
       const dy = Math.abs(touch.clientY - origin.y)
       if (dx < Math.max(64, Math.min(innerWidth * 0.22, 125)) || dy > 48 || dx < dy * 2.4) return
       if (event.cancelable) event.preventDefault()
-      back()
+      navigate(touch.clientX < origin.x ? 1 : -1)
     },
     { signal, passive: false },
   )

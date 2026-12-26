@@ -234,7 +234,14 @@ async fn pages_and_legacy_boards() {
     board["pads"][0]["value"] = json!("missing");
     assert_eq!(put(board.clone(), 1).await.0, 400);
     board["pads"][0]["value"] = json!("live");
-    assert_eq!(put(board, 1).await.0, 200);
+    board["pages"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id":"extra","title":"Extra","pads":[]}));
+    let (status, data) = put(board, 1).await;
+    assert_eq!(status, 200);
+    assert_eq!(data["board"]["pages"][0]["kind"], "folder");
+    assert_eq!(data["board"]["pages"][1]["kind"], "page");
     let (_, result) = send(
         &desk,
         LOCAL,
@@ -245,6 +252,12 @@ async fn pages_and_legacy_boards() {
     )
     .await;
     assert_eq!(result["values"]["secondary"], 1);
+    let mut saved = data["board"].clone();
+    saved["pads"][0]["value"] = json!("extra");
+    let (status, updated) = put(saved, 2).await;
+    assert_eq!(status, 200);
+    assert_eq!(updated["board"]["pages"][0]["kind"], "folder");
+    assert_eq!(updated["board"]["pages"][1]["kind"], "page");
 }
 
 #[tokio::test]

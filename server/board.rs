@@ -26,7 +26,15 @@ fn empty_config() -> serde_json::Value {
     serde_json::json!({})
 }
 #[derive(Serialize, Deserialize, Debug)]
+#[serde(rename_all = "lowercase")]
+enum PageKind {
+    Page,
+    Folder,
+}
+#[derive(Serialize, Deserialize, Debug)]
 pub struct Page {
+    #[serde(default)]
+    kind: Option<PageKind>,
     id: String,
     title: String,
     #[serde(default, rename = "settingsIndex")]
@@ -130,6 +138,7 @@ impl Board {
                 return Err("Página inválida.");
             }
         }
+        let mut linked = HashSet::new();
         let mut used = HashSet::new();
         let mut ids = HashSet::new();
         for pad in self
@@ -161,9 +170,21 @@ impl Board {
                 used.insert(pad.image_id.clone());
             }
             registry.validate(pad)?;
-            if registry.handler(pad) == "page" && !pages.contains(&pad.value) {
-                return Err("La página de destino ya no existe.");
+            if registry.handler(pad) == "page" {
+                if !pages.contains(&pad.value) {
+                    return Err("La página de destino ya no existe.");
+                }
+                linked.insert(pad.value.clone());
             }
+        }
+        // Legacy boards used one list for pages and folders. Preserve explicit
+        // kinds so adding a shortcut to a root page never removes it from paging.
+        for page in &mut self.pages {
+            page.kind.get_or_insert(if linked.contains(&page.id) {
+                PageKind::Folder
+            } else {
+                PageKind::Page
+            });
         }
         self.icons.retain(|key, _| used.contains(key));
         if self.icons.values().map(String::len).sum::<usize>() > 2 * 1024 * 1024 {

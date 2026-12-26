@@ -42,7 +42,9 @@ Touchez le micro pour dicter une recherche. Sonora affiche les résultats sans d
 
 ## Modifier le panneau sur petit écran
 
-Appuyez sur **Échap** ou balayez horizontalement dans un sens ou dans l’autre pour remonter d’un niveau. Évitez les bords. Dans **Réglages → Panneau**, vous pouvez masquer le bouton Retour automatique sur cet appareil. Visible par défaut, il revient si vous désactivez les gestes. Dans l’éditeur, ouvrez **Position** et touchez la case voulue. L’engrenage repère les réglages.
+Créez les pages au niveau de l’accueil. Avec plusieurs pages, utilisez les flèches ou touchez le nom de la page. Balayez vers la gauche pour avancer et vers la droite pour reculer. Vous pouvez aussi utiliser ←/→, Page précédente/Page suivante, le défilement horizontal ou Maj + molette. Dans un dossier, créez des sous-dossiers.
+
+Dans un dossier ou un plugin, appuyez sur **Échap** ou balayez horizontalement dans un sens ou dans l’autre pour remonter d’un niveau. Évitez les bords. Dans **Réglages → Panneau**, vous pouvez masquer le bouton Retour automatique sur cet appareil. Visible par défaut, il revient si vous désactivez les gestes. Dans l’éditeur, ouvrez **Position** et touchez la case voulue. L’engrenage repère les réglages.
 
 Sur l’ordinateur, ouvrez **Réglages → Panneau → Modifier le panneau**. Le menu contextuel d’un bouton permet de le modifier directement. Pour changer l’ordre, faites glisser les boutons ou utilisez Alt et les flèches. Appuyez sur **Enregistrer** pour conserver les modifications. Le X de la barre supérieure annule tout le brouillon.
 

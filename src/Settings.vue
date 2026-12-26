@@ -194,7 +194,7 @@ async function read(event: Event) {
             {{ tr('Mostrar teclas', 'Show key labels') }}<span class="toggle"></span>
           </button>
           <button class="shortcut setting-row" :aria-pressed="swipe" @click="emit('swipe')">
-            <MoveHorizontal :size="17" />{{ tr('Deslizar para volver', 'Swipe to go back')
+            <MoveHorizontal :size="17" />{{ tr('Navegar deslizando', 'Swipe navigation')
             }}<span class="toggle"></span>
           </button>
           <button
@@ -208,8 +208,8 @@ async function read(event: Event) {
           </button>
           <small v-if="swipe" class="nav-tip">{{
             tr(
-              'Esc o desliza en horizontal para volver un nivel.',
-              'Press Esc or swipe horizontally to go back one level.',
+              'En Inicio, desliza o usa ← → para cambiar de página. En carpetas y plugins, desliza o pulsa Esc para volver.',
+              'At home, swipe or use ← → to change pages. In folders and plugins, swipe or press Esc to go back.',
             )
           }}</small>
           <label class="setting-row"

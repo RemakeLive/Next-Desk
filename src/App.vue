@@ -11,6 +11,9 @@ import {
   FolderOpen,
   ArrowUpRight,
   Settings as Gear,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsUpDown,
   ArrowLeft,
   ArrowRight,
   Trash2,
@@ -47,6 +50,11 @@ const {
   desk,
   board,
   current,
+  roots,
+  rootIndex,
+  paging,
+  turnPage,
+  wheel,
   pageId,
   navigate,
   back,
@@ -100,6 +108,7 @@ const tabs = computed(() => [
   { value: 'home', label: pageName('home', board.value?.title ?? '') },
   ...(board.value?.pages ?? []).map((p) => ({ value: p.id, label: pageName(p.id, p.title) })),
 ])
+const rootTabs = computed(() => tabs.value.filter((t) => roots.value.includes(t.value)))
 const pageTools = ref(false)
 watch([pageId, editing], () => (pageTools.value = false))
 const removing = ref(false)
@@ -161,17 +170,26 @@ function apply(pads: Pad[], icons?: Record<string, string>) {
   modal.value = null
 }
 function addPage() {
-  if (!draft.value || draft.value.pages.length >= 15) return
+  if (!draft.value || rootIndex.value < 0 || draft.value.pages.length >= 15) return
   const id = crypto.randomUUID()
-  draft.value.pages.push({ id, title: tr('Página ', 'Page ') + (tabs.value.length + 1), pads: [] })
+  draft.value.pages.push({
+    id,
+    kind: 'page',
+    title: tr('Página ', 'Page ') + (roots.value.length + 1),
+    pads: [],
+  })
   navigate(id)
 }
 const indexPage = computed(() => board.value?.pages.findIndex((p) => p.id === pageId.value) ?? -1)
 function shift(dir: number) {
   const list = draft.value?.pages,
     i = indexPage.value
-  if (!list || i < 0 || i + dir < 0 || i + dir >= list.length) return
-  list.splice(i + dir, 0, ...list.splice(i, 1))
+  if (!list || i < 0 || rootIndex.value < 1) return
+  const other = list.findIndex((p) => p.id === roots.value[rootIndex.value + dir])
+  if (other < 0) return
+  const page = list[i]
+  list[i] = list[other]
+  list[other] = page
 }
 function removePage() {
   const b = draft.value
@@ -314,6 +332,7 @@ function label(pad: Pad) {
       </button>
       <button
         class="page-command subtle base-button"
+        v-if="rootIndex >= 0"
         :disabled="tabs.length >= 16"
         :aria-label="tr('Página', 'Page')"
         :title="tr('Nueva página', 'New page')"
@@ -335,7 +354,8 @@ function label(pad: Pad) {
           <button
             class="icon"
             :aria-label="tr('Página a la izquierda', 'Move page left')"
-            :disabled="indexPage === 0"
+            v-if="rootIndex > 0"
+            :disabled="rootIndex === 1"
             @click="shift(-1)"
           >
             <ArrowLeft :size="16" />
@@ -343,7 +363,8 @@ function label(pad: Pad) {
           <button
             class="icon"
             :aria-label="tr('Página a la derecha', 'Move page right')"
-            :disabled="indexPage === draft.pages.length - 1"
+            v-if="rootIndex > 0"
+            :disabled="rootIndex === roots.length - 1"
             @click="shift(1)"
           >
             <ArrowRight :size="16" />
@@ -364,7 +385,7 @@ function label(pad: Pad) {
         >
       </div>
     </nav>
-    <div class="console">
+    <div class="console" @wheel="wheel">
       <TransitionGroup
         :key="pageId"
         tag="section"
@@ -474,6 +495,38 @@ function label(pad: Pad) {
           <Plus :size="26" /> {{ tr('Añadir botón', 'Add button') }}
         </button>
       </TransitionGroup>
+      <nav v-if="paging" class="pager" :aria-label="tr('Páginas', 'Pages')">
+        <button
+          :disabled="rootIndex === 0"
+          :aria-label="tr('Página anterior', 'Previous page')"
+          :aria-keyshortcuts="shortcuts ? 'ArrowLeft PageUp' : undefined"
+          @click="turnPage(-1)"
+        >
+          <ChevronLeft :size="18" />
+        </button>
+        <label>
+          <span class="pager-count">{{ rootIndex + 1 }} / {{ roots.length }}</span>
+          <span class="pager-title" aria-live="polite">{{ pageName(pageId, current.title) }}</span>
+          <ChevronsUpDown :size="14" />
+          <select
+            :aria-label="tr('Cambiar página', 'Switch page')"
+            :value="pageId"
+            @change="navigate(($event.target as HTMLSelectElement).value)"
+          >
+            <option v-for="(t, i) in rootTabs" :key="t.value" :value="t.value">
+              {{ i + 1 }} · {{ t.label }}
+            </option>
+          </select>
+        </label>
+        <button
+          :disabled="rootIndex === roots.length - 1"
+          :aria-label="tr('Página siguiente', 'Next page')"
+          :aria-keyshortcuts="shortcuts ? 'ArrowRight PageDown' : undefined"
+          @click="turnPage(1)"
+        >
+          <ChevronRight :size="18" />
+        </button>
+      </nav>
       <div v-if="error || feedback" class="toast" :class="{ warning: error }" role="status">
         <button v-if="error" @click="error = ''">{{ error }} ×</button>
         <template v-else>{{ feedback }}</template>

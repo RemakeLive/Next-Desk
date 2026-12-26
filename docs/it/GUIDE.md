@@ -42,7 +42,9 @@ Tocca il microfono per dettare una ricerca. Sonora mostra i risultati senza avvi
 
 ## Modificare il pannello su schermi piccoli
 
-Premi **Esc** o scorri in orizzontale in una delle due direzioni per tornare al livello precedente. Parti lontano dai bordi. In **Impostazioni → Pannello** puoi nascondere il pulsante Indietro automatico su questo dispositivo. È visibile per impostazione predefinita e riappare se disattivi i gesti. Nell’editor apri **Posizione** e tocca la casella di destinazione. L’ingranaggio indica le impostazioni.
+Crea le pagine al livello iniziale. Se ce ne sono più di una, usa le frecce o tocca il nome della pagina. Scorri a sinistra per avanzare o a destra per tornare indietro. Puoi anche usare ←/→, Pag su/Pag giù, lo scorrimento orizzontale o Maiusc + rotellina. Nelle cartelle puoi creare sottocartelle.
+
+In una cartella o in un plugin, premi **Esc** o scorri in orizzontale in una delle due direzioni per tornare al livello precedente. Parti lontano dai bordi. In **Impostazioni → Pannello** puoi nascondere il pulsante Indietro automatico su questo dispositivo. È visibile per impostazione predefinita e riappare se disattivi i gesti. Nell’editor apri **Posizione** e tocca la casella di destinazione. L’ingranaggio indica le impostazioni.
 
 Sul computer apri **Impostazioni → Pannello → Modifica pannello**. Per modificare direttamente un pulsante, usa il suo menu contestuale. Trascina i pulsanti per riordinarli oppure usa Alt e le frecce. Premi **Salva** per conservare le modifiche. La X nella barra superiore annulla l’intera bozza.
 

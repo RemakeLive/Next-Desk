@@ -187,10 +187,12 @@
   "Import image": "导入图片",
   "Upload image": "上传图片",
   "Choose icon": "选择图标",
-  "Swipe to go back": "滑动返回",
   "Show Back button": "显示返回按钮",
-  "Press Esc or swipe horizontally to go back one level.": "按 Esc 或水平滑动即可返回上一级。",
   "Cancel dictation": "取消听写",
   "Dictate search": "语音搜索",
-  "Use your keyboard microphone or type your search.": "请使用键盘的麦克风或输入搜索词。"
+  "Use your keyboard microphone or type your search.": "请使用键盘的麦克风或输入搜索词。",
+  "Previous page": "上一页",
+  "Next page": "下一页",
+  "Swipe navigation": "滑动导航",
+  "At home, swipe or use ← → to change pages. In folders and plugins, swipe or press Esc to go back.": "在主页上滑动或按 ← → 翻页。在文件夹和插件中，滑动或按 Esc 返回。"
 }

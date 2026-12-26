@@ -187,10 +187,12 @@
   "Import image": "Importa immagine",
   "Upload image": "Carica immagine",
   "Choose icon": "Scegli icona",
-  "Swipe to go back": "Scorri per tornare indietro",
   "Show Back button": "Mostra pulsante Indietro",
-  "Press Esc or swipe horizontally to go back one level.": "Premi Esc o scorri in orizzontale per tornare al livello precedente.",
   "Cancel dictation": "Annulla dettatura",
   "Dictate search": "Detta ricerca",
-  "Use your keyboard microphone or type your search.": "Usa il microfono della tastiera o digita la ricerca."
+  "Use your keyboard microphone or type your search.": "Usa il microfono della tastiera o digita la ricerca.",
+  "Previous page": "Pagina precedente",
+  "Next page": "Pagina successiva",
+  "Swipe navigation": "Navigazione a scorrimento",
+  "At home, swipe or use ← → to change pages. In folders and plugins, swipe or press Esc to go back.": "Nella schermata iniziale, scorri o usa ← → per cambiare pagina. Nelle cartelle e nei plugin, scorri o premi Esc per tornare indietro."
 }

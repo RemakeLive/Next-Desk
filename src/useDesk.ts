@@ -38,13 +38,21 @@ export function useDesk() {
   const modal = ref<'pad' | 'folder' | 'pair' | 'settings' | 'find' | null>(null)
   const board = computed(() => draft.value ?? desk.value?.board)
   const pageId = ref('home')
+  const roots = computed(() => [
+    'home',
+    ...(board.value?.pages ?? []).filter((p) => p.kind !== 'folder').map((p) => p.id),
+  ])
+  const rootIndex = computed(() => roots.value.indexOf(pageId.value))
+  const paging = computed(
+    () => rootIndex.value >= 0 && roots.value.length > 1 && !view.value && !editing.value,
+  )
   const current = computed(() => board.value && (folder(board.value, pageId.value) ?? board.value))
   const tiles = computed(() => {
     const list = layout(current.value)
     if (
       !editing.value &&
       showBack.value &&
-      pageId.value !== 'home' &&
+      rootIndex.value < 0 &&
       !list.some((p) => handler(p) === 'back')
     ) {
       list.unshift({
@@ -88,16 +96,23 @@ export function useDesk() {
     feedback.value = ''
     writeRoute(true)
   }
+  function turnPage(step: number) {
+    if (!paging.value || modal.value || goingBack) return
+    const id = roots.value[rootIndex.value + step]
+    if (id) navigate(id)
+  }
   function navigate(id: string) {
     if (id === pageId.value || !board.value || !folder(board.value, id)) return
+    const lateral = rootIndex.value >= 0 && roots.value.includes(id)
     pageId.value = id
-    if (!editing.value) writeRoute()
+    if (!editing.value) writeRoute(lateral)
     feedback.value = ''
   }
   // A deep link can open a nested folder with no prior Next Desk history.
   function parentPage() {
     if (!board.value) return 'home'
-    const seen = new Set(['home'])
+    if (rootIndex.value >= 0) return 'home'
+    const seen = new Set(roots.value)
     for (const id of seen) {
       for (const pad of folder(board.value, id)?.pads ?? []) {
         if (handler(pad) !== 'page') continue
@@ -441,18 +456,66 @@ export function useDesk() {
       event.target instanceof HTMLSelectElement
     )
       return
+    if (paging.value && !event.shiftKey && !event.defaultPrevented && !event.isComposing) {
+      if (
+        event.target instanceof Element &&
+        event.target.closest('textarea,[contenteditable],[role=slider]')
+      )
+        return
+      const step = ['ArrowLeft', 'PageUp'].includes(event.key)
+        ? -1
+        : ['ArrowRight', 'PageDown'].includes(event.key)
+          ? 1
+          : 0
+      if (step) {
+        event.preventDefault()
+        turnPage(step)
+        return
+      }
+    }
     const pad = tiles.value[keys.indexOf(event.key.toUpperCase())]
     if (pad) {
       event.preventDefault()
       void run(pad)
     }
   }
+  let lastWheel = -Infinity
+  let travel = 0
+  let wheeled = false
+  function wheel(event: WheelEvent) {
+    if (
+      !paging.value ||
+      modal.value ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.defaultPrevented
+    )
+      return
+    // Let vertical scrolling through a tall board and browser zoom work normally.
+    const dx = event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX
+    if (!dx || (!event.shiftKey && Math.abs(dx) < Math.abs(event.deltaY) * 1.5)) return
+    event.preventDefault()
+    if (event.timeStamp - lastWheel > 200 || Math.sign(dx) !== Math.sign(travel)) {
+      travel = 0
+      wheeled = false
+    }
+    lastWheel = event.timeStamp
+    travel += dx * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerWidth : 1)
+    if (!wheeled && Math.abs(travel) >= 44) {
+      wheeled = true
+      turnPage(Math.sign(travel))
+    }
+  }
   let unbindSwipe: (() => void) | undefined
   onMounted(() => {
     unbindSwipe = installSwipe(
       () =>
-        swipe.value && !modal.value && !editing.value && (!!view.value || pageId.value !== 'home'),
-      back,
+        swipe.value &&
+        !modal.value &&
+        !editing.value &&
+        (paging.value || !!view.value || rootIndex.value < 0),
+      (step) => (paging.value ? turnPage(step) : back()),
     )
     void connect()
     clock = setInterval(() => (now.value = Date.now()), 250)
@@ -469,6 +532,11 @@ export function useDesk() {
   return {
     desk,
     current,
+    paging,
+    roots,
+    rootIndex,
+    turnPage,
+    wheel,
     pageId,
     navigate,
     back,
