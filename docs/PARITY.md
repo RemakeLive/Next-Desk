@@ -1,0 +1,27 @@
+# De WebDeck a Next Desk
+
+La referencia son los **63 comandos** de [commands.json de WebDeck](https://github.com/Lenochxd/WebDeck/blob/e6820b16a3d3157382eafa3e85ee98b14582faf7/webdeck/commands.json). La tabla cuenta las entradas del catálogo original. Next Desk agrupa algunas operaciones y divide otras en varios botones. Sus 43 opciones incluyen funciones nuevas, por lo que dividir 43 entre 63 daría una medida engañosa de la cobertura.
+
+| Grupo original | Entradas | Qué se puede hacer en Next Desk | Diferencias y pendientes |
+| --- | ---: | --- | --- |
+| WebDeck | 4 | Pantalla completa, recarga, abrir página y abrir ajustes. Hay pestañas, navegación atrás y un editor local. | Las carpetas se representan mediante enlaces a páginas. No se importa la configuración de WebDeck. |
+| Indicadores | 5 | CPU y memoria en botones o en una página de monitorización con historial de CPU y tiempo encendido. | Discos, GPU y tráfico de red. |
+| Sistema | 17 | Volumen general, silencio, anterior, siguiente, reproducir o pausar y enlaces HTTP(S). | El enlace se abre en el dispositivo que lo pulsa. Faltan volumen por aplicación, apertura de programas y directorios, bloqueo, apagado, reinicio, suspensión, hibernación, salvapantallas, reinicio de Explorer, cierre forzado, terminar o reiniciar procesos, Python y batch. |
+| Texto | 9 | Copiar texto configurado al portapapeles del navegador si tiene permiso. | Sigue pendiente el control del teclado y portapapeles del anfitrión, incluida la selección, escritura con o sin Enter, pegado, corte, historial, limpieza y reconocimiento de voz. |
+| Utilidades | 1 | Selector de color del navegador, lectura HEX y RGB. También se pueden definir colores personalizados por botón. | El cuentagotas depende del navegador. |
+| Sonidos | 2 | Los controles multimedia actúan sobre un reproductor existente. | Reproducir y detener clips locales con volumen propio. |
+| OBS Studio | 14 | Atajo por nombre y cambio de escena. Iniciar, parar o alternar grabación, transmisión y cámara virtual. Pausar, reanudar o alternar la pausa de la grabación. | Requiere activar la integración en el anfitrión. Se validan los 14 mensajes y se prueba la conexión con un servidor simulado. Falta la prueba en una sesión real de OBS. |
+| Spotify | 11 | Control multimedia del sistema y, por separado, búsqueda, reproducción y cola con Sonora. | Sin conexión directa a la API de Spotify. Faltan volumen Premium, reproducir por identificador de canción o lista, me gusta, guardar álbum, añadir, quitar o alternar canción en lista y seguir, dejar de seguir o alternar seguimiento de artista. |
+
+## Panel y extensiones
+
+- La cuadrícula admite 16 páginas, hasta 32 botones por página y de dos a ocho columnas de escritorio. Permite huecos, símbolos, duplicación, orden por arrastre o teclado y traslado entre páginas. La portada ocupa la primera posición.
+- Los botones de reloj, contador y temporizador conviven con acciones nativas. Los nombres que escribe el usuario se conservan al cambiar el idioma.
+- Una copia JSON de Next Desk se abre como borrador. Se admiten paneles anteriores con solo `title` y `pads`. Quedan pendientes perfiles simultáneos, historial de versiones, fondos e imágenes subidas por el usuario.
+- Los [plugins incluidos](PLUGINS.md) pueden registrar comandos, esquemas, traducciones y una página Vue. La instalación en caliente, el gestor de actualizaciones y las dependencias entre plugins siguen pendientes.
+
+## Otras funciones de la variante v2
+
+La variante v2 del fork amplía ese inventario. Las prioridades para otra iteración son permisos y revocación por dispositivo, transporte cifrado en LAN y permisos distintos para leer métricas, controlar el sonido y emitir en OBS. Hoy el QR da acceso al conjunto de botones guardados. Ocultar una página de la navegación no limita el acceso.
+
+Las automatizaciones, solicitudes HTTP configurables, control de ventanas, ejecución de scripts y gestión del cortafuegos quedan fuera de esta versión. Antes de habilitar operaciones sensibles conviene separar las acciones exclusivas del equipo de las que puede activar cada móvil y probar la revocación mientras hay solicitudes en curso.

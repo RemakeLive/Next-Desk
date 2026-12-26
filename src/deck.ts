@@ -1,21 +1,17 @@
-export const actions = {
-  mic: 'Silenciar micrófono',
-  mute: 'Silenciar salida',
-  down: 'Bajar volumen',
-  up: 'Subir volumen',
-  previous: 'Pista anterior',
-  play: 'Reproducir o pausar',
-  next: 'Pista siguiente',
-  fullscreen: 'Pantalla completa',
-  timer: 'Temporizador',
-  counter: 'Contador',
-  link: 'Abrir enlace',
-  copy: 'Copiar texto',
-}
+import { catalog, names, params, tr, type Action, type Config } from './registry.ts'
+export type { Action }
 export const colors = ['#96edc9', '#a4b5ff', '#ffab98', '#fbd384', '#d4a6ff', '#e8ecf4']
-export type Action = keyof typeof actions
-export type Pad = { id: string; action: Action; label: string; color: string; value: string }
-export type Board = { title: string; pads: Pad[] }
+export type Pad = {
+  id: string
+  action: Action
+  symbol?: string
+  label: string
+  color: string
+  value: string
+  config?: Config
+}
+export type Page = { id: string; title: string; pads: Pad[] }
+export type Board = { title: string; pads: Pad[]; pages: Page[]; columns: number }
 export type Desk = {
   board: Board
   revision: number
@@ -26,62 +22,94 @@ export type Desk = {
   native: boolean
 }
 export const keys = '1234QWERASDF'
-export const capacity = keys.length
-
-export function validate(board: Board): Board {
+export const capacity = 32
+export const actionId = (pad: Pad) => (pad.action === 'plugin' ? pad.value : pad.action)
+export function validatePad(pad: Pad, pages: string[]) {
+  const { id, label, action, color, value } = pad
   if (
-    typeof board?.title !== 'string' ||
-    !board.title.trim() ||
-    board.title.length > 48 ||
-    !Array.isArray(board.pads) ||
-    board.pads.length > capacity
+    !/^[a-z0-9-]{1,40}$/.test(id) ||
+    id === 'constructor' ||
+    typeof id !== 'string' ||
+    typeof (pad.symbol ?? '') !== 'string' ||
+    (pad.symbol ?? '').length > 8 ||
+    typeof label !== 'string' ||
+    !label.trim() ||
+    label.length > 36 ||
+    !Object.hasOwn(names, action) ||
+    typeof color !== 'string' ||
+    !/^#[0-9a-f]{6}$/i.test(color) ||
+    typeof value !== 'string' ||
+    value.length > 2048
   )
-    throw Error('Revisa el nombre y la cantidad de botones.')
-  const ids = new Set<string>()
-  const pads = board.pads.map(({ id, label, action, color, value }) => {
-    if (
-      typeof id !== 'string' ||
-      !/^[-a-z0-9]{1,40}$/.test(id) ||
-      Object.hasOwn(Object.prototype, id) ||
-      ids.has(id)
-    )
-      throw Error('Identificador de botón inválido.')
-    ids.add(id)
-    if (
-      typeof label !== 'string' ||
-      !label.trim() ||
-      label.length > 36 ||
-      typeof action !== 'string' ||
-      !Object.hasOwn(actions, action) ||
-      !colors.includes(color) ||
-      typeof value !== 'string' ||
-      value.length > 2048
-    )
-      throw Error('Revisa el nombre, la acción y el color del botón.')
-    if (action === 'timer' && (!/^\d+$/.test(value) || +value < 1 || +value > 86400))
-      throw Error('Elige entre 1 y 86 400 segundos.')
-    if (
-      action === 'link' &&
-      (!URL.canParse(value) || !['http:', 'https:'].includes(new URL(value).protocol))
-    )
-      throw Error('Usa un enlace que empiece por https:// o http://.')
-    if (action === 'copy' && !value.trim()) throw Error('Escribe el texto que quieres copiar.')
-    return {
-      id,
-      label: label.trim(),
-      action,
-      color,
-      value: ['link', 'timer', 'copy'].includes(action) ? value : '',
-    }
-  })
-  return { title: board.title.trim(), pads }
+    throw Error(tr('Botón inválido.', 'Invalid button.'))
+  const def = catalog.get(actionId(pad))
+  if (!def || def.action !== action) throw Error(tr('Acción desconocida.', 'Unknown action.'))
+  if (
+    action === 'link' &&
+    (!URL.canParse(value) || !['http:', 'https:'].includes(new URL(value).protocol))
+  )
+    throw Error(tr('Usa un enlace http:// o https://.', 'Use an HTTP or HTTPS link.'))
+  if (action === 'page' && !pages.includes(value))
+    throw Error(tr('Elige una página de destino.', 'Choose a destination page.'))
+  const options = params(def, action === 'plugin' ? (pad.config ?? {}) : { value })
+  return {
+    id,
+    label: label.trim(),
+    symbol: pad.symbol ?? '',
+    action,
+    color,
+    value: action === 'plugin' || action === 'page' ? value : String(options.value ?? ''),
+    config: action === 'plugin' ? options : {},
+  }
 }
-
+export function validate(board: Board): Board {
+  const pages = board.pages ?? [],
+    columns = board.columns ?? 4
+  if (
+    !Array.isArray(pages) ||
+    pages.length > 15 ||
+    !Number.isInteger(columns) ||
+    columns < 2 ||
+    columns > 8
+  )
+    throw Error(tr('Diseño inválido.', 'Invalid layout.'))
+  const targets = ['home', ...pages.map((p) => p.id)]
+  if (
+    new Set(targets).size !== targets.length ||
+    targets.some(
+      (id) => typeof id !== 'string' || id === 'constructor' || !/^[-a-z0-9]{1,40}$/.test(id),
+    )
+  )
+    throw Error(tr('Identificador de página inválido.', 'Invalid page ID.'))
+  const ids = new Set<string>()
+  function page(input: Pick<Page, 'title' | 'pads'>) {
+    if (
+      typeof input.title !== 'string' ||
+      !input.title.trim() ||
+      input.title.length > 48 ||
+      !Array.isArray(input.pads) ||
+      input.pads.length > capacity
+    )
+      throw Error(
+        tr('Revisa el nombre y la cantidad de botones.', 'Check the name and number of buttons.'),
+      )
+    return {
+      title: input.title.trim(),
+      pads: input.pads.map((p) => {
+        if (ids.has(p.id)) throw Error(tr('Botón duplicado.', 'Duplicate button.'))
+        ids.add(p.id)
+        return validatePad(p, targets)
+      }),
+    }
+  }
+  return { ...page(board), columns, pages: pages.map((p) => ({ id: p.id, ...page(p) })) }
+}
 export function duration(seconds: number) {
   return [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, '0')).join(':')
 }
-
 export function readout(pad: Pad, value: number | undefined, now: number) {
+  if (pad.action === 'cpu' || pad.action === 'ram') return (value ?? '–') + '%'
+  if (pad.action === 'clock') return new Date(now).toTimeString().slice(0, 5)
   if (pad.action === 'counter') return String(value ?? 0)
   if (pad.action === 'timer')
     return duration(value ? Math.max(0, Math.ceil((value - now) / 1000)) : +pad.value)

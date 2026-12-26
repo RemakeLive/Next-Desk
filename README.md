@@ -1,6 +1,8 @@
 # Next Desk
 
-Controla el sonido y la reproducción del ordenador, lleva la cuenta de eventos o inicia un temporizador con el teclado, una pantalla táctil o un móvil vinculado. El panel adapta hasta doce botones al espacio disponible tanto en vertical como en horizontal.
+Controla el sonido y la reproducción del ordenador, lleva la cuenta de eventos o inicia un temporizador con el teclado, una pantalla táctil o un móvil vinculado. Organiza hasta 16 páginas con 32 botones cada una y abre plugins que aprovechan toda la pantalla.
+
+[Comparativa con WebDeck](docs/PARITY.md) · [Crear un plugin Vue](docs/PLUGINS.md)
 
 ![Next Desk con botones de audio, reproducción y utilidades](docs/panel.png)
 
@@ -10,7 +12,17 @@ Descarga el artefacto de tu sistema de una [ejecución de CI](https://github.com
 
 Ejecuta `./next-desk` en Linux o macOS, o `./next-desk.exe` en PowerShell en Windows. Mantén la terminal abierta y visita [el panel local](http://127.0.0.1:5178). El ejecutable incluye la interfaz completa. Solo necesitas Rust y Node.js si vas a compilar el proyecto.
 
-Pulsa **Editar panel** para cambiar el título y elige un botón para configurar su nombre, color, posición y acción. Pulsa **Aplicar** en el botón y **Guardar** en el panel. Los atajos son `1234`, `QWER` y `ASDF`. En el escritorio puedes desactivarlos en el pie del panel.
+Pulsa **Editar panel** para cambiar el título y elige un botón para configurar su nombre, color, posición y acción. Pulsa **Aplicar** en el botón y **Guardar** en el panel. Arrastra para ordenar o usa Alt y las flechas izquierda y derecha. Los atajos `1234`, `QWER` y `ASDF` activan los primeros doce botones de la página visible. Puedes desactivarlos en el pie del panel.
+
+Con **+ Página** puedes crear pestañas. Para mover un botón entre páginas, cambia su **Ubicación**. Para navegar con la propia cuadrícula, asigna las acciones **Abrir página** y **Atrás**. En **Ajustes** puedes cambiar entre español e inglés, exportar el panel e importar un JSON de Next Desk como borrador.
+
+## Plugins
+
+- **Sonora** se abre con la nota musical. Permite controlar la reproducción, ver la cola y buscar canciones, listas, álbumes o artistas. Requiere Sonora en el equipo con el protocolo 2. Puedes indicar un socket alternativo con `SONORA_SOCKET`.
+- **Monitor del sistema** se abre desde Ajustes. También hay botones individuales de CPU, memoria y reloj.
+- **OBS Studio** ofrece 14 acciones en el editor. Para habilitarlas, activa el servidor [OBS WebSocket v5](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md) y configura `NEXT_DESK_OBS_PORT` en el entorno de Next Desk antes de iniciarlo. Si OBS requiere autenticación, proporciona también `NEXT_DESK_OBS_PASSWORD`. La conexión es local y la contraseña queda fuera del tablero.
+
+**Los móviles vinculados pueden ejecutar todos los botones guardados**, incluso iniciar una transmisión si añades ese comando. Guarda un botón de Sonora con la acción **Abrir reproductor** para dar acceso a toda la página o elige un único comando para limitarlo a lo configurado.
 
 ## Compatibilidad
 
@@ -50,10 +62,10 @@ El binario con la interfaz integrada se genera en `target/release/`. Para desarr
 
 ### Arquitectura
 
-- Vue 3, TypeScript y Vize componen la interfaz. [Remake UI](https://github.com/RemakeLive/remake-ui) aporta los botones y campos de texto.
-- [WindRust](https://github.com/RemakeLive/windrust) genera CSS a partir de clases literales en las plantillas Vue durante la compilación. El compilador WASM se ejecuta en Node.
+- Vue 3, TypeScript y Vize componen la interfaz. [Remake UI](https://github.com/RemakeLive/remake-ui) aporta botones, campos de texto, pestañas y formularios dinámicos.
+- [WindRust](https://github.com/RemakeLive/windrust) genera CSS a partir de clases literales en las plantillas Vue durante la compilación. Las páginas de plugins se compilan bajo demanda en el navegador con Vize y WindRust WASM, usando código de [Stage Engine](https://github.com/RemakeLive/stage-engine).
 - [RemakeLive Host](https://github.com/RemakeLive/host-runtime) sirve el panel local con Axum. Cada dirección LAN tiene su propio servidor con permisos limitados. Ambos usan el mismo estado en Rust.
-- `server/board.rs` valida el panel antes de guardarlo mediante un archivo temporal. `server/controls/` implementa las acciones permitidas por plataforma. Los clientes solo envían identificadores de botones.
+- `server/board.rs` valida el panel antes de guardarlo mediante un archivo temporal. `server/controls/` implementa las acciones permitidas por plataforma. El servidor resuelve los botones por identificador y valida los comandos de plugins con sus manifiestos.
 - La fuente Figtree se sirve localmente bajo la [SIL Open Font License](public/OFL.txt).
 
 ### Pruebas
@@ -66,4 +78,4 @@ npx playwright install chromium
 npm run e2e
 ```
 
-Las pruebas de Rust usan archivos temporales y simulan el audio. Comprueban validación, permisos, vinculación, revocación y persistencia. Playwright abre el servidor real y verifica en Chromium la edición, el guardado, los atajos, el QR con una invitación simulada y el espacio disponible en ocho tamaños de pantalla.
+Las pruebas de Rust usan archivos temporales y simulan el audio. Comprueban validación, permisos, vinculación, revocación y persistencia. Playwright abre el servidor real y verifica en Chromium la edición, el guardado, los atajos, el QR con una invitación simulada y el espacio disponible en ocho tamaños de pantalla. También comprueba la carga diferida de WASM, el aislamiento del iframe, una cola simulada de Sonora, el monitor real, el orden de los botones, la importación y el cambio de idioma.

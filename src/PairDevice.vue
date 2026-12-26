@@ -3,6 +3,7 @@ import { onMounted, ref, computed } from 'vue'
 import { Button } from '@remakelive/ui'
 import { QrCode, Unplug } from '@lucide/vue'
 import { toDataURL } from 'qrcode'
+import { tr } from './registry.ts'
 import Dialog from './Dialog.vue'
 const location = window.location
 const props = defineProps<{
@@ -36,7 +37,7 @@ async function revoke() {
   try {
     await props.api('revoke', {})
     pictures.value = []
-    note.value = 'Accesos revocados.'
+    note.value = tr('Accesos revocados.', 'Access revoked.')
   } catch (e) {
     note.value = (e as Error).message
   }
@@ -46,42 +47,58 @@ onMounted(() => {
 })
 </script>
 <template>
-  <Dialog title="Vincular móvil" @close="emit('close')">
+  <Dialog :title="tr('Vincular móvil', 'Pair phone')" @close="emit('close')">
     <div class="pair grid gap-4">
       <template v-if="lan">
         <p>
-          Escanea el código en la misma red de confianza. El móvil podrá usar el panel durante ocho
-          horas.
+          {{
+            tr(
+              'Escanea el código en la misma red de confianza. El móvil podrá usar el panel durante ocho horas.',
+              'Scan on the same trusted network. The phone can use this board for eight hours.',
+            )
+          }}
         </p>
         <template v-if="pictures.length && left">
           <img
-            v-for="(pic, i) of pictures"
+            v-for="(pic, i) in pictures"
             :key="pic"
             :src="pic"
-            :alt="'Código de acceso ' + (i + 1)"
+            :alt="tr('Código de acceso ', 'Pairing code ') + (i + 1)"
             class="mx-auto"
           />
-          <span class="text-center">Un solo uso · Caduca en {{ left }} s</span>
+          <span class="text-center"
+            >{{ tr('Un solo uso · Caduca en', 'Single use · Expires in') }} {{ left }} s</span
+          >
         </template>
         <Button class="primary" :disabled="pending" @click="invite"
-          ><template #icon><QrCode :size="18" /></template>Generar otro código</Button
+          ><template #icon><QrCode :size="18" /></template
+          >{{ tr('Generar otro código', 'Generate another code') }}</Button
         >
       </template>
       <template v-else>
         <p>
-          Este panel solo está disponible en el ordenador. Para habilitar el móvil, inicia Next Desk
-          con la opción <strong>--lan</strong>. Si usas el código fuente, ejecuta el siguiente
-          comando.
+          {{
+            tr(
+              'Para habilitar el móvil en tu red privada inicia Next Desk con --lan. Desde el código fuente, ejecuta',
+              'To enable a phone on your private network start Next Desk with --lan. From source, run',
+            )
+          }}
         </p>
         <code>npm run lan</code>
         <p>
-          Abre <strong>{{ location.origin }}</strong> en el ordenador y vuelve a pulsar «Vincular
-          móvil» para ver el código QR.
+          {{ tr('Abre', 'Open') }} <strong>{{ location.origin }}</strong>
+          {{
+            tr(
+              'en el ordenador y pulsa «Vincular móvil».',
+              'on your computer and choose Pair phone.',
+            )
+          }}
         </p>
       </template>
       <span v-if="note" role="status">{{ note }}</span>
       <Button v-if="lan" class="subtle" @click="revoke"
-        ><template #icon><Unplug :size="16" /></template>Revocar accesos ({{ devices }})</Button
+        ><template #icon><Unplug :size="16" /></template
+        >{{ tr('Revocar accesos', 'Revoke access') }} ({{ devices }})</Button
       >
     </div>
   </Dialog>

@@ -1,0 +1,143 @@
+{
+  "id": "sonora",
+  "version": 1,
+  "title": {
+    "es": "Sonora · Abrir reproductor",
+    "en": "Sonora · Open player"
+  },
+  "actions": [
+    {
+      "id": "sonora.play",
+      "title": {
+        "es": "Reproducir",
+        "en": "Play"
+      }
+    },
+    {
+      "id": "sonora.pause",
+      "title": {
+        "es": "Pausar",
+        "en": "Pause"
+      }
+    },
+    {
+      "id": "sonora.previous",
+      "title": {
+        "es": "Anterior",
+        "en": "Previous"
+      }
+    },
+    {
+      "id": "sonora.next",
+      "title": {
+        "es": "Siguiente",
+        "en": "Next"
+      }
+    },
+    {
+      "id": "sonora.search-play",
+      "title": {
+        "es": "Buscar y reproducir",
+        "en": "Search and play"
+      },
+      "fields": ["text", "kind"]
+    },
+    {
+      "id": "sonora.search-add",
+      "title": {
+        "es": "Añadir a la cola",
+        "en": "Add to queue"
+      },
+      "fields": ["text", "kind", "position"]
+    },
+    {
+      "id": "sonora.queue",
+      "title": {
+        "es": "Actualizar cola",
+        "en": "Refresh queue"
+      },
+      "internal": true
+    }
+  ],
+  "fields": {
+    "text": {
+      "type": "string",
+      "title": {
+        "es": "Búsqueda",
+        "en": "Search"
+      },
+      "maxLength": 300,
+      "required": true
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["song", "album", "artist", "playlist"],
+      "default": "song",
+      "title": {
+        "es": "Tipo",
+        "en": "Type"
+      },
+      "required": true
+    },
+    "position": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000,
+      "title": {
+        "es": "Posición opcional",
+        "en": "Optional position"
+      }
+    }
+  },
+  "messages": {
+    "queue": {
+      "es": "A continuación",
+      "en": "Up next"
+    },
+    "empty": {
+      "es": "La cola está vacía",
+      "en": "Queue is empty"
+    },
+    "ready": {
+      "es": "Sin pista en reproducción",
+      "en": "Nothing playing"
+    },
+    "loading": {
+      "es": "Conectando con Sonora…",
+      "en": "Connecting to Sonora…"
+    },
+    "search": {
+      "es": "Canción, artista o álbum",
+      "en": "Track, artist or album"
+    },
+    "song": {
+      "es": "Canción",
+      "en": "Song"
+    },
+    "album": {
+      "es": "Álbum",
+      "en": "Album"
+    },
+    "playlist": {
+      "es": "Lista",
+      "en": "Playlist"
+    },
+    "artist": {
+      "es": "Artista",
+      "en": "Artist"
+    },
+    "now": {
+      "es": "En reproducción",
+      "en": "Now playing"
+    },
+    "ok": {
+      "es": "Orden enviada",
+      "en": "Command sent"
+    },
+    "offline": {
+      "es": "Abre Sonora en el equipo y pulsa actualizar.",
+      "en": "Open Sonora on the host and refresh."
+    }
+  },
+  "panel": true
+}

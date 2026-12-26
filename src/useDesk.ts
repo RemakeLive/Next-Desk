@@ -1,4 +1,5 @@
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { tr, extensions } from './registry.ts'
+import { computed, watch, onMounted, onUnmounted, ref } from 'vue'
 import { keys, validate, type Board, type Desk, type Pad } from './deck.ts'
 
 export function useDesk() {
@@ -13,8 +14,49 @@ export function useDesk() {
   const working = ref(false)
   const active = ref('')
   const shortcuts = ref(localStorage.getItem('shortcuts') !== 'off')
-  const modal = ref<'pad' | 'pair' | null>(null)
+  const modal = ref<'pad' | 'pair' | 'settings' | 'color' | null>(null)
   const board = computed(() => draft.value ?? desk.value?.board)
+  const pageId = ref('home')
+  const historyStack: string[] = []
+  const current = computed(
+    () => board.value?.pages.find((p) => p.id === pageId.value) ?? board.value,
+  )
+  const view = ref<{ name: string; id?: string }>()
+  function navigate(id: string) {
+    if (id === pageId.value) return
+    if (historyStack.length >= 32) historyStack.shift()
+    historyStack.push(pageId.value)
+    pageId.value = id
+    feedback.value = ''
+  }
+  function back() {
+    if (view.value) {
+      view.value = undefined
+      return
+    }
+    pageId.value = historyStack.pop() ?? 'home'
+  }
+  watch(board, (b) => {
+    if (!b?.pages.some((p) => p.id === pageId.value)) pageId.value = 'home'
+    const id = view.value?.id
+    if (
+      !b ||
+      (id &&
+        ![...b.pads, ...b.pages.flatMap((p) => p.pads)].some(
+          (p) => p.id === id && p.action === 'plugin' && p.value === view.value?.name,
+        ))
+    )
+      view.value = undefined
+  })
+  function invoke(command: string, args: unknown) {
+    return api('plugin', {
+      plugin: view.value?.name,
+      id: view.value?.id,
+      command,
+      args,
+      revision: desk.value?.revision,
+    })
+  }
   let token = sessionStorage.getItem('next-key') ?? ''
   let generation = 0
   let polling = false
@@ -34,7 +76,7 @@ export function useDesk() {
         ...(body ? { 'Content-Type': 'application/json' } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(route === 'plugin' ? 22000 : 6000),
     })
     const data = await response.json()
     if (response.status === 401) {
@@ -72,7 +114,10 @@ export function useDesk() {
         token = (await api<{ token: string }>('pair', { code })).token
         sessionStorage.setItem('next-key', token)
       } catch {
-        error.value = 'Este código ya no es válido. Genera otro desde el equipo.'
+        error.value = tr(
+          'Este código ya no es válido. Genera otro desde el equipo.',
+          'This code expired. Create a new one on the host.',
+        )
         return
       }
     }
@@ -80,7 +125,7 @@ export function useDesk() {
     poll = setInterval(sync, 2000)
   }
   function edit() {
-    if (!desk.value?.host) return
+    if (!desk.value?.host || working.value) return
     draft.value = JSON.parse(JSON.stringify(desk.value.board))
     revision.value = desk.value.revision
     editing.value = true
@@ -103,7 +148,7 @@ export function useDesk() {
         'PUT',
       )
       cancel()
-      feedback.value = 'Panel guardado'
+      feedback.value = tr('Panel guardado', 'Board saved')
     } catch (e) {
       report(e)
     } finally {
@@ -124,13 +169,47 @@ export function useDesk() {
     clearTimeout(clear)
     try {
       switch (pad.action) {
+        case 'settings':
+        case 'color':
+          modal.value = pad.action
+          return
+        case 'page':
+          navigate(pad.value)
+          return
+        case 'back':
+          back()
+          return
+        case 'reload':
+          location.reload()
+          return
+        case 'cpu':
+        case 'ram':
+        case 'blank':
+        case 'clock':
+          return
+        case 'plugin':
+          if (extensions.has(pad.value)) {
+            view.value = { name: pad.value, id: pad.id }
+            return
+          }
+          await api('plugin', { id: pad.id, revision: desk.value.revision })
+          break
         case 'fullscreen':
           if (document.fullscreenElement) await document.exitFullscreen()
           else if (document.fullscreenEnabled) await document.documentElement.requestFullscreen()
-          else throw Error('El navegador no admite pantalla completa.')
+          else
+            throw Error(
+              tr(
+                'El navegador no admite pantalla completa.',
+                'Fullscreen is unavailable in this browser.',
+              ),
+            )
           break
         case 'copy':
-          if (!navigator.clipboard) throw Error('Copiar requiere localhost o HTTPS.')
+          if (!navigator.clipboard)
+            throw Error(
+              tr('Copiar requiere localhost o HTTPS.', 'Copy requires localhost or HTTPS.'),
+            )
           await navigator.clipboard.writeText(pad.value)
           break
         case 'link':
@@ -139,7 +218,8 @@ export function useDesk() {
         default:
           desk.value = await api<Desk>('run', { id: pad.id, reset, revision: desk.value.revision })
       }
-      feedback.value = reset ? 'Reiniciado · ' + pad.label : 'Última acción · ' + pad.label
+      feedback.value =
+        (reset ? tr('Reiniciado', 'Reset') : tr('Última acción', 'Last action')) + ' · ' + pad.label
     } catch (e) {
       report(e)
     } finally {
@@ -149,12 +229,25 @@ export function useDesk() {
   }
   function keydown(event: KeyboardEvent) {
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || modal.value) return
+    if (view.value) {
+      if (event.key === 'Escape') back()
+      return
+    }
     if (editing.value) {
       if (event.key === 'Escape') cancel()
       return
     }
-    if (!shortcuts.value || event.target instanceof HTMLInputElement) return
-    const pad = board.value?.pads[keys.indexOf(event.key.toUpperCase())]
+    if (
+      !shortcuts.value ||
+      event.target instanceof HTMLInputElement ||
+      event.target instanceof HTMLSelectElement
+    )
+      return
+    if (event.key === 'Escape') {
+      back()
+      return
+    }
+    const pad = current.value?.pads[keys.indexOf(event.key.toUpperCase())]
     if (pad) {
       event.preventDefault()
       void run(pad)
@@ -173,6 +266,12 @@ export function useDesk() {
   })
   return {
     desk,
+    current,
+    pageId,
+    navigate,
+    back,
+    view,
+    invoke,
     board,
     draft,
     editing,

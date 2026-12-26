@@ -1,0 +1,146 @@
+{
+  "id": "obs",
+  "version": 1,
+  "title": {
+    "es": "OBS Studio",
+    "en": "OBS Studio"
+  },
+  "panel": false,
+  "fields": {
+    "sceneName": {
+      "type": "string",
+      "required": true,
+      "maxLength": 256,
+      "title": {
+        "es": "Nombre de escena",
+        "en": "Scene name"
+      }
+    },
+    "hotkeyName": {
+      "type": "string",
+      "required": true,
+      "maxLength": 256,
+      "title": {
+        "es": "Identificador del atajo",
+        "en": "Hotkey ID"
+      }
+    }
+  },
+  "actions": [
+    {
+      "id": "obs.scene",
+      "rpc": "SetCurrentProgramScene",
+      "title": {
+        "es": "Cambiar escena",
+        "en": "Switch scene"
+      },
+      "fields": ["sceneName"]
+    },
+    {
+      "id": "obs.hotkey",
+      "rpc": "TriggerHotkeyByName",
+      "title": {
+        "es": "Ejecutar atajo",
+        "en": "Trigger hotkey"
+      },
+      "fields": ["hotkeyName"]
+    },
+    {
+      "id": "obs.start-record",
+      "rpc": "StartRecord",
+      "title": {
+        "es": "Iniciar grabación",
+        "en": "Start recording"
+      }
+    },
+    {
+      "id": "obs.stop-record",
+      "rpc": "StopRecord",
+      "title": {
+        "es": "Detener grabación",
+        "en": "Stop recording"
+      }
+    },
+    {
+      "id": "obs.toggle-record",
+      "rpc": "ToggleRecord",
+      "title": {
+        "es": "Alternar grabación",
+        "en": "Toggle recording"
+      }
+    },
+    {
+      "id": "obs.start-stream",
+      "rpc": "StartStream",
+      "title": {
+        "es": "Iniciar emisión",
+        "en": "Start streaming"
+      }
+    },
+    {
+      "id": "obs.stop-stream",
+      "rpc": "StopStream",
+      "title": {
+        "es": "Detener emisión",
+        "en": "Stop streaming"
+      }
+    },
+    {
+      "id": "obs.toggle-stream",
+      "rpc": "ToggleStream",
+      "title": {
+        "es": "Alternar emisión",
+        "en": "Toggle streaming"
+      }
+    },
+    {
+      "id": "obs.start-virtualcam",
+      "rpc": "StartVirtualCam",
+      "title": {
+        "es": "Iniciar cámara virtual",
+        "en": "Start virtual camera"
+      }
+    },
+    {
+      "id": "obs.stop-virtualcam",
+      "rpc": "StopVirtualCam",
+      "title": {
+        "es": "Detener cámara virtual",
+        "en": "Stop virtual camera"
+      }
+    },
+    {
+      "id": "obs.toggle-virtualcam",
+      "rpc": "ToggleVirtualCam",
+      "title": {
+        "es": "Alternar cámara virtual",
+        "en": "Toggle virtual camera"
+      }
+    },
+    {
+      "id": "obs.pauserecord",
+      "rpc": "PauseRecord",
+      "title": {
+        "es": "Pausar grabación",
+        "en": "Pause recording"
+      }
+    },
+    {
+      "id": "obs.resumerecord",
+      "rpc": "ResumeRecord",
+      "title": {
+        "es": "Reanudar grabación",
+        "en": "Resume recording"
+      }
+    },
+    {
+      "id": "obs.togglerecordpause",
+      "rpc": "ToggleRecordPause",
+      "title": {
+        "es": "Alternar pausa",
+        "en": "Toggle recording pause"
+      }
+    }
+  ],
+  "messages": {}
+}

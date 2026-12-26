@@ -1,0 +1,42 @@
+{
+  "id": "monitor",
+  "version": 1,
+  "title": {
+    "es": "Monitor del sistema",
+    "en": "System monitor"
+  },
+  "actions": [
+    {
+      "id": "monitor.read",
+      "title": {
+        "es": "Actualizar métricas",
+        "en": "Refresh metrics"
+      },
+      "internal": true
+    }
+  ],
+  "fields": {},
+  "messages": {
+    "ram": {
+      "es": "Memoria",
+      "en": "Memory"
+    },
+    "uptime": {
+      "es": "Tiempo encendido",
+      "en": "Uptime"
+    },
+    "title": {
+      "es": "Monitor del sistema",
+      "en": "System monitor"
+    },
+    "live": {
+      "es": "Cada 2 segundos",
+      "en": "Every 2 seconds"
+    },
+    "loading": {
+      "es": "Leyendo métricas…",
+      "en": "Reading metrics…"
+    }
+  },
+  "panel": true
+}

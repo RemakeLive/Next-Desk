@@ -106,3 +106,153 @@ test('the panel uses the viewport in both orientations without scrolling', async
       await page.screenshot({ path: info.outputPath(width + '.png') })
   }
 })
+
+test('a lazy WASM plugin renders a queue in isolation and routes only its commands', async ({
+  page,
+}, info) => {
+  const errors: string[] = [],
+    wasm: string[] = [],
+    calls: unknown[] = []
+  page.on('pageerror', (err) => errors.push(err.message))
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') console.log(msg.text().slice(0, 250))
+  })
+  page.on('response', (res) => {
+    if (res.url().endsWith('.wasm')) wasm.push(res.url())
+  })
+  await page.route('**/api/plugin', (route) => {
+    const body = route.request().postDataJSON()
+    calls.push(body)
+    return route.fulfill({
+      json:
+        body.command === 'sonora.queue'
+          ? {
+              current: { title: 'Luz de invierno', artist: 'Prueba local' },
+              upcoming: [
+                { title: 'Costa norte', artist: 'Demo' },
+                { title: 'Horizonte', artist: 'Demo' },
+              ],
+            }
+          : {},
+    })
+  })
+  await page.goto('/')
+  const player = page.getByRole('button', { name: 'Sonora', exact: true })
+  await expect(player).toBeVisible()
+  expect(wasm).toHaveLength(0)
+  await player.click()
+  const frame = page.frameLocator('iframe')
+  await expect(frame.getByText('Luz de invierno')).toBeVisible({ timeout: 15000 })
+  await expect(frame.locator('main')).toHaveCSS('display', 'grid')
+  expect(wasm).toHaveLength(2)
+  expect(
+    await frame.locator('main').evaluate(() => {
+      try {
+        return !!parent.document
+      } catch {
+        return false
+      }
+    }),
+  ).toBe(false)
+  await page.screenshot({ path: info.outputPath('sonora.png') })
+  await frame.getByRole('textbox').fill('Ejemplo')
+  await frame.getByRole('button', { name: 'Añadir a la cola' }).click()
+  await expect(frame.getByRole('status')).toHaveText('Orden enviada')
+  expect(calls).toContainEqual(
+    expect.objectContaining({
+      command: 'sonora.search-add',
+      args: { text: 'Ejemplo', kind: 'song' },
+    }),
+  )
+  await page.getByRole('button', { name: 'Atrás' }).click()
+  await expect(page.getByRole('button', { name: 'Editar panel' })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('reorder, create a page with a schema action and save its plugin shortcut', async ({
+  page,
+}, info) => {
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Editar panel').click()
+  const tiles = page.locator('.cell')
+  await tiles.first().dragTo(tiles.nth(2))
+  await expect(tiles.nth(2)).toContainText('Micrófono')
+  await button('Página').click()
+  await page.getByLabel('Nombre del panel').fill('Música')
+  await button('Añadir botón').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Acción').selectOption('sonora.search-add')
+  await dialog.getByRole('textbox', { name: /Búsqueda/ }).fill('Solicitud de prueba')
+  await expect(dialog.locator('.base-schema-form')).toContainText('Canción')
+  await expect(dialog.getByRole('spinbutton')).toHaveCount(0)
+  await dialog.getByRole('checkbox').check()
+  await expect(dialog.locator('.base-spin-box input')).toBeVisible()
+  await dialog.getByRole('checkbox').uncheck()
+  await page.screenshot({ path: info.outputPath('dynamic.png') })
+  await button('Aplicar').click()
+  await button('Añadir botón').click()
+  await dialog.getByLabel('Acción').selectOption('sonora')
+  await button('Aplicar').click()
+  await button('Guardar').click()
+  await expect(page.getByRole('status')).toContainText('Panel guardado')
+  await page.reload()
+  await page.getByRole('tab', { name: /Música/ }).click()
+  await expect(button('Sonora · Abrir reproductor')).toBeVisible()
+  await button('Editar panel').click()
+  await button('Editar Añadir a la cola').click()
+  await expect(dialog.getByRole('textbox', { name: /Búsqueda/ })).toHaveValue('Solicitud de prueba')
+  await page.keyboard.press('Escape')
+  await button('Cancelar').click()
+  await button('Atrás').click()
+  await expect(tiles.nth(2)).toContainText('Micrófono')
+  await button('Ajustes').click()
+  await page.getByLabel('Idioma').selectOption('en')
+  await page.keyboard.press('Escape')
+  await expect(button('Edit board')).toBeVisible()
+})
+
+test('monitor opens live host data via a second plugin and switches locale', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Ajustes' }).click()
+  await page.getByLabel('Idioma').selectOption('en')
+  await page.getByRole('button', { name: 'System monitor' }).click()
+  const frame = page.frameLocator('iframe')
+  await expect(frame.getByText(/GiB/)).toBeVisible({ timeout: 15000 })
+  await expect(frame.getByText('Memory')).toBeVisible()
+  await page.screenshot({ path: info.outputPath('monitor.png') })
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Edit board' })).toBeVisible()
+})
+
+test('a legacy board imports as a draft, can be cancelled, and supports custom color tools', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Ajustes').click()
+  const file = page.locator('input[type=file]')
+  const pad = { id: 'colors', label: 'Paleta', color: '#ab12ef', action: 'color', value: '' }
+  const upload = (color: string) =>
+    file.setInputFiles({
+      name: 'desk.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ title: 'Estudio', pads: [{ ...pad, color }] })),
+    })
+  await upload('url(bad)')
+  await expect(page.getByRole('alert')).toContainText('Copia no válida')
+  await upload(pad.color)
+  await expect(button('Editar Paleta')).toBeVisible()
+  await button('Cancelar').click()
+  await expect(page.getByRole('heading', { name: 'Mi escritorio' })).toBeVisible()
+  await button('Ajustes').click()
+  await upload(pad.color)
+  await button('Guardar').click()
+  await button('Paleta').click()
+  await page.locator('input[type=color]').fill('#aabbcc')
+  await expect(page.getByLabel('RGB')).toHaveValue('170, 187, 204')
+})

@@ -1,6 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import {
+  Palette,
+  Settings,
+  Cpu,
+  MemoryStick,
+  Video,
+  Activity,
+  Folder,
+  ArrowLeft,
+  RefreshCw,
+  SquareDashed,
+  Clock,
+  Music,
   Mic,
   VolumeX,
   Volume1,
@@ -17,6 +29,16 @@ import {
 import { readout, type Pad } from './deck.ts'
 const props = defineProps<{ pad: Pad; now: number; value?: number }>()
 const icons = {
+  color: Palette,
+  settings: Settings,
+  cpu: Cpu,
+  ram: MemoryStick,
+  page: Folder,
+  back: ArrowLeft,
+  reload: RefreshCw,
+  blank: SquareDashed,
+  clock: Clock,
+  plugin: Music,
   mic: Mic,
   mute: VolumeX,
   down: Volume1,
@@ -40,7 +62,8 @@ const output = computed(() => readout(props.pad, props.value, props.now))
 </script>
 <template>
   <span class="symbol inline-flex items-center justify-center gap-2" :class="{ numeric: output }">
-    <svg v-if="youtube" viewBox="0 0 40 40" aria-hidden="true" width="40" height="40">
+    <span v-if="pad.symbol" class="glyph">{{ pad.symbol }}</span>
+    <svg v-else-if="youtube" viewBox="0 0 40 40" aria-hidden="true" width="40" height="40">
       <path
         fill="currentColor"
         fill-rule="evenodd"
@@ -49,7 +72,13 @@ const output = computed(() => readout(props.pad, props.value, props.now))
     </svg>
     <component
       v-else
-      :is="icons[pad.action]"
+      :is="
+        pad.action === 'plugin' && pad.value.startsWith('obs.')
+          ? Video
+          : pad.action === 'plugin' && pad.value === 'monitor'
+            ? Activity
+            : icons[pad.action]
+      "
       :size="output ? 24 : 36"
       :stroke-width="1.8"
       :fill="['play', 'previous', 'next'].includes(pad.action) ? 'currentColor' : 'none'"

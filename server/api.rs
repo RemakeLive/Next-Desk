@@ -112,9 +112,9 @@ impl Desk {
             )
         })?;
         self.values.retain(|id, _| {
-            self.board.pads.iter().any(|old| {
+            self.board.all().any(|old| {
                 old.id == *id
-                    && next.pads.iter().any(|new| {
+                    && next.all().any(|new| {
                         new.id == *id && new.action == old.action && new.value == old.value
                     })
             })
@@ -126,8 +126,7 @@ impl Desk {
     fn run(&mut self, body: &Value) -> Result<Option<Action>, Failure> {
         let pad = self
             .board
-            .pads
-            .iter()
+            .all()
             .find(|p| body["id"] == p.id)
             .ok_or_else(|| invalid("Botón desconocido."))?;
         let reset = body["reset"] == true;
@@ -149,7 +148,19 @@ impl Desk {
                         * 1000
                 };
             }
-            Action::Copy | Action::Link | Action::Fullscreen => {
+            Action::Copy
+            | Action::Link
+            | Action::Fullscreen
+            | Action::Page
+            | Action::Back
+            | Action::Reload
+            | Action::Blank
+            | Action::Cpu
+            | Action::Ram
+            | Action::Color
+            | Action::Settings
+            | Action::Clock
+            | Action::Plugin => {
                 return Err(invalid("Esta acción se ejecuta en el navegador."));
             }
             action => {
@@ -237,6 +248,47 @@ pub async fn handle(
             }
             desk.save(body)?;
         }
+        (Method::POST, "plugin") => {
+            if body["revision"] != desk.revision {
+                return Err(fail(StatusCode::CONFLICT, "El panel cambió."));
+            }
+            // The local catalog can preview an installed plugin. A remote can
+            // invoke only a saved page or a fixed action with its saved arguments.
+            let pad = desk
+                .board
+                .all()
+                .find(|p| body["id"] == p.id && p.action == Action::Plugin);
+            if pad.is_none() && (!owner || !body["id"].is_null()) {
+                return Err(deny());
+            }
+            let command = crate::plugins::resolve(pad, &body).map_err(invalid)?;
+            if desk
+                .last_action
+                .is_some_and(|t| t.elapsed() < Duration::from_millis(80))
+            {
+                return Err(busy());
+            }
+            desk.last_action = Some(Instant::now());
+            let _guard = if !matches!(command, crate::plugins::Request::Monitor) {
+                Some(desk.controls.clone().try_lock_owned().map_err(|_| busy())?)
+            } else {
+                None
+            };
+            drop(desk);
+            let result = crate::plugins::execute(command).await.map_err(invalid)?;
+            if let Some(t) = token
+                && !endpoint
+                    .shared
+                    .lock()
+                    .await
+                    .phones
+                    .get(t)
+                    .is_some_and(|end| *end > Instant::now())
+            {
+                return Err(deny());
+            }
+            return Ok(Json(result));
+        }
         (Method::POST, "run") => {
             if body["revision"] != desk.revision {
                 return Err(fail(
@@ -257,7 +309,23 @@ pub async fn handle(
         }
         _ => return Err(deny()),
     }
-    Ok(desk.snapshot(owner))
+    let mut snapshot = desk.snapshot(owner);
+    let sensors = desk
+        .board
+        .all()
+        .filter(|pad| matches!(pad.action, Action::Cpu | Action::Ram))
+        .map(|pad| (pad.id.clone(), pad.action))
+        .collect::<Vec<_>>();
+    drop(desk);
+    if !sensors.is_empty()
+        && let Ok(Ok(metrics)) = tokio::task::spawn_blocking(crate::plugins::metrics).await
+    {
+        for (id, action) in sensors {
+            let key = if action == Action::Cpu { "cpu" } else { "ram" };
+            snapshot["values"][id] = metrics[key].clone();
+        }
+    }
+    Ok(snapshot)
 }
 #[cfg(test)]
 mod tests;

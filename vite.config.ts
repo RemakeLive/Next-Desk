@@ -4,8 +4,10 @@ import vize from '@vizejs/vite-plugin'
 import { createBundledWasmCompiler } from '@windrust/wasm'
 import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
+import { gzipSync } from 'node:zlib'
+import { readFileSync } from 'node:fs'
 
-// Run the same Rust compiler on all build hosts. No WASM ships to the controller.
+// Compile the main grid at build time. Only full-page plugins load WASM in the browser.
 function windrust(): Plugin {
   const id = 'virtual:windrust.css'
   return {
@@ -55,9 +57,36 @@ function windrust(): Plugin {
   }
 }
 
+function frame(): Plugin {
+  function html() {
+    return readFileSync('src/stage/frame.html', 'utf8').replace('/*VUE_RUNTIME*/', () =>
+      readFileSync('node_modules/vue/dist/vue.runtime.global.prod.js', 'utf8'),
+    )
+  }
+  return {
+    name: 'sandboxed-plugin-frame',
+    generateBundle(_, bundle) {
+      // Keep the content-hashed URL. The embedded server returns Content-Encoding.
+      for (const asset of Object.values(bundle)) {
+        if (asset.type === 'asset' && asset.fileName.endsWith('.wasm'))
+          asset.source = gzipSync(asset.source)
+      }
+
+      this.emitFile({ type: 'asset', fileName: 'plugin.html', source: html() })
+    },
+    configureServer(server) {
+      server.middlewares.use('/plugin.html', (_req, res) => {
+        res.setHeader('Content-Type', 'text/html')
+        res.end(html())
+      })
+    },
+  }
+}
 const devOrigin = 'http://127.0.0.1:5173'
 const rustOrigin = 'http://127.0.0.1:16529'
 export default defineConfig({
+  worker: { format: 'es' },
+  optimizeDeps: { exclude: ['@vizejs/wasm', '@windrust/wasm'] },
   server: {
     host: '127.0.0.1',
     port: 5173,
@@ -80,6 +109,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    frame(),
     windrust(),
     vize(),
     {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref } from 'vue'
+import { tr } from './registry.ts'
 import { X } from '@lucide/vue'
 defineProps<{ title: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -11,7 +12,7 @@ onBeforeUnmount(() => element.value?.close())
   <dialog ref="element" aria-labelledby="dialog-title" @cancel.prevent="emit('close')">
     <div class="flex items-center justify-between gap-3">
       <h2 id="dialog-title">{{ title }}</h2>
-      <button type="button" class="icon" aria-label="Cerrar" @click="emit('close')">
+      <button type="button" class="icon" :aria-label="tr('Cerrar', 'Close')" @click="emit('close')">
         <X :size="20" />
       </button>
     </div>

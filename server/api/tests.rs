@@ -62,6 +62,18 @@ async fn pairing_permissions_and_revocation() {
         call(
             LAN,
             "POST",
+            "plugin",
+            json!({"revision":0,"plugin":"monitor","command":"monitor.read","args":{}}),
+            token
+        )
+        .await
+        .0,
+        403
+    );
+    assert_eq!(
+        call(
+            LAN,
+            "POST",
             "run",
             json!({"revision":0,"id":"mic","action":"play"}),
             token
@@ -151,4 +163,44 @@ fn reject_invalid_pads() {
         }
         assert!(!serde_json::from_value::<Board>(board).is_ok_and(|b| b.validate().is_ok()))
     }
+}
+
+#[tokio::test]
+async fn pages_and_legacy_boards() {
+    let dir = tempfile::tempdir().unwrap();
+    let desk = Desk::load(dir.path().join("board.json"), vec![]).unwrap();
+    let mut board: Value = serde_json::from_str(include_str!("../default.json")).unwrap();
+    let put = |b: Value, r: u64| {
+        send(
+            &desk,
+            LOCAL,
+            "PUT",
+            "desk",
+            json!({"board":b,"revision":r}),
+            "",
+        )
+    };
+    let (status, result) = put(board.clone(), 0).await;
+    assert_eq!(status, 200);
+    assert_eq!(result["board"]["columns"], 4);
+    let mut pad = board["pads"][0].clone();
+    pad["action"] = json!("counter");
+    board["pages"] = json!([{"id":"live","title":"Live","pads":[pad]}]);
+    assert_eq!(put(board.clone(), 1).await.0, 400);
+    board["pages"][0]["pads"][0]["id"] = json!("secondary");
+    board["pads"][0]["action"] = json!("page");
+    board["pads"][0]["value"] = json!("missing");
+    assert_eq!(put(board.clone(), 1).await.0, 400);
+    board["pads"][0]["value"] = json!("live");
+    assert_eq!(put(board, 1).await.0, 200);
+    let (_, result) = send(
+        &desk,
+        LOCAL,
+        "POST",
+        "run",
+        json!({"id":"secondary","revision":2}),
+        "",
+    )
+    .await;
+    assert_eq!(result["values"]["secondary"], 1);
 }
