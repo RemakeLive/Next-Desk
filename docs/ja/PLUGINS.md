@@ -81,6 +81,8 @@ Next Deskを再コンパイルせずにページを追加し、登録済みの�
 
 パネルには `theme` とCSS変数 `--accent`、`--surface`、`--background`、`--radius`、`--gap` が渡されます。標準テーマ用に代替値を用意してください。例えば `color: var(--accent, #c0f388)` と指定します。
 
+音声入力付きの文字列には `"widget": "search"` を使います。マニフェストに `"voiceSearch": true` を追加するとホストのマイクボタンが表示されます。`props.dictation?.value` を監視し、`{ text }` を受け取るか、`{ focus: true }` で入力欄にフォーカスを移します。iframe に音声は渡りません。横方向の操作を戻るジェスチャーから除外するには `data-no-swipe` を指定します。
+
 ## コンパイルと権限
 
 [コンパイラー](../../src/stage/)は[Stage Engine](https://github.com/RemakeLive/stage-engine/tree/0e2be5e2668a47eb3e853eac96a07581fc6c4950/src/compiler)のクラス抽出、モジュールの連結、バックグラウンド処理を[MITライセンス](../../src/stage/LICENSE)のもとで取り入れています。最初のプラグインページを開くと、ブラウザーのワーカー内でVizeとWindRustが動作します。このビルドのWASMファイルは2つ合わせて圧縮後約10.3 MBです。URLごとにキャッシュされ、各コンポーネントのコンパイル結果は再読み込みまでメモリに保持されます。

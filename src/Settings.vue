@@ -14,6 +14,8 @@ import {
   Plus,
   Search,
   Keyboard,
+  MoveHorizontal,
+  ArrowLeft,
   ChevronRight,
   RefreshCw,
   Smartphone,
@@ -31,6 +33,8 @@ const props = defineProps<{
   host: boolean
   devices: number
   disabled: boolean
+  swipe: boolean
+  showBack: boolean
   shortcuts: boolean
   badges: boolean
   page: string
@@ -45,6 +49,8 @@ const emit = defineEmits<{
   navigate: [id: string]
   toggle: []
   badges: []
+  swipe: []
+  showBack: []
   edit: []
   add: []
   find: []
@@ -187,6 +193,25 @@ async function read(event: Event) {
           >
             {{ tr('Mostrar teclas', 'Show key labels') }}<span class="toggle"></span>
           </button>
+          <button class="shortcut setting-row" :aria-pressed="swipe" @click="emit('swipe')">
+            <MoveHorizontal :size="17" />{{ tr('Deslizar para volver', 'Swipe to go back')
+            }}<span class="toggle"></span>
+          </button>
+          <button
+            class="shortcut setting-row"
+            :aria-pressed="showBack"
+            :disabled="!swipe"
+            @click="emit('showBack')"
+          >
+            <ArrowLeft :size="17" />{{ tr('Mostrar botón Atrás', 'Show Back button')
+            }}<span class="toggle"></span>
+          </button>
+          <small v-if="swipe" class="nav-tip">{{
+            tr(
+              'Esc o desliza en horizontal para volver un nivel.',
+              'Press Esc or swipe horizontally to go back one level.',
+            )
+          }}</small>
           <label class="setting-row"
             ><Languages :size="17" />{{ tr('Idioma', 'Language')
             }}<select v-model="language">
@@ -337,6 +362,14 @@ dialog:has(.preferences) {
 .settings-controls .setting-row {
   padding: 6px 9px;
   min-height: 46px;
+}
+.nav-tip {
+  color: var(--muted);
+  padding: 0 10px 8px;
+  line-height: 1.4;
+}
+.settings-controls .toggle {
+  flex-shrink: 0;
 }
 .settings-controls select {
   max-width: 62%;

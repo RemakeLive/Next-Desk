@@ -65,8 +65,6 @@
   "Add screen": "Ansicht hinzufügen",
   "Create folder": "Ordner erstellen",
   "New button": "Neue Taste",
-  "Move left": "Nach links verschieben",
-  "Move right": "Nach rechts verschieben",
   "Position": "Position",
   "Action": "Aktion",
   "Change action": "Aktion ändern",
@@ -188,5 +186,11 @@
   "Symbol or HTTPS URL": "Symbol oder HTTPS-URL",
   "Import image": "Bild importieren",
   "Upload image": "Bild hochladen",
-  "Choose icon": "Symbol wählen"
+  "Choose icon": "Symbol wählen",
+  "Swipe to go back": "Zum Zurückgehen wischen",
+  "Show Back button": "Zurück-Taste anzeigen",
+  "Press Esc or swipe horizontally to go back one level.": "Mit Esc oder horizontalem Wischen eine Ebene zurückgehen.",
+  "Cancel dictation": "Diktat abbrechen",
+  "Dictate search": "Suche diktieren",
+  "Use your keyboard microphone or type your search.": "Nutze das Mikrofon der Tastatur oder tippe deine Suche ein."
 }

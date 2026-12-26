@@ -3,7 +3,7 @@ import { ink } from './theme.ts'
 import { ref, computed } from 'vue'
 import { Button, TextField } from '@remakelive/ui'
 import { Tabs, SchemaForm, type JsonObject } from '@remakelive/ui/advanced'
-import { ArrowLeft, ArrowRight, Check, Trash2, CopyPlus } from '@lucide/vue'
+import { LayoutGrid, ChevronDown, Settings as Gear, Check, Trash2, CopyPlus } from '@lucide/vue'
 import { actionId, colors, capacity, padLabel, validatePad, type Pad } from './deck.ts'
 import {
   catalog,
@@ -28,6 +28,8 @@ const props = defineProps<{
   icons?: Record<string, string>
   pads: Pad[]
   index: number
+  columns: number
+  settingsIndex?: number | null
   pages: { value: string; label: string }[]
   page: string
 }>()
@@ -98,6 +100,28 @@ const preview = computed(() => ({
   value: def.value.valueField ? String(model.value[def.value.valueField] ?? '') : item.value.value,
 }))
 const position = ref(props.index)
+const positioning = ref(false)
+const slots = computed(() => {
+  const items = props.pads.slice()
+  if (original) items.splice(props.index, 1)
+  items.splice(position.value, 0, item.value)
+  const entries = items.map((pad, index) => ({ pad, index }))
+  entries.splice(props.settingsIndex ?? entries.length, 0, {
+    pad: {
+      id: '@settings',
+      label: tr('Ajustes', 'Settings'),
+      color: '#bbc1cb',
+      action: '',
+      value: '',
+    },
+    index: -1,
+  })
+  return entries
+})
+function place(index: number) {
+  position.value = index
+  positioning.value = false
+}
 const tab = ref('config')
 const iconPending = ref(false)
 const images = ref({ ...props.icons })
@@ -183,26 +207,44 @@ function apply(duplicate = false) {
               maxlength="36"
               required
           /></label>
-          <div v-if="original" class="position">
-            <button
-              type="button"
-              :aria-label="tr('Mover a la izquierda', 'Move left')"
-              :disabled="position === 0"
-              @click="position--"
-            >
-              <ArrowLeft :size="16" />
-            </button>
-            <span>{{ tr('Posición', 'Position') }} {{ position + 1 }} / {{ pads.length }}</span>
-            <button
-              type="button"
-              :aria-label="tr('Mover a la derecha', 'Move right')"
-              :disabled="position === pads.length - 1"
-              @click="position++"
-            >
-              <ArrowRight :size="16" />
-            </button>
-          </div>
+          <button
+            v-if="pads.length > (original ? 1 : 0)"
+            type="button"
+            class="position"
+            :aria-expanded="positioning"
+            @click="positioning = !positioning"
+          >
+            <LayoutGrid :size="16" />{{ tr('Posición', 'Position') }} {{ position + 1 }} /
+            {{ slots.length - 1 }}<ChevronDown :size="16" />
+          </button>
         </div>
+      </div>
+      <div
+        v-if="positioning"
+        class="slot-map"
+        :style="{ '--cols': columns }"
+        role="group"
+        :aria-label="tr('Posición', 'Position')"
+      >
+        <button
+          v-for="{ pad, index: i } in slots"
+          type="button"
+          :key="pad.id"
+          :disabled="i < 0"
+          :aria-pressed="i === position"
+          :title="padLabel(pad)"
+          :aria-label="
+            i < 0 ? pad.label : tr('Posición', 'Position') + ' ' + (i + 1) + ' · ' + padLabel(pad)
+          "
+          :style="{ color: pad.color }"
+          @click="place(i)"
+        >
+          <Gear v-if="i < 0" :size="16" />
+          <img v-else-if="pad.imageId" :src="images[pad.imageId]" alt="" />
+          <span v-else-if="pad.symbol">{{ pad.symbol }}</span>
+          <component v-else :is="iconFor(catalog.get(pad.action)?.icon)" :size="16" />
+          <small v-if="i >= 0">{{ i + 1 }}</small>
+        </button>
       </div>
       <Tabs v-model="tab" :tabs="sections" :label="tr('Secciones', 'Sections')" />
       <div class="key-pane" v-show="tab === 'config'" @invalid.capture="tab = 'config'">
@@ -405,18 +447,67 @@ dialog:has(.key-editor) {
 .key-summary .position {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
+  color: #c5cbd5;
   margin-top: 6px;
+  width: 100%;
+  min-height: 36px;
+  background: #252830;
+  border-radius: 9px;
+  padding: 0 10px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.key-summary .position button {
+.position svg:last-child {
+  margin-left: auto;
+  transition: transform 0.18s;
+}
+.position[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.slot-map {
   display: grid;
-  place-items: center;
-  border-radius: 8px;
-  background: #262930;
-  width: 36px;
-  height: 34px;
-  color: #f3f4f8;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 5px;
+  max-height: 230px;
+  overflow: auto;
+  padding: 3px;
+  animation: pane-in 0.18s ease-out;
+}
+.slot-map button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #252830;
+  min-height: 42px;
+  border: 1px solid #ffffff0b;
+}
+.slot-map button[aria-pressed='true'],
+.slot-map button:enabled:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, #17191e);
+}
+.slot-map img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+.slot-map small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.slot-map span {
+  overflow: hidden;
+  max-width: 22px;
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  .slot-map {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .key-editor .base-tabs__list {
   display: grid;

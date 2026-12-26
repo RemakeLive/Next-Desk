@@ -36,9 +36,13 @@ El campo de búsqueda funciona como un cuadro combinado. Las flechas recorren lo
 | `@keyboard "atajo de teclado"` | Una frase concreta dentro del plugin de teclado. |
 | `@mixer volumen` | Controles individuales de las aplicaciones de audio. |
 
+Pulsa el micrófono para dictar una búsqueda. Sonora muestra resultados sin iniciar la reproducción. En el editor, el dictado rellena el campo de búsqueda. El navegador puede usar un servicio de voz en línea. En LAN por HTTP o si el reconocimiento no está disponible, usa el micrófono del teclado o escribe.
+
 <p><img src="../demo/plugins.png" width="260" alt="Directorio móvil de plugins"><img src="../demo/search.png" width="260" alt="Filtro de acciones de grabación en OBS"></p>
 
 ## Editar en el móvil
+
+Pulsa **Esc** o desliza horizontalmente en cualquiera de los dos sentidos para volver un nivel. Empieza lejos de los bordes. En **Ajustes → Panel** puedes ocultar el botón Atrás automático en este dispositivo. Se muestra por defecto y reaparece si desactivas los gestos. En el editor, abre **Posición** y toca una casilla para mover el botón. El engranaje marca la casilla de Ajustes.
 
 En el equipo abre **Ajustes → Panel → Editar panel**. Usa el menú contextual de un botón para editarlo directamente. Arrastra para reordenar o usa Alt y las flechas. Los cambios se conservan al pulsar **Guardar**. La X de la barra superior cancela el borrador completo.
 

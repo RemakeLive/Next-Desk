@@ -1111,3 +1111,161 @@ test('folder editor keeps the current page, collapses the app combo and reuses r
   expect(board.pages[0].pads[0].config.app).toBe('paint.desktop')
   expect(errors).toEqual([])
 })
+
+test('touch navigation goes up one level in either direction and keeps Back by default', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 800 },
+    baseURL,
+  })
+  try {
+    const page = await context.newPage()
+    const cdp = await context.newCDPSession(page)
+    async function swipe(x: number, dx: number, y = 274, dy = 0) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+      for (let n = 1; n <= 5; n++)
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: x + (dx * n) / 5, y: y + (dy * n) / 5 }],
+        })
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    await page.route('**/api/plugin', (r) =>
+      r.fulfill({ json: { current: { title: 'Estudio', artist: 'Test' }, upcoming: [] } }),
+    )
+    await page.goto('/')
+    const back = page.getByRole('button', { name: 'Atrás', exact: true })
+    await page.locator('#tile-media').tap()
+    await expect(back).toBeVisible()
+    await swipe(85, 3, 310, 112)
+    await expect(back).toBeVisible()
+    await swipe(85, 174)
+    await expect(page.locator('#tile-media')).toBeVisible()
+    await settings(page)
+    await page.getByRole('button', { name: 'Mostrar botón Atrás' }).click()
+    await page.getByRole('button', { name: 'Atajos de teclado' }).click()
+    await page.keyboard.press('Escape')
+    await page.reload()
+    await page.locator('#tile-media').tap()
+    await expect(page.locator('#tile-previous')).toBeVisible()
+    await expect(back).toHaveCount(0)
+    await page.locator('#tile-media-sonora').tap()
+    const frame = page.frameLocator('iframe')
+    const title = frame.getByRole('heading', { name: 'Estudio' })
+    await expect(title).toBeVisible({ timeout: 15000 })
+    await expect(back).toHaveCount(0)
+    const y = (await title.boundingBox())!.y
+    await swipe(302, -175, y + 5)
+    await expect(page.locator('#tile-previous')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#tile-media')).toBeVisible()
+    await settings(page)
+    await page.getByRole('button', { name: 'Deslizar para volver' }).click()
+    await page.keyboard.press('Escape')
+    await page.locator('#tile-media').tap()
+    await expect(back).toBeVisible()
+    await swipe(300, -160)
+    await expect(back).toBeVisible()
+  } finally {
+    await context.close()
+  }
+})
+test('position map moves the existing pad and speech fills search fields only on demand', async ({
+  page,
+}, info) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'SpeechRecognition', {
+      value: class {
+        onresult!: (e: unknown) => void
+        start() {
+          this.onresult({ results: [[{ transcript: 'Piano jazz' }]] })
+        }
+        abort() {}
+      },
+    })
+  })
+  const calls: string[] = []
+  await page.route('**/api/plugin', (r) => {
+    const { command, args } = r.request().postDataJSON()
+    calls.push(command)
+    if (command === 'sonora.search')
+      return r.fulfill({ json: [{ title: args.text + ' · 01', kind: 'song', artist: 'Estudio' }] })
+    return r.fulfill({
+      json: {
+        current: { title: 'Demo', artist: 'Test', duration: 200 },
+        state: 'paused',
+        position: 63,
+        upcoming: [],
+      },
+    })
+  })
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/#folder=media-controls')
+  const dialog = page.getByRole('dialog')
+  const btn = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.locator('#tile-media-sonora').click({ button: 'right' })
+  await dialog.locator('.position').click()
+  await expect(dialog.locator('.slot-map button:disabled')).toHaveCount(1)
+  await page.screenshot({ path: info.outputPath('positions.png'), animations: 'disabled' })
+  await dialog.getByRole('button', { name: /Posición 1 ·/ }).click()
+  await btn('Aplicar').click()
+  await expect(page.locator('.cell .pad').first()).toHaveId('tile-media-sonora')
+  await btn('Guardar').click()
+  await expect(page.getByRole('status')).toHaveText('Panel guardado')
+  await page.locator('#tile-media-sonora').click()
+  const frame = page.frameLocator('iframe')
+  await expect(frame.getByText('En pausa')).toBeVisible({ timeout: 15000 })
+  await expect(frame.getByText('1:03')).toBeVisible()
+  await btn('Dictar búsqueda').click()
+  await expect(frame.getByText('Piano jazz · 01')).toBeVisible()
+  await expect(frame.getByRole('textbox').first()).toHaveValue('Piano jazz')
+  await frame.getByRole('textbox').first().press('Escape')
+  await expect(frame.getByRole('textbox').first()).toHaveValue('')
+  await frame.getByRole('textbox').first().press('Escape')
+  await expect(page.locator('#tile-media-sonora')).toBeVisible()
+  await settings(page)
+  await btn('Añadir botón').click()
+  await dialog.getByRole('combobox').fill('@sonora "Buscar y reproducir"')
+  await dialog.getByRole('option').first().click()
+  await btn('Dictar búsqueda').click()
+  await expect(dialog.getByRole('textbox', { name: 'Búsqueda' })).toHaveValue('Piano jazz')
+  await page.screenshot({ path: info.outputPath('voice.png'), animations: 'disabled' })
+  expect(calls.every((c) => ['sonora.queue', 'sonora.search'].includes(c))).toBe(true)
+})
+test('Sonora recovers from a failed read and ignores a stale snapshot after transport', async ({
+  page,
+}) => {
+  let reads = 0
+  let release!: () => void
+  const stale = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/plugin', async (r) => {
+    if (r.request().postDataJSON().command !== 'sonora.queue') return r.fulfill({ json: {} })
+    const n = ++reads
+    if (n === 1) return r.fulfill({ status: 503, json: { error: 'Offline' } })
+    if (n === 3) await stale
+    return r.fulfill({
+      json: {
+        current: { title: n < 4 ? 'Uno' : 'Dos', artist: 'Demo', duration: 120 },
+        state: 'playing',
+        position: 15,
+        upcoming: [],
+      },
+    })
+  })
+  await page.goto('/#screen=sonora')
+  const f = page.frameLocator('iframe')
+  await expect(f.getByText('Offline')).toBeVisible({ timeout: 15000 })
+  await expect(f.getByText('Uno')).toBeVisible()
+  await expect.poll(() => reads).toBe(3)
+  await f.getByRole('button', { name: 'Siguiente' }).click()
+  await expect(f.getByText('Dos')).toBeVisible()
+  release()
+  await page.waitForLoadState('networkidle')
+  await expect(f.getByText('Dos')).toBeVisible()
+})

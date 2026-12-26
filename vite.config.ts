@@ -59,9 +59,16 @@ function windrust(): Plugin {
 
 function frame(): Plugin {
   function html() {
-    return readFileSync('src/stage/frame.html', 'utf8').replace('/*VUE_RUNTIME*/', () =>
-      readFileSync('node_modules/vue/dist/vue.runtime.global.prod.js', 'utf8'),
-    )
+    return readFileSync('src/stage/frame.html', 'utf8')
+      .replace('/*SWIPE*/', () =>
+        readFileSync('src/swipe.js', 'utf8').replace(
+          'export function installSwipe',
+          'function installSwipe',
+        ),
+      )
+      .replace('/*VUE_RUNTIME*/', () =>
+        readFileSync('node_modules/vue/dist/vue.runtime.global.prod.js', 'utf8'),
+      )
   }
   return {
     name: 'sandboxed-plugin-frame',

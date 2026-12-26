@@ -1,7 +1,9 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-const props = defineProps(['messages', 'invoke', 'config'])
+const props = defineProps(['messages', 'invoke', 'config', 'dictation'])
 const t = props.messages
+const filters = ['all', 'song', 'album', 'artist', 'playlist']
+const field = ref()
 const query = ref(props.config?.text ?? ''),
   kind = ref(props.config?.kind ?? 'all'),
   queue = ref(null),
@@ -27,40 +29,94 @@ const upcoming = computed(() =>
 const seconds = (n) => (n == null ? '' : Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'))
 const explain = (e) => (e.message.includes('disponible') ? t.offline : e.message)
 let version = 0,
-  poll,
   delay,
-  refresh,
-  reading = false
+  poll,
+  notice,
+  generation = 0,
+  disposed = false,
+  failures = 0
+const reading = ref(false)
+const paused = computed(() => queue.value?.state === 'paused')
+const transport = computed(() =>
+  queue.value?.state
+    ? ['previous', paused.value || queue.value.state === 'idle' ? 'play' : 'pause', 'next']
+    : ['previous', 'play', 'pause', 'next'],
+)
+const elapsed = ref(0)
+let tick,
+  received = 0
+function updatePosition() {
+  const q = queue.value
+  if (q?.position == null) return
+  const extra = q.state === 'playing' && !offline.value ? (performance.now() - received) / 1000 : 0
+  elapsed.value = Math.min(q.current?.duration || Infinity, q.position + Math.floor(extra))
+}
+const offline = ref('')
+function schedule(ms) {
+  clearTimeout(poll)
+  if (!disposed && !document.hidden) poll = setTimeout(readQueue, ms)
+}
 async function readQueue() {
-  if (reading || busy.value) return
-  reading = true
+  if (disposed || reading.value || busy.value || document.hidden) return
+  clearTimeout(poll)
+  const id = ++generation
+  reading.value = true
   try {
-    queue.value = await props.invoke('sonora.queue')
-    error.value = ''
-    if (status.value === t.loading) status.value = ''
+    const result = await props.invoke('sonora.queue')
+    if (id !== generation) return
+    queue.value = result
+    received = performance.now()
+    offline.value = ''
+    failures = 0
+    updatePosition()
   } catch (e) {
-    error.value = explain(e)
-    status.value = ''
+    if (id !== generation) return
+    offline.value = explain(e)
+    failures++
   } finally {
-    reading = false
+    if (id === generation) {
+      reading.value = false
+      if (status.value === t.loading) status.value = ''
+      schedule(failures ? Math.min(15000, 1500 * 2 ** Math.min(failures - 1, 4)) : 2000)
+    }
   }
+}
+function resume() {
+  if (document.hidden) {
+    clearTimeout(poll)
+    return
+  }
+  readQueue()
 }
 async function send(command, hit) {
   if (busy.value) return
+  // A snapshot started before a transport change must never overwrite its result.
+  generation++
+  reading.value = false
+  clearTimeout(poll)
+  clearTimeout(notice)
   busy.value = true
   error.value = ''
   status.value = ''
   try {
     await props.invoke('sonora.' + command, hit ? { ticket: hit.ticket } : {})
+    if (disposed) return
     const message = command === 'play-hit' ? t.playing : command === 'next-hit' ? t.after : t.added
-    status.value = hit ? message + ' · ' + hit.title : t.ok
-    clearTimeout(refresh)
-    refresh = setTimeout(readQueue, 450)
+    if (hit) status.value = message + ' · ' + hit.title
+    notice = setTimeout(() => {
+      status.value = ''
+    }, 3200)
   } catch (e) {
     error.value = explain(e)
   } finally {
     busy.value = false
+    schedule(180)
   }
+}
+function clearSearch(event) {
+  if (!query.value) return
+  event.stopPropagation()
+  query.value = ''
 }
 function find(now = false) {
   clearTimeout(delay)
@@ -90,18 +146,35 @@ function find(now = false) {
   )
 }
 watch([query, kind], () => find())
+watch(
+  () => props.dictation?.value,
+  (value) => {
+    if (value?.focus) {
+      field.value?.focus()
+      return
+    }
+    if (!value?.text) return
+    if (query.value === value.text) find(true)
+    else query.value = value.text
+  },
+)
 onMounted(() => {
   if (query.value) find(true)
   readQueue()
-  poll = setInterval(() => {
-    if (!document.hidden && !error.value && !searching.value) readQueue()
-  }, 5000)
+  tick = setInterval(updatePosition, 500)
+  document.addEventListener('visibilitychange', resume)
+  window.addEventListener('online', resume)
 })
 onUnmounted(() => {
+  disposed = true
   version++
-  clearInterval(poll)
+  generation++
+  clearInterval(tick)
+  clearTimeout(poll)
   clearTimeout(delay)
-  clearTimeout(refresh)
+  clearTimeout(notice)
+  document.removeEventListener('visibilitychange', resume)
+  window.removeEventListener('online', resume)
 })
 </script>
 <template>
@@ -112,21 +185,40 @@ onUnmounted(() => {
         <h1>Sonora</h1>
       </div>
       <div class="record flex flex-col items-center justify-center gap-3">
-        <div class="disc" :class="{ live: queue?.current }"><span>♪</span></div>
-        <small>{{ t.now }}</small>
-        <h2>{{ queue?.current?.title || t.ready }}</h2>
+        <div class="disc" :class="{ live: queue?.current && !paused && !offline }">
+          <span>♪</span>
+        </div>
+        <small>{{
+          offline
+            ? t.disconnected
+            : paused
+              ? t.paused
+              : queue?.state === 'loading'
+                ? t.loading
+                : t.now
+        }}</small>
+        <h2 aria-live="polite">{{ queue?.current?.title || t.ready }}</h2>
         <span v-if="queue?.current">{{ queue.current.artist }}</span>
+      </div>
+      <div v-if="queue?.position != null && queue.current?.duration" class="timeline">
+        <span>{{ seconds(elapsed) }}</span>
+        <progress
+          :value="elapsed"
+          :max="queue.current.duration"
+          :aria-label="queue.current.title"
+        ></progress>
+        <span>{{ seconds(queue.current.duration) }}</span>
       </div>
       <div class="transport flex items-center justify-center gap-3">
         <button
-          v-for="(icon, key) in { previous: '⏮', play: '▶', pause: 'Ⅱ', next: '⏭' }"
+          v-for="key in transport"
           :key="key"
           :aria-label="t['sonora.' + key]"
           :title="t['sonora.' + key]"
           :disabled="busy"
           @click="send(key)"
         >
-          {{ icon }}
+          {{ { previous: '⏮', play: '▶', pause: 'Ⅱ', next: '⏭' }[key] }}
         </button>
       </div>
     </section>
@@ -134,30 +226,49 @@ onUnmounted(() => {
     <section class="details flex flex-col gap-3">
       <form class="flex gap-2" @submit.prevent="find(true)">
         <input
+          ref="field"
           v-model="query"
           :aria-label="t.search"
-          :placeholder="t.hint"
+          :placeholder="t.search"
           maxlength="300"
-          @keydown.esc.stop="query = ''"
+          @keydown.esc="clearSearch"
         />
         <button v-if="query" type="button" :aria-label="t.clear" @click="query = ''">×</button>
-        <button type="submit" class="primary" :disabled="query.trim().length < 2">
-          {{ t['sonora.search'] }}
+        <select class="filter-kind" v-model="kind" :aria-label="t.kind">
+          <option v-for="key in filters" :key="key" :value="key">{{ t[key] }}</option>
+        </select>
+        <button
+          type="submit"
+          class="primary"
+          :aria-label="t['sonora.search']"
+          :disabled="query.trim().length < 2"
+        >
+          <span>{{ t['sonora.search'] }}</span>
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" />
+          </svg>
         </button>
       </form>
       <div class="types flex gap-2" :aria-label="t.kind">
-        <button
-          v-for="key in ['all', 'song', 'album', 'artist', 'playlist']"
-          :key="key"
-          :aria-pressed="key === kind"
-          @click="kind = key"
-        >
+        <button v-for="key in filters" :key="key" :aria-pressed="key === kind" @click="kind = key">
           {{ t[key] }}
         </button>
       </div>
       <p role="status">{{ status }}</p>
+      <p v-if="offline" class="error" role="alert">
+        {{ offline }} <button :disabled="reading" @click="readQueue">{{ t.retry }}</button>
+      </p>
       <p v-if="error" class="error" role="alert">
-        {{ error }} <button @click="readQueue">{{ t.retry }}</button>
+        {{ error }} <button @click="error = ''">×</button>
       </p>
       <template v-if="searchMode">
         <div class="queue flex items-center justify-between gap-2">
@@ -199,7 +310,9 @@ onUnmounted(() => {
       <template v-else>
         <div class="queue flex items-center justify-between gap-2">
           <h2>{{ t.queue }} · {{ queue?.upcoming.length || 0 }}</h2>
-          <button :disabled="busy" :aria-label="t['sonora.queue']" @click="readQueue">↻</button>
+          <button :disabled="busy || reading" :aria-label="t['sonora.queue']" @click="readQueue">
+            ↻
+          </button>
         </div>
         <input
           v-if="queue?.upcoming.length"
@@ -258,7 +371,7 @@ section {
 .logo,
 .primary,
 .transport button:nth-child(2) {
-  background: var(--accent,#c0f388);
+  background: var(--accent, #c0f388);
   color: #19210f;
 }
 .logo {
@@ -290,10 +403,10 @@ section {
   font-size: 5vmin;
 }
 .live span {
-  background: var(--accent,#c0f388);
+  background: var(--accent, #c0f388);
 }
 small {
-  color: var(--accent,#c0f388);
+  color: var(--accent, #c0f388);
   text-transform: uppercase;
   letter-spacing: 0.1em;
 }
@@ -318,7 +431,7 @@ button:disabled {
   opacity: 0.5;
 }
 button:hover {
-  border-color: var(--accent,#c0f388);
+  border-color: var(--accent, #c0f388);
 }
 .transport button {
   border-radius: 50%;
@@ -395,8 +508,8 @@ strong {
   padding: 6px 12px;
 }
 .types button[aria-pressed='true'] {
-  border-color: var(--accent,#c0f388);
-  color: var(--accent,#c0f388);
+  border-color: var(--accent, #c0f388);
+  color: var(--accent, #c0f388);
   background: #293529;
 }
 .result {
@@ -424,11 +537,11 @@ strong {
   font-size: 18px;
 }
 .choices button:first-child {
-  background: var(--accent,#c0f388);
+  background: var(--accent, #c0f388);
   color: #19210f;
 }
 .queue button {
-  color: var(--accent,#c0f388);
+  color: var(--accent, #c0f388);
 }
 @media (max-width: 780px) {
   main {
@@ -477,6 +590,165 @@ strong {
   }
   .result {
     min-width: 120px;
+  }
+}
+.filter-kind,
+.primary svg {
+  display: none;
+}
+.timeline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #c9ced8;
+}
+.timeline progress {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent, #c0f388);
+  height: 6px;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.timeline progress::-webkit-progress-bar {
+  background: #ffffff20;
+}
+.timeline progress::-webkit-progress-value {
+  background: var(--accent, #c0f388);
+  transition: width 0.3s linear;
+}
+.transport button {
+  transition:
+    transform 0.14s,
+    background 0.16s;
+}
+.transport button:active {
+  transform: scale(0.92);
+}
+.details li {
+  padding: 10px 2px;
+}
+.result strong,
+.result span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.details ol {
+  scrollbar-width: thin;
+  scrollbar-color: #555964 transparent;
+}
+.details li small {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 780px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .details form {
+    gap: 5px;
+  }
+  .details form button {
+    padding: 6px 9px;
+  }
+  .details .types,
+  .details .primary span,
+  .player > div:first-child {
+    display: none;
+  }
+  .details .filter-kind {
+    display: block;
+    max-width: 29%;
+    padding: 4px;
+    font-size: 14px;
+  }
+  .details .primary svg {
+    display: block;
+  }
+  .details .primary {
+    display: grid;
+    place-items: center;
+    min-width: 42px;
+  }
+  main.grid {
+    height: 100dvh;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+  .player.flex,
+  .details.flex {
+    gap: 8px;
+  }
+  .details {
+    min-height: 0;
+  }
+  .details ol {
+    flex: 1 0 85px;
+  }
+  .details > :not(ol) {
+    flex-shrink: 0;
+  }
+  .queue {
+    padding-top: 8px;
+  }
+  .queue h2 {
+    font-size: 17px;
+  }
+  .record h2,
+  .record > span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .record {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .record.flex {
+    display: grid;
+    gap: 4px;
+  }
+  .details .results .result {
+    min-width: min(100%, 112px);
+  }
+  .details .results .choices {
+    margin-left: auto;
+  }
+  .details input {
+    min-height: 44px;
+  }
+}
+@media (max-height: 460px) {
+  .player > div:first-child,
+  .record .disc {
+    display: none;
+  }
+  .player.flex {
+    padding: 8px;
+    gap: 5px;
+  }
+  .record.flex {
+    display: flex;
+    gap: 3px;
+  }
+  .player .record small {
+    display: none;
+  }
+  .transport button {
+    min-height: 38px;
+    width: 38px;
+  }
+  .details {
+    padding: 8px;
+  }
+  .details.flex {
+    gap: 6px;
+  }
+  .details ol {
+    min-height: 90px;
   }
 }
 </style>

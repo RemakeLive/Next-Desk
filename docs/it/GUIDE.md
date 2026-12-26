@@ -36,9 +36,13 @@ Il campo di ricerca funziona come una casella combinata. Usa le frecce per scorr
 | `@keyboard "atajo de teclado"` | Una frase esatta nel plugin della tastiera. |
 | `@mixer volumen` | Controlli per le singole app audio. |
 
+Tocca il microfono per dettare una ricerca. Sonora mostra i risultati senza avviare la riproduzione. Nell’editor la dettatura compila il campo di ricerca. Il browser può usare un servizio vocale online. Su LAN HTTP o senza riconoscimento vocale, usa il microfono della tastiera o scrivi.
+
 <p><img src="images/plugins.png" width="260" alt="Elenco dei plugin sul telefono"><img src="images/search.png" width="260" alt="Filtro per le azioni di registrazione in OBS"></p>
 
 ## Modificare il pannello su schermi piccoli
+
+Premi **Esc** o scorri in orizzontale in una delle due direzioni per tornare al livello precedente. Parti lontano dai bordi. In **Impostazioni → Pannello** puoi nascondere il pulsante Indietro automatico su questo dispositivo. È visibile per impostazione predefinita e riappare se disattivi i gesti. Nell’editor apri **Posizione** e tocca la casella di destinazione. L’ingranaggio indica le impostazioni.
 
 Sul computer apri **Impostazioni → Pannello → Modifica pannello**. Per modificare direttamente un pulsante, usa il suo menu contestuale. Trascina i pulsanti per riordinarli oppure usa Alt e le frecce. Premi **Salva** per conservare le modifiche. La X nella barra superiore annulla l’intera bozza.
 

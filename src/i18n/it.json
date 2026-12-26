@@ -65,8 +65,6 @@
   "Add screen": "Aggiungi schermata",
   "Create folder": "Crea cartella",
   "New button": "Nuovo pulsante",
-  "Move left": "Sposta a sinistra",
-  "Move right": "Sposta a destra",
   "Position": "Posizione",
   "Action": "Azione",
   "Change action": "Cambia azione",
@@ -188,5 +186,11 @@
   "Symbol or HTTPS URL": "Simbolo o URL HTTPS",
   "Import image": "Importa immagine",
   "Upload image": "Carica immagine",
-  "Choose icon": "Scegli icona"
+  "Choose icon": "Scegli icona",
+  "Swipe to go back": "Scorri per tornare indietro",
+  "Show Back button": "Mostra pulsante Indietro",
+  "Press Esc or swipe horizontally to go back one level.": "Premi Esc o scorri in orizzontale per tornare al livello precedente.",
+  "Cancel dictation": "Annulla dettatura",
+  "Dictate search": "Detta ricerca",
+  "Use your keyboard microphone or type your search.": "Usa il microfono della tastiera o digita la ricerca."
 }

@@ -13,6 +13,7 @@ import {
   type Pad,
 } from './deck.ts'
 
+import { installSwipe } from './swipe.js'
 import { backId, folder, isScreen } from './folders.ts'
 export function useDesk() {
   const desk = ref<Desk>()
@@ -25,6 +26,14 @@ export function useDesk() {
   const revision = ref(0)
   const working = ref(false)
   const active = ref('')
+  const swipe = ref(localStorage.getItem('swipe') !== 'off')
+  const showBack = ref(!swipe.value || localStorage.getItem('show-back') !== 'off')
+  function toggleSwipe() {
+    swipe.value = !swipe.value
+    if (!swipe.value) showBack.value = true
+  }
+  watch(swipe, (v) => localStorage.setItem('swipe', v ? 'on' : 'off'))
+  watch(showBack, (v) => localStorage.setItem('show-back', v ? 'on' : 'off'))
   const shortcuts = ref(localStorage.getItem('shortcuts') !== 'off')
   const modal = ref<'pad' | 'folder' | 'pair' | 'settings' | 'find' | null>(null)
   const board = computed(() => draft.value ?? desk.value?.board)
@@ -34,8 +43,9 @@ export function useDesk() {
     const list = layout(current.value)
     if (
       !editing.value &&
+      showBack.value &&
       pageId.value !== 'home' &&
-      !list.some((p) => handler(p) === 'back' || (handler(p) === 'page' && p.value === 'home'))
+      !list.some((p) => handler(p) === 'back')
     ) {
       list.unshift({
         id: backId,
@@ -65,6 +75,7 @@ export function useDesk() {
     else history.pushState({ nextDesk: true }, '', url)
   }
   function readRoute() {
+    goingBack = false
     if (!board.value) return
     if (editing.value) return
     const route = new URLSearchParams(location.hash.slice(1))
@@ -83,11 +94,30 @@ export function useDesk() {
     if (!editing.value) writeRoute()
     feedback.value = ''
   }
+  // A deep link can open a nested folder with no prior Next Desk history.
+  function parentPage() {
+    if (!board.value) return 'home'
+    const seen = new Set(['home'])
+    for (const id of seen) {
+      for (const pad of folder(board.value, id)?.pads ?? []) {
+        if (handler(pad) !== 'page') continue
+        if (pad.value === pageId.value) return id
+        seen.add(pad.value)
+      }
+    }
+    return 'home'
+  }
+  let goingBack = false
   function back() {
-    if (!view.value && pageId.value === 'home') return
-    if (history.state?.nextDesk) return history.back()
+    if (goingBack || modal.value || editing.value || (!view.value && pageId.value === 'home'))
+      return
+    if (history.state?.nextDesk) {
+      goingBack = true
+      history.back()
+      return
+    }
     if (view.value) view.value = undefined
-    else pageId.value = 'home'
+    else pageId.value = parentPage()
     writeRoute(true)
   }
   watch(board, (b) => {
@@ -401,28 +431,35 @@ export function useDesk() {
       if (event.key === 'Escape') cancel()
       return
     }
+    if (event.key === 'Escape') {
+      back()
+      return
+    }
     if (
       !shortcuts.value ||
       event.target instanceof HTMLInputElement ||
       event.target instanceof HTMLSelectElement
     )
       return
-    if (event.key === 'Escape') {
-      back()
-      return
-    }
     const pad = tiles.value[keys.indexOf(event.key.toUpperCase())]
     if (pad) {
       event.preventDefault()
       void run(pad)
     }
   }
+  let unbindSwipe: (() => void) | undefined
   onMounted(() => {
+    unbindSwipe = installSwipe(
+      () =>
+        swipe.value && !modal.value && !editing.value && (!!view.value || pageId.value !== 'home'),
+      back,
+    )
     void connect()
     clock = setInterval(() => (now.value = Date.now()), 250)
     window.addEventListener('keydown', keydown)
   })
   onUnmounted(() => {
+    unbindSwipe?.()
     clearInterval(poll)
     clearInterval(clock)
     clearTimeout(clear)
@@ -456,6 +493,9 @@ export function useDesk() {
     cancel,
     save,
     run,
+    swipe,
+    showBack,
+    toggleSwipe,
     toggleShortcuts,
   }
 }

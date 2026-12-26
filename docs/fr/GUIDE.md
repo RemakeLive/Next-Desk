@@ -36,9 +36,13 @@ Le champ de recherche comporte une liste déroulante. Parcourez les résultats a
 | `@keyboard "atajo de teclado"` | Une expression précise dans le plugin de clavier. |
 | `@mixer volumen` | Les commandes individuelles des applis audio. |
 
+Touchez le micro pour dicter une recherche. Sonora affiche les résultats sans démarrer la lecture. Dans l’éditeur, la dictée remplit le champ de recherche. Le navigateur peut utiliser un service vocal en ligne. En réseau local HTTP ou sans reconnaissance vocale, utilisez le micro du clavier ou saisissez le texte.
+
 <p><img src="images/plugins.png" width="260" alt="Liste des plugins sur mobile"><img src="images/search.png" width="260" alt="Filtrage des actions d’enregistrement dans OBS"></p>
 
 ## Modifier le panneau sur petit écran
+
+Appuyez sur **Échap** ou balayez horizontalement dans un sens ou dans l’autre pour remonter d’un niveau. Évitez les bords. Dans **Réglages → Panneau**, vous pouvez masquer le bouton Retour automatique sur cet appareil. Visible par défaut, il revient si vous désactivez les gestes. Dans l’éditeur, ouvrez **Position** et touchez la case voulue. L’engrenage repère les réglages.
 
 Sur l’ordinateur, ouvrez **Réglages → Panneau → Modifier le panneau**. Le menu contextuel d’un bouton permet de le modifier directement. Pour changer l’ordre, faites glisser les boutons ou utilisez Alt et les flèches. Appuyez sur **Enregistrer** pour conserver les modifications. Le X de la barre supérieure annule tout le brouillon.
 

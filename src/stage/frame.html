@@ -10,6 +10,8 @@ window.addEventListener('message',function start(event){
   if(event.source!==parent||!event.ports[0])return
   window.removeEventListener('message',start)
   const port=event.ports[0]
+  /*SWIPE*/
+  if(event.data.swipe)installSwipe(()=>true,()=>port.postMessage({back:true}))
   document.documentElement.lang=event.data.lang
   const {artifact,messages,action,config,theme,motion}=event.data
   for(const [k,v] of Object.entries(theme))document.documentElement.style.setProperty(k,v)
@@ -19,7 +21,10 @@ window.addEventListener('message',function start(event){
   document.head.append(style)
   const pending=new Map()
   let sequence=0
+  const dictation=Vue.shallowRef(null)
   port.onmessage=({data})=>{
+    if(data.focusSearch){dictation.value={focus:true};return}
+    if(typeof data.transcript==='string'){dictation.value={text:data.transcript};return}
     const handler=pending.get(data.id)
     if(handler){pending.delete(data.id);handler(data)}
   }
@@ -39,10 +44,10 @@ window.addEventListener('message',function start(event){
     const out={}
     window.mountPanel(name=>name==='vue'?Vue:undefined,out)
     if(artifact.scopeId)out.default.__scopeId=artifact.scopeId
-    const app=Vue.createApp(out.default,{invoke,messages,action,config,theme})
+    const app=Vue.createApp(out.default,{invoke,messages,action,config,theme,dictation})
     app.config.errorHandler=fail
     app.mount('#app')
-    window.addEventListener('keydown',e=>{if(e.key==='Escape')port.postMessage({back:true})})
+    window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.repeat&&!e.isComposing&&!e.defaultPrevented)port.postMessage({back:true})})
   }catch(e){fail(e)}
 })
 </script>

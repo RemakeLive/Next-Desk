@@ -81,6 +81,8 @@ const props = defineProps(['config'])
 
 插件面板会收到 `theme` 属性和 CSS 变量 `--accent`、`--surface`、`--background`、`--radius`、`--gap`。请为默认主题提供备用值，例如 `color: var(--accent, #c0f388)`。
 
+使用 `"widget": "search"` 为字符串字段启用听写。在清单中加入 `"voiceSearch": true` 可显示宿主的麦克风按钮。监听 `props.dictation?.value` 获取 `{ text }`，收到 `{ focus: true }` 时将焦点移到输入框。iframe 不接收音频。为横向控件添加 `data-no-swipe` 可排除返回手势。
+
 ## 编译与权限
 
 [编译器](../../src/stage/)依据 [Stage Engine](https://github.com/RemakeLive/stage-engine/tree/0e2be5e2668a47eb3e853eac96a07581fc6c4950/src/compiler) 的[MIT 许可证](../../src/stage/LICENSE)，适配了其中的类名提取、模块链接和后台处理逻辑。第一次打开插件页面时，Vize 和 WindRust 会在浏览器的 Worker 中运行。此构建版本的两个 WASM 文件压缩后合计约为 10.3 MB。文件按 URL 缓存，各组件的编译结果会保留在内存中，直至重新加载。

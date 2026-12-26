@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import VoiceButton from './VoiceButton.vue'
 import { Search, X } from '@lucide/vue'
 import { tr } from './registry.ts'
 const props = defineProps<{
@@ -66,6 +67,11 @@ defineExpose({ focus: () => field.value?.focus({ preventScroll: true }) })
       enterkeyhint="go"
     />
     <slot />
+    <VoiceButton
+      @fallback="field?.focus()"
+      v-if="!dropdown"
+      @text="emit('update:modelValue', $event.slice(0, 120))"
+    />
     <button
       v-if="modelValue && (!dropdown || expanded)"
       type="button"

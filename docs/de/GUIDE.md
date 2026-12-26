@@ -36,9 +36,13 @@ Das Suchfeld ist ein Kombinationsfeld. Mit den Pfeiltasten gehst du die Treffer 
 | `@keyboard "atajo de teclado"` | Ein exakter Ausdruck im Tastatur-Plugin. |
 | `@mixer volumen` | Einzelne Regler für Audio-Apps. |
 
+Tippe zum Diktieren einer Suche auf das Mikrofon. Sonora zeigt Treffer ohne Wiedergabestart. Im Editor füllt das Diktat das Suchfeld aus. Der Browser kann einen Online-Sprachdienst nutzen. Im LAN über HTTP oder ohne Spracherkennung kannst du das Tastaturmikrofon nutzen oder tippen.
+
 <p><img src="images/plugins.png" width="260" alt="Plugin-Verzeichnis auf dem Handy"><img src="images/search.png" width="260" alt="Filter für Aufnahmeaktionen in OBS"></p>
 
 ## Bearbeiten auf kleinen Bildschirmen
+
+Mit **Esc** oder einem horizontalen Wischen in beide Richtungen gehst du eine Ebene zurück. Beginne abseits der Bildschirmränder. Unter **Einstellungen → Board** kannst du die automatische Zurück-Taste auf diesem Gerät ausblenden. Sie ist standardmäßig sichtbar und erscheint wieder, wenn du Gesten deaktivierst. Öffne im Editor **Position** und tippe auf das Zielfeld. Das Zahnrad markiert die Einstellungen.
 
 Öffne am Computer **Einstellungen → Board → Board bearbeiten**. Über das Kontextmenü einer Taste kannst du sie direkt bearbeiten. Ändere die Reihenfolge durch Ziehen oder mit Alt und den Pfeiltasten. Mit **Speichern** übernimmst du die Änderungen. Das X in der oberen Leiste verwirft den gesamten Entwurf.
 

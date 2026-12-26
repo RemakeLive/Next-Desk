@@ -89,6 +89,7 @@ impl Registry {
             || m.get("notice").is_some_and(|d| !text(d))
             || !text(&m["title"])
             || !m["panel"].is_boolean()
+            || m.get("voiceSearch").is_some_and(|v| !v.is_boolean())
             || self.manifests.iter().any(|old| old["id"] == id)
             || !m["messages"]
                 .as_object()
@@ -102,10 +103,11 @@ impl Registry {
         let fields = m["fields"].as_object().ok_or(INVALID)?;
         for (key, f) in fields {
             if !text(&f["title"])
+                || (f["widget"] == "search" && (f["type"] != "string" || f.get("enum").is_some()))
                 || f.get("widget").is_some_and(|w| {
                     !matches!(
                         w.as_str(),
-                        Some("application" | "shortcut" | "session" | "percent")
+                        Some("application" | "shortcut" | "session" | "percent" | "search")
                     )
                 })
                 || matches!(key.as_str(), "__proto__" | "constructor" | "prototype")

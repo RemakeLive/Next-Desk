@@ -81,6 +81,8 @@ O campo `widget` permite escolher um controle compacto. Use `shortcut` para uma 
 
 Os painéis recebem `theme` e as variáveis CSS `--accent`, `--surface`, `--background`, `--radius` e `--gap`. Defina valores de reserva para o tema original. Por exemplo, use `color: var(--accent, #c0f388)`.
 
+Use `"widget": "search"` para um campo de texto com ditado. Adicione `"voiceSearch": true` ao manifesto para mostrar o microfone do host. Observe `props.dictation?.value` para receber `{ text }` ou `{ focus: true }` para focar a entrada manual. O iframe não recebe áudio. Exclua controles horizontais do gesto de voltar com `data-no-swipe`.
+
 ## Compilação e permissões
 
 O [compilador](../../src/stage/) adapta a extração de classes, a vinculação de módulos e o processamento em segundo plano do [Stage Engine](https://github.com/RemakeLive/stage-engine/tree/0e2be5e2668a47eb3e853eac96a07581fc6c4950/src/compiler) sob a [licença MIT](../../src/stage/LICENSE). O Vize e o WindRust rodam em um worker do navegador quando você abre a primeira página de um plugin. Os dois arquivos WASM compactados somam cerca de 10,3 MB nesta compilação. O navegador armazena os arquivos em cache por URL e mantém na memória o resultado da compilação de cada componente até a página ser recarregada.

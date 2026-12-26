@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import VoiceButton from './VoiceButton.vue'
 import SearchBox from './SearchBox.vue'
 import { ref, computed, onMounted, watch, nextTick, useId } from 'vue'
 import { type Field, localize, tr } from './registry.ts'
@@ -20,6 +21,7 @@ const query = ref(''),
   loading = ref(false),
   recording = ref(false)
 const opened = ref(false)
+const speechField = ref<HTMLInputElement>()
 const combo = ref<InstanceType<typeof SearchBox>>()
 function filterList(value: string) {
   openList()
@@ -116,6 +118,23 @@ function choose(c: Choice) {
         @input="emit('update:modelValue', Number(($event.target as HTMLInputElement).value))"
       />
     </label>
+    <div v-else-if="field.widget === 'search'" class="dictation-field">
+      <span>{{ label }}</span>
+      <div class="flex items-center gap-2">
+        <input
+          :aria-label="label"
+          ref="speechField"
+          :maxlength="field.maxLength ?? 2048"
+          :required="field.required"
+          :value="String(modelValue ?? '')"
+          @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
+        />
+        <VoiceButton
+          @fallback="speechField?.focus()"
+          @text="emit('update:modelValue', $event.slice(0, field.maxLength ?? 2048))"
+        />
+      </div>
+    </div>
     <template v-else-if="field.widget === 'shortcut'">
       <span>{{ label }}</span>
       <div class="flex items-center gap-2">
@@ -239,6 +258,10 @@ function choose(c: Choice) {
   gap: 0;
   min-width: 0;
 }
+.dictation-field > span {
+  display: block;
+}
+.dictation-field > span,
 .app-combo > span {
   font-size: 14px;
   color: #d6d9df;
@@ -283,7 +306,7 @@ function choose(c: Choice) {
   max-height: clamp(110px, 22dvh, 210px);
   scrollbar-width: thin;
 }
-.compact-field button:where(:not(.desk-search button)) {
+.compact-field button:where(:not(.desk-search button, .voice-control button)) {
   display: flex;
   align-items: center;
   gap: 8px;

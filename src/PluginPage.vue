@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import VoiceButton from './VoiceButton.vue'
 import { ArrowLeft } from '@lucide/vue'
 import { theme, themeVars } from './theme.ts'
 import { compilePanel } from './stage/host.ts'
 import { language, localize, tr, extensions, locales } from './registry.ts'
 const props = defineProps<{
   plugin: string
+  swipe: boolean
+  showBack: boolean
+  parentName: string
   action?: string
   config?: Record<string, string | number>
   api: <T>(route: string, body: unknown) => Promise<T>
@@ -51,6 +55,7 @@ function mount() {
   frame.value.contentWindow!.postMessage(
     {
       artifact,
+      swipe: props.swipe,
       lang: language.value,
       messages,
       theme: { ...themeVars.value },
@@ -62,6 +67,12 @@ function mount() {
     [channel.port2],
   )
   ready.value = true
+}
+function focusSearch() {
+  if (extension.voiceSearch) port?.postMessage({ focusSearch: true })
+}
+function dictate(transcript: string) {
+  if (extension.voiceSearch) port?.postMessage({ transcript: transcript.slice(0, 300) })
 }
 function frameLoaded() {
   loaded = true
@@ -83,9 +94,25 @@ onUnmounted(() => {
 </script>
 <template>
   <div class="plugin-page">
-    <button class="subtle base-button" @click="emit('back')">
-      <ArrowLeft :size="18" />{{ tr('Atrás', 'Back') }}
-    </button>
+    <div v-if="showBack || !ready || failure || extension.voiceSearch" class="plugin-tools">
+      <button
+        v-if="showBack || !ready || failure"
+        class="subtle base-button"
+        aria-keyshortcuts="Escape"
+        @click="emit('back')"
+      >
+        <ArrowLeft :size="18" />{{ tr('Atrás', 'Back') }}
+      </button>
+      <span v-if="ready && !failure" class="plugin-location"
+        >{{ parentName }} <span aria-hidden="true">/</span>
+        {{ localize(extension.shortcut ?? extension.title) }}</span
+      >
+      <VoiceButton
+        v-if="ready && !failure && extension.voiceSearch"
+        @text="dictate"
+        @fallback="focusSearch"
+      />
+    </div>
     <p v-if="failure" role="alert">{{ failure }}</p>
     <p v-else-if="!ready" role="status">{{ tr('Preparando interfaz…', 'Preparing interface…') }}</p>
     <iframe

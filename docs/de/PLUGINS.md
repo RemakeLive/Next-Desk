@@ -81,6 +81,8 @@ Mit dem Feld `widget` wählst du ein kompaktes Steuerelement. Verwende `shortcut
 
 Die Ansichten erhalten `theme` und die CSS-Variablen `--accent`, `--surface`, `--background`, `--radius` und `--gap`. Gib für das Standarddesign Ersatzwerte an, etwa `color: var(--accent, #c0f388)`.
 
+Verwende `"widget": "search"` für ein Textfeld mit Diktierfunktion. Mit `"voiceSearch": true` im Manifest erscheint die Mikrofontaste des Hosts. Beobachte `props.dictation?.value` für `{ text }` oder `{ focus: true }` zum Fokussieren der manuellen Eingabe. Das iframe erhält kein Audio. Nimm horizontale Bedienelemente mit `data-no-swipe` von der Zurück-Geste aus.
+
 ## Kompilierung und Berechtigungen
 
 Der [Compiler](../../src/stage/) übernimmt in angepasster Form die Klassenextraktion, die Modulverknüpfung und die Hintergrundverarbeitung aus [Stage Engine](https://github.com/RemakeLive/stage-engine/tree/0e2be5e2668a47eb3e853eac96a07581fc6c4950/src/compiler) unter der [MIT-Lizenz](../../src/stage/LICENSE). Beim Öffnen der ersten Plugin-Seite starten Vize und WindRust in einem Web Worker des Browsers. In diesem Build sind die beiden WASM-Dateien komprimiert zusammen etwa 10,3 MB groß. Der Browser speichert sie nach URL zwischen. Das Kompilierungsergebnis jeder Komponente bleibt bis zum Neuladen im Arbeitsspeicher.

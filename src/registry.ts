@@ -6,7 +6,7 @@ export { tr, localize, language, languages, type Text, type Language } from './i
 export type Action = string
 export type Config = Record<string, string | number>
 export type Field = {
-  widget?: 'application' | 'session' | 'percent' | 'shortcut'
+  widget?: 'application' | 'session' | 'percent' | 'search' | 'shortcut'
   type: string
   title: Text
   required?: boolean
@@ -30,6 +30,7 @@ type Command = Meta & {
 type Extension = Meta & {
   id: string
   panel: boolean
+  voiceSearch?: boolean
   version: number
   shortcut?: Text
   fields: Record<string, Field>

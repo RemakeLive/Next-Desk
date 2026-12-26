@@ -70,6 +70,9 @@ const {
   cancel,
   save,
   run,
+  swipe,
+  showBack,
+  toggleSwipe,
   toggleShortcuts,
 } = useDesk()
 const index = ref(0)
@@ -239,7 +242,10 @@ function label(pad: Pad) {
 <template>
   <PluginPage
     v-if="desk && view"
-    :key="view.name"
+    :key="view.id"
+    :show-back="showBack"
+    :swipe="swipe"
+    :parent-name="pageName(pageId, current?.title ?? '')"
     :plugin="view.name"
     :action="view.action"
     :config="view.config"
@@ -485,6 +491,8 @@ function label(pad: Pad) {
       :api="api"
       v-if="modal === 'pad' && draft"
       :pads="current.pads"
+      :columns="board.columns"
+      :settings-index="current.settingsIndex"
       :icons="draft.icons"
       :pages="tabs"
       :page="pageId"
@@ -505,6 +513,10 @@ function label(pad: Pad) {
       :page="pageId"
       :disabled="working || offline"
       :shortcuts="shortcuts"
+      :show-back="showBack"
+      :swipe="swipe"
+      @swipe="toggleSwipe"
+      @show-back="showBack = !showBack"
       :badges="badges"
       @badges="badges = !badges"
       @toggle="toggleShortcuts"

@@ -65,8 +65,6 @@
   "Add screen": "添加界面",
   "Create folder": "创建文件夹",
   "New button": "新建按钮",
-  "Move left": "左移",
-  "Move right": "右移",
   "Position": "位置",
   "Action": "操作",
   "Change action": "更改操作",
@@ -188,5 +186,11 @@
   "Symbol or HTTPS URL": "符号或 HTTPS 网址",
   "Import image": "导入图片",
   "Upload image": "上传图片",
-  "Choose icon": "选择图标"
+  "Choose icon": "选择图标",
+  "Swipe to go back": "滑动返回",
+  "Show Back button": "显示返回按钮",
+  "Press Esc or swipe horizontally to go back one level.": "按 Esc 或水平滑动即可返回上一级。",
+  "Cancel dictation": "取消听写",
+  "Dictate search": "语音搜索",
+  "Use your keyboard microphone or type your search.": "请使用键盘的麦克风或输入搜索词。"
 }

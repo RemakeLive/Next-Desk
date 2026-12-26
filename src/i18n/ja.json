@@ -65,8 +65,6 @@
   "Add screen": "画面を追加",
   "Create folder": "フォルダーを作成",
   "New button": "新規ボタン",
-  "Move left": "左へ移動",
-  "Move right": "右へ移動",
   "Position": "位置",
   "Action": "アクション",
   "Change action": "アクションを変更",
@@ -188,5 +186,11 @@
   "Symbol or HTTPS URL": "記号または HTTPS URL",
   "Import image": "画像を取り込む",
   "Upload image": "画像をアップロード",
-  "Choose icon": "アイコンを選択"
+  "Choose icon": "アイコンを選択",
+  "Swipe to go back": "スワイプで戻る",
+  "Show Back button": "戻るボタンを表示",
+  "Press Esc or swipe horizontally to go back one level.": "Esc キーまたは左右のスワイプで 1 階層戻ります。",
+  "Cancel dictation": "音声入力をキャンセル",
+  "Dictate search": "音声で検索",
+  "Use your keyboard microphone or type your search.": "キーボードのマイクを使うか、検索語を入力してください。"
 }

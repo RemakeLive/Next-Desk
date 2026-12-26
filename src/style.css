@@ -543,9 +543,32 @@ code {
   grid-template-rows: auto 1fr;
   padding-top: 8px;
 }
-.plugin-page > button {
-  margin-left: 10px;
-  justify-self: start;
+.plugin-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 10px;
+  min-width: 0;
+}
+.plugin-location {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  color: var(--muted);
+}
+.plugin-location span {
+  opacity: 0.5;
+  margin: 0 4px;
+}
+.plugin-page:not(:has(.plugin-tools)) {
+  padding-top: 0;
+  grid-template-rows: 1fr;
+}
+.plugin-page iframe {
+  grid-row: -2/-1;
 }
 .plugin-page iframe {
   width: 100%;

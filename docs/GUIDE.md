@@ -36,9 +36,13 @@ Use the arrow keys to move through suggestions. Page Up and Page Down jump six r
 | `@keyboard "keyboard shortcut"` | An exact phrase within the keyboard plugin. |
 | `@mixer volume` | Volume controls for individual apps. |
 
+Tap the microphone to dictate a search. Sonora shows matches without starting playback. In the editor, dictation fills the search field. The browser may use an online speech service. On an HTTP LAN connection or if recognition is unavailable, use the keyboard microphone or type.
+
 <p><img src="images/plugins.png" width="260" alt="Plugin directory on a narrow screen"><img src="images/search.png" width="260" alt="Recording actions in OBS Studio"></p>
 
 ## Edit on a small screen
+
+Press **Esc** or swipe horizontally in either direction to go back one level. Start away from the screen edges. **Settings → Board** lets you hide the automatic Back button on this device. It is visible by default and returns if you disable gestures. In the button editor, open **Position** and tap a slot to move the button. The gear marks the Settings slot.
 
 On the host computer, open **Settings → Board → Edit board** or right-click a button to edit it directly. Drag buttons to reorder them or hold Alt and use the arrow keys. Press **Save** to keep your changes. The X in the toolbar discards the entire draft.
 

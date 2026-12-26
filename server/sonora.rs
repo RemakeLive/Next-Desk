@@ -170,6 +170,12 @@ async fn exchange<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
     if body.get("search").is_some() {
         return hits(&reply["value"]["hits"]);
     }
+    if body["playback"] == "current-track" {
+        let current = &reply["value"]["current"];
+        return Ok(
+            json!({"track":track(current),"state":current["state"].as_str(),"position":current["position"].as_u64()}),
+        );
+    }
     if body["queue"] == "snapshot" {
         let queue = &reply["value"]["queue"];
         let items = queue["upcoming"]
@@ -188,7 +194,46 @@ async fn exchange<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
     Err("Respuesta de Sonora inválida.")
 }
 pub async fn execute(body: Value) -> Result<Value, &'static str> {
-    tokio::time::timeout(Duration::from_secs(20), async {
+    if body["queue"] != "snapshot" {
+        return query(body, 20).await;
+    }
+    // The queue alone carries no playback state. Keep it usable on older players.
+    let mut snapshot = query(body, 4).await?;
+    if let Ok(playing) = query(json!({"playback":"current-track"}), 2).await {
+        merge_playback(&mut snapshot, playing);
+    }
+    Ok(snapshot)
+}
+
+fn merge_playback(snapshot: &mut Value, mut playback: Value) {
+    // The queue holds estimated durations. Use the newer transport reading as
+    // a unit, so its position and state always belong to the displayed title.
+    if playback["track"].is_object() && playback["position"].is_u64() {
+        snapshot["current"] = playback["track"].take();
+        snapshot["position"] = playback["position"].take();
+        snapshot["state"] = playback["state"].take();
+    }
+}
+
+#[test]
+fn transport_owns_progress_even_when_queue_rounds_durations() {
+    let mut snapshot =
+        json!({"current":{"title":"Track","duration":191},"upcoming":[{"title":"Next"}]});
+    merge_playback(
+        &mut snapshot,
+        json!({"track":{"title":"Track","duration":190},"position":184,"state":"playing"}),
+    );
+    assert_eq!(snapshot["current"]["duration"], 190);
+    assert_eq!(snapshot["position"], 184);
+    assert_eq!(snapshot["state"], "playing");
+    assert_eq!(snapshot["upcoming"][0]["title"], "Next");
+    let prev = snapshot.clone();
+    merge_playback(&mut snapshot, Value::Null);
+    assert_eq!(snapshot, prev);
+}
+
+async fn query(body: Value, seconds: u64) -> Result<Value, &'static str> {
+    tokio::time::timeout(Duration::from_secs(seconds), async {
         #[cfg(unix)]
         let stream = tokio::net::UnixStream::connect(socket()?)
             .await

@@ -36,9 +36,13 @@ O campo de busca inclui uma lista de opções. Use as setas para percorrer os re
 | `@keyboard "atajo de teclado"` | Uma expressão exata no plugin de teclado. |
 | `@mixer volumen` | Controles individuais dos apps de áudio. |
 
+Toque no microfone para ditar uma pesquisa. O Sonora mostra resultados sem iniciar a reprodução. No editor, o ditado preenche o campo de pesquisa. O navegador pode usar um serviço de voz online. Na rede local por HTTP ou sem reconhecimento de voz, use o microfone do teclado ou digite.
+
 <p><img src="images/plugins.png" width="260" alt="Lista de plugins no celular"><img src="images/search.png" width="260" alt="Filtro de ações de gravação no OBS"></p>
 
 ## Editar em telas pequenas
+
+Pressione **Esc** ou deslize na horizontal em qualquer sentido para voltar um nível. Comece longe das bordas. Em **Ajustes → Painel** você pode ocultar o botão Voltar automático neste dispositivo. Ele aparece por padrão e volta quando você desativa os gestos. No editor, abra **Posição** e toque no destino. A engrenagem indica as configurações.
 
 No computador, abra **Ajustes → Painel → Editar painel**. Use o menu de contexto de um botão para editá-lo diretamente. Arraste os botões para mudar a ordem ou use Alt e as setas. Toque em **Salvar** para manter as alterações. O X na barra superior descarta o rascunho inteiro.
 

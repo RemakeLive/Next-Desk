@@ -1,6 +1,7 @@
 {
   "id": "sonora",
   "version": 1,
+  "voiceSearch": true,
   "title": {
     "es": "Sonora · Abrir reproductor",
     "en": "Sonora · Open player",
@@ -233,6 +234,7 @@
   "fields": {
     "text": {
       "type": "string",
+      "widget": "search",
       "title": {
         "es": "Búsqueda",
         "en": "Search",
@@ -597,6 +599,26 @@
       "ja": "リンクがありません",
       "pt-BR": "Nenhum link disponível",
       "zh-CN": "无可用链接"
+    },
+    "paused": {
+      "es": "En pausa",
+      "en": "Paused",
+      "de": "Pausiert",
+      "fr": "En pause",
+      "it": "In pausa",
+      "pt-BR": "Em pausa",
+      "ja": "一時停止中",
+      "zh-CN": "已暂停"
+    },
+    "disconnected": {
+      "es": "Sin conexión",
+      "en": "Disconnected",
+      "de": "Getrennt",
+      "fr": "Déconnecté",
+      "it": "Disconnesso",
+      "pt-BR": "Desconectado",
+      "ja": "未接続",
+      "zh-CN": "未连接"
     }
   },
   "panel": true,
