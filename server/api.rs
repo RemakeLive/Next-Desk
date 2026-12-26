@@ -278,6 +278,16 @@ pub async fn handle(
             .map(Json)
             .map_err(invalid);
         }
+        (Method::GET, "icons") => return Ok(Json(json!(desk.board.icons))),
+        // Register the image for a draft. PUT desk commits the registry and buttons atomically.
+        (Method::POST, "icons") if owner => {
+            drop(desk);
+            let image = body["image"]
+                .as_str()
+                .ok_or_else(|| invalid("Missing image."))?;
+            let id = crate::icons::register(image).map_err(invalid)?;
+            return Ok(Json(json!({"id":id})));
+        }
         (Method::GET, "catalog") => {
             return Ok(Json(
                 json!({"version":desk.catalog_version,"plugins":desk.catalog.manifests}),

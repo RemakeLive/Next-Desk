@@ -20,8 +20,6 @@
   "No matches. Try a different filter.": "Keine Treffer. Probiere einen anderen Filter.",
   "Show all": "Alle anzeigen",
   "Cannot move this button into that folder.": "Diese Taste lässt sich nicht in diesen Ordner verschieben.",
-  "Destination page full.": "Die Zielseite ist voll.",
-  "Cannot nest a folder inside itself.": "Ein Ordner kann sich nicht selbst enthalten.",
   "Page ": "Seite ",
   "Remove links to this page first.": "Entferne zuerst die Links zu dieser Seite.",
   "Drag Settings to move it": "Ziehe die Einstellungen an die gewünschte Stelle",
@@ -75,7 +73,6 @@
   "Ungroup and keep buttons": "Gruppierung aufheben und Tasten behalten",
   "Destination page": "Zielseite",
   "Use": "Verwenden",
-  "Location": "Platzierung",
   "Optional icon": "Optionales Symbol",
   "Custom color": "Eigene Farbe",
   "Delete": "Löschen",
@@ -181,5 +178,15 @@
   "Invalid theme": "Ungültiges Design",
   "My desk": "Mein Board",
   "Color": "Farbe",
-  "Could not complete the action.": "Aktion konnte nicht ausgeführt werden."
+  "Could not complete the action.": "Aktion konnte nicht ausgeführt werden.",
+  "Configuration": "Konfiguration",
+  "Appearance": "Aussehen",
+  "Invalid image.": "Ungültiges Bild.",
+  "Icons exceed 2 MiB.": "Symbole überschreiten 2 MiB.",
+  "Use a public HTTPS URL or upload the file.": "Öffentliche HTTPS-URL verwenden oder Datei hochladen.",
+  "Image selected": "Bild ausgewählt",
+  "Symbol or HTTPS URL": "Symbol oder HTTPS-URL",
+  "Import image": "Bild importieren",
+  "Upload image": "Bild hochladen",
+  "Choose icon": "Symbol wählen"
 }

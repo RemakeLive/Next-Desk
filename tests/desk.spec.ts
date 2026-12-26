@@ -30,6 +30,7 @@ test('host edits a key, persists the change, and controls a counter by keyboard'
   await page.getByRole('button', { name: 'Editar Contador' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('textbox', { name: 'Nombre', exact: true }).fill('Aplausos')
+  await dialog.getByRole('tab', { name: 'Apariencia' }).click()
   await dialog.getByRole('button', { name: 'Violeta' }).click()
   await dialog.getByRole('button', { name: 'Aplicar' }).click()
   await page.getByRole('button', { name: 'Guardar' }).click()
@@ -751,6 +752,7 @@ test('desktop fields capture shortcuts, search installed apps and save a volume 
   await dialog.getByRole('option', { name: /Editor de código/ }).click()
   await save()
   await pick('@mixer volumen -subir -bajar -silenciar -mezclador')
+  await dialog.getByRole('combobox').click()
   await dialog.getByRole('option', { name: /Player/ }).click()
   await dialog.getByRole('slider').fill('63')
   await save()
@@ -1008,4 +1010,104 @@ test('legacy plugin falls back to English without changing shared pad names', as
   await expect(page.locator('#tile-mic')).toContainText('Studio A')
   await expect(page.locator('#tile-mute')).not.toContainText('Silenciar')
   expect((await (await request.get('/api/desk', { headers })).json()).board).toEqual(board)
+})
+
+test('folder editor keeps the current page, collapses the app combo and reuses registered icons', async ({
+  page,
+  request,
+}, info) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.setViewportSize({ width: 338, height: 724 })
+  await page.route('**/api/apps', (route) =>
+    route.fulfill({
+      json: [
+        { id: 'edit.desktop', name: 'Editor de código' },
+        { id: 'paint.desktop', name: 'Pintura' },
+      ],
+    }),
+  )
+  await page.goto('/#folder=media-controls')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const dialog = page.getByRole('dialog')
+  await page.locator('#tile-previous').click({ button: 'right' })
+  await button('Cambiar acción').click()
+  await dialog.getByRole('combobox').fill('@launcher abrir')
+  await dialog.getByRole('option').click()
+  await expect(dialog.getByText('Ubicación')).toHaveCount(0)
+  const combo = dialog.getByRole('combobox', { name: 'Aplicación instalada' })
+  await expect(combo).toHaveAttribute('aria-expanded', 'false')
+  await combo.click()
+  await expect(dialog.getByRole('option')).toHaveCount(2)
+  await combo.press('ArrowDown')
+  await combo.press('Enter')
+  await expect(combo).toHaveValue('Pintura')
+  await expect(combo).toHaveAttribute('aria-expanded', 'false')
+  await combo.click()
+  await combo.press('Escape')
+  await expect(combo).toHaveValue('Pintura')
+  await page.screenshot({ path: info.outputPath('compact-app.png'), animations: 'disabled' })
+  await dialog.getByRole('tab', { name: 'Apariencia' }).click()
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 512
+    canvas.height = 256
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#fbaf66'
+    ctx.fillRect(0, 0, 512, 256)
+    return canvas.toDataURL()
+  })
+  const buffer = Buffer.from(image.split(',')[1], 'base64')
+  const upload = dialog.locator('input[type=file]')
+  await upload.setInputFiles({
+    name: 'bad.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('not an image'),
+  })
+  await expect(dialog.getByRole('alert')).toHaveText('Imagen no válida.')
+  await upload.setInputFiles({ name: 'icon.png', mimeType: 'image/png', buffer })
+  await expect(dialog.locator('.preview img')).toBeVisible()
+  await button('Elegir icono').click()
+  await expect(dialog.locator('.icon-gallery img')).toHaveCount(1)
+  await page.screenshot({ path: info.outputPath('compact-icons.png'), animations: 'disabled' })
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await button('Aplicar').click()
+  await button('Guardar').click()
+  await expect(page.getByRole('status')).toHaveText('Panel guardado')
+  await page.reload()
+  await expect(page.locator('#tile-previous img')).toBeVisible()
+  expect(
+    await page
+      .locator('#tile-previous img')
+      .evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight]),
+  ).toEqual([128, 64])
+  await page.locator('#tile-previous').click({ button: 'right' })
+  await dialog.getByRole('tab', { name: 'Apariencia' }).click()
+  const input = dialog.getByLabel('Icono opcional')
+  await input.fill('http://example.invalid/icon.png')
+  await button('Importar imagen').click()
+  await expect(dialog.getByRole('alert')).toContainText('HTTPS')
+  await page.route('https://images.example.org/icon.png', (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: buffer,
+    }),
+  )
+  await input.fill('https://images.example.org/icon.png')
+  await button('Importar imagen').click()
+  await expect(input).toHaveValue('')
+  await button('Duplicar botón').click()
+  await button('Guardar').click()
+  await expect(page.getByRole('status')).toHaveText('Panel guardado')
+  const headers = { 'X-Next-Desk': '1' }
+  const { board } = await (await request.get('/api/desk', { headers })).json()
+  const saved = await (await request.get('/api/icons', { headers })).json()
+  expect(Object.keys(saved)).toHaveLength(1)
+  expect(board.pages[0].pads.slice(0, 2).map((p: { imageId: string }) => p.imageId)).toEqual([
+    Object.keys(saved)[0],
+    Object.keys(saved)[0],
+  ])
+  expect(board.pages[0].pads[0].config.app).toBe('paint.desktop')
+  expect(errors).toEqual([])
 })

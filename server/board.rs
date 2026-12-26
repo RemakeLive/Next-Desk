@@ -1,5 +1,9 @@
 use serde::{Deserialize, Serialize};
-use std::{collections::HashSet, fs, io, path::Path};
+use std::{
+    collections::{BTreeMap, HashSet},
+    fs, io,
+    path::Path,
+};
 use tempfile::NamedTempFile;
 
 use crate::plugins::Registry;
@@ -9,6 +13,8 @@ pub struct Pad {
     label: String,
     #[serde(default)]
     symbol: String,
+    #[serde(default, rename = "imageId", skip_serializing_if = "String::is_empty")]
+    image_id: String,
     pub action: String,
     color: String,
     #[serde(default)]
@@ -37,6 +43,9 @@ pub struct Board {
     pages: Vec<Page>,
     #[serde(default = "columns")]
     columns: usize,
+    // Serve images separately so polling the board never retransmits PNGs.
+    #[serde(default, skip_serializing)]
+    pub icons: BTreeMap<String, String>,
 }
 
 fn columns() -> usize {
@@ -74,7 +83,11 @@ impl Board {
             .unwrap_or(Path::new("."));
         fs::create_dir_all(dir)?;
         let mut temp = NamedTempFile::new_in(dir)?;
-        serde_json::to_writer_pretty(&mut temp, self)?;
+        let mut data = serde_json::to_value(self)?;
+        if !self.icons.is_empty() {
+            data["icons"] = serde_json::to_value(&self.icons)?;
+        }
+        serde_json::to_writer_pretty(&mut temp, &data)?;
         temp.as_file().sync_all()?;
         temp.persist(path)?;
         Ok(())
@@ -117,6 +130,7 @@ impl Board {
                 return Err("Página inválida.");
             }
         }
+        let mut used = HashSet::new();
         let mut ids = HashSet::new();
         for pad in self
             .pads
@@ -140,9 +154,24 @@ impl Board {
             {
                 return Err("Revisa la etiqueta, el color y el valor.");
             }
+            if !pad.image_id.is_empty() {
+                if !self.icons.contains_key(&pad.image_id) {
+                    return Err("Missing icon.");
+                }
+                used.insert(pad.image_id.clone());
+            }
             registry.validate(pad)?;
             if registry.handler(pad) == "page" && !pages.contains(&pad.value) {
                 return Err("La página de destino ya no existe.");
+            }
+        }
+        self.icons.retain(|key, _| used.contains(key));
+        if self.icons.values().map(String::len).sum::<usize>() > 2 * 1024 * 1024 {
+            return Err("Icon library exceeds 2 MiB.");
+        }
+        for (key, data) in &self.icons {
+            if crate::icons::register(data)? != *key {
+                return Err("Invalid icon ID.");
             }
         }
         Ok(self)

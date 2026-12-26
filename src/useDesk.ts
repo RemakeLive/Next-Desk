@@ -151,6 +151,23 @@ export function useDesk() {
       token = ''
     }
     if (!response.ok) throw Error(data.error)
+    // Reuse immutable, content-addressed icons on polls, actions and saves.
+    if (data?.board && Array.isArray(data.board.pads)) {
+      const b: Board = data.board
+      const ids = new Set(
+        [b, ...(b.pages ?? [])]
+          .flatMap((page) => page.pads.map((p) => p.imageId))
+          .filter((id): id is string => !!id),
+      )
+      if (ids.size) {
+        const cache = desk.value?.board.icons ?? {}
+        const missing = [...ids].some((id) => !cache[id])
+        const images = missing ? await api<Record<string, string>>('icons') : cache
+        b.icons = Object.fromEntries(
+          [...ids].filter((id) => images[id]).map((id) => [id, images[id]]),
+        )
+      }
+    }
     return data
   }
   let catalogVersion = ''

@@ -2,6 +2,7 @@ mod api;
 mod board;
 mod controls;
 mod desktop;
+mod icons;
 mod metrics;
 mod obs;
 mod plugins;
@@ -76,7 +77,7 @@ async fn headers(req: Request, next: Next) -> Response {
         headers.insert("content-security-policy",HeaderValue::from_static("sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; frame-ancestors 'self'; base-uri 'none'"));
         return response;
     }
-    headers.insert("content-security-policy",HeaderValue::from_static("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"));
+    headers.insert("content-security-policy",HeaderValue::from_static("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' https:; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"));
     response
 }
 fn router(state: api::Endpoint) -> Router {

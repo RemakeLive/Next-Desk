@@ -14,6 +14,7 @@ export type Pad = {
   id: string
   action: Action
   symbol?: string
+  imageId?: string
   label: string
   color: string
   value: string
@@ -21,7 +22,7 @@ export type Pad = {
 }
 type Layout = { title: string; pads: Pad[]; settingsIndex?: number | null }
 export type Page = Layout & { id: string }
-export type Board = Layout & { pages: Page[]; columns: number }
+export type Board = Layout & { pages: Page[]; columns: number; icons?: Record<string, string> }
 export type Network = { interfaces: string[]; active: string[]; port: number; devices: number }
 export type NetworkUpdate = { enabled: false } | { enabled: true; address: string; port: number }
 export const settingsId = '@settings'
@@ -71,6 +72,8 @@ export function validatePad(pad: Pad, pages: string[]) {
     typeof id !== 'string' ||
     typeof (pad.symbol ?? '') !== 'string' ||
     (pad.symbol ?? '').length > 8 ||
+    (pad.imageId !== undefined &&
+      (typeof pad.imageId !== 'string' || !/^[a-f0-9]{64}$/.test(pad.imageId))) ||
     typeof label !== 'string' ||
     !label.trim() ||
     label.length > 36 ||
@@ -95,6 +98,7 @@ export function validatePad(pad: Pad, pages: string[]) {
     id,
     label: label.trim(),
     symbol: pad.symbol ?? '',
+    imageId: pad.imageId,
     action,
     color,
     value: def.valueField
@@ -125,6 +129,7 @@ export function validate(board: Board): Board {
   )
     throw Error(tr('Identificador de página inválido.', 'Invalid page ID.'))
   const ids = new Set<string>()
+  const icons: Record<string, string> = {}
   function page(input: Layout) {
     if (
       typeof input.title !== 'string' ||
@@ -149,11 +154,25 @@ export function validate(board: Board): Board {
       pads: pads.map((p) => {
         if (ids.has(p.id)) throw Error(tr('Botón duplicado.', 'Duplicate button.'))
         ids.add(p.id)
-        return validatePad(p, targets)
+        const pad = validatePad(p, targets)
+        if (pad.imageId) {
+          const data = board.icons?.[pad.imageId]
+          if (
+            typeof data !== 'string' ||
+            data.length > 98304 ||
+            !/^data:image\/png;base64,[a-zA-Z0-9+/]+=*$/.test(data)
+          )
+            throw Error(tr('Imagen no válida.', 'Invalid image.'))
+          icons[pad.imageId] = data
+        }
+        return pad
       }),
     }
   }
-  return { ...page(board), columns, pages: pages.map((p) => ({ id: p.id, ...page(p) })) }
+  const result = { ...page(board), columns, pages: pages.map((p) => ({ id: p.id, ...page(p) })) }
+  if (Object.values(icons).reduce((n, data) => n + data.length, 0) > 2097152)
+    throw Error(tr('Los iconos superan los 2 MiB.', 'Icons exceed 2 MiB.'))
+  return Object.keys(icons).length ? { ...result, icons } : result
 }
 export function duration(seconds: number) {
   return [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, '0')).join(':')

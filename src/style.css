@@ -688,9 +688,52 @@ code {
   cursor: grab;
   user-select: none;
 }
-.drag {
-  opacity: 0.5;
+.editing .cell.drag {
+  z-index: 8;
+  border-radius: var(--radius, 18px);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  box-shadow: inset 0 0 0 2px #ffffff16;
 }
+.editing .drag .pad {
+  translate: var(--grab-x) var(--grab-y);
+  pointer-events: none;
+  transform: scale(0.94) rotate(-1deg);
+  opacity: 0.91;
+  box-shadow:
+    0 12px 35px #0009,
+    inset 0 0 0 2px var(--accent);
+}
+.editing .drag .enter-folder {
+  visibility: hidden;
+}
+.editing .receiving .pad {
+  transform: scale(0.94);
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface, #202329));
+}
+.tiles-move {
+  transition: transform 0.23s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tiles-enter-active {
+  animation: pane-in 0.18s ease-out;
+}
+.tiles-leave-active {
+  display: none;
+}
+.editing .cell.released {
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .editing .drag .pad {
+    transform: none;
+  }
+}
+.still .editing .drag .pad {
+  transform: none;
+}
+.editing .drop:not(.receiving) .pad {
+  transform: scale(0.975);
+}
+
 .drop .pad {
   outline: 3px solid var(--accent);
 }
@@ -895,7 +938,32 @@ code {
     transform: none;
   }
 }
-dialog[open],
+dialog[open]::backdrop {
+  animation: veil-in 0.17s ease-out;
+}
+.toast {
+  animation: toast-in 0.16s ease-out;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@keyframes veil-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.base-combo-box__listbox,
+.page-tools,
+.preferences > .settings-controls,
+.preferences > .quick-tools {
+  animation: pane-in 0.18s ease-out;
+}
 .plugin-page,
 .pads:not(.editing) .cell,
 .theme-editor,
@@ -903,6 +971,7 @@ dialog[open],
   animation: appear 0.18s ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
+  dialog::backdrop,
   *,
   *::before,
   *::after {
@@ -910,6 +979,7 @@ dialog[open],
     transition: none !important;
   }
 }
+.still dialog::backdrop,
 .still *,
 .still *::before,
 .still *::after {
@@ -1043,5 +1113,31 @@ dialog[open],
   .pad .countdown {
     bottom: 4px;
     height: 2px;
+  }
+}
+
+.pad-image {
+  display: block;
+  height: 100%;
+  width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+.numeric .pad-image {
+  width: 1em;
+  height: 1em;
+}
+.key-editor .preview .pad-image {
+  width: 32px;
+}
+@keyframes pane-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }

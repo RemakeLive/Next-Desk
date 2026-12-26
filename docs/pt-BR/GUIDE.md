@@ -46,6 +46,8 @@ Em telas estreitas, selecione a página por nome e número. Os ícones de pasta 
 
 Você pode mover o botão **Ajustes**, que sempre permanece no painel. Se ativar os atalhos locais, as teclas `1234`, `QWER` e `ASDF` acionam as primeiras doze posições. A ação **Enviar atalho de teclado** do plugin envia uma combinação de teclas ao computador.
 
+O editor usa a pasta atual ou a página inicial. Em **Configuração**, procure e selecione um aplicativo ou uma sessão de áudio. Em **Aparência**, escolha uma cor, digite um símbolo, envie uma imagem ou cole um URL HTTPS e pressione a seta de importação. A galeria permite reutilizar ícones. São aceitos arquivos PNG, JPEG e WebP de até 5 MiB. Se o site bloquear o download, envie o arquivo. O backup JSON inclui os ícones salvos.
+
 <p><img src="images/editor.png" width="260" alt="Editor com opções da página"><img src="images/theme.png" width="260" alt="Editor do tema Índigo"></p>
 
 ## Personalização
@@ -61,7 +63,7 @@ No modelo inicial, **Multimídia** reúne os controles de reprodução e volume.
 No computador, entre no modo de edição com Ctrl+E, em **Ajustes → Painel → Editar painel** ou com um clique do botão direito em uma tecla do painel.
 
 - **Nova pasta → Botões** agrupa os botões selecionados na ordem atual. Você pode começar com a pasta vazia. Use o ícone de pasta aberta no canto para entrar sem sair do editor e criar outra pasta dentro dela.
-- Arraste um botão para o centro de uma pasta para movê-lo para dentro dela. Solte na borda para mudar a ordem na grade. Você também pode escolher o local no editor do botão.
+- Arraste um botão para o centro de uma pasta para movê-lo para dentro dela. Solte na borda para mudar a ordem na grade.
 - **Nova pasta → Tela** adiciona à grade uma tela em Vue do plugin escolhido. Você pode personalizar o nome e a cor. Para telas com parâmetros, use **Adicionar botão** e escolha a ação do plugin.
 - **Desagrupar e manter os botões** devolve o conteúdo ao nível superior quando há espaço e a pasta tem um único link. Se você excluir apenas o link, a página continuará disponível no seletor de páginas ou nas abas de edição.
 

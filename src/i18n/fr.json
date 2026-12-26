@@ -20,8 +20,6 @@
   "No matches. Try a different filter.": "Aucun résultat. Essayez un autre filtre.",
   "Show all": "Tout afficher",
   "Cannot move this button into that folder.": "Impossible de déplacer ce bouton dans ce dossier.",
-  "Destination page full.": "La page de destination est pleine.",
-  "Cannot nest a folder inside itself.": "Impossible de placer un dossier dans lui-même.",
   "Page ": "Page ",
   "Remove links to this page first.": "Supprimez d’abord les liens vers cette page.",
   "Drag Settings to move it": "Faites glisser le bouton Réglages pour le déplacer",
@@ -75,7 +73,6 @@
   "Ungroup and keep buttons": "Dissocier et garder les boutons",
   "Destination page": "Page de destination",
   "Use": "Utiliser",
-  "Location": "Emplacement",
   "Optional icon": "Icône facultative",
   "Custom color": "Couleur personnalisée",
   "Delete": "Supprimer",
@@ -181,5 +178,15 @@
   "Invalid theme": "Thème invalide",
   "My desk": "Mon bureau",
   "Color": "Couleur",
-  "Could not complete the action.": "Impossible de terminer l’action."
+  "Could not complete the action.": "Impossible de terminer l’action.",
+  "Configuration": "Configuration",
+  "Appearance": "Apparence",
+  "Invalid image.": "Image non valide.",
+  "Icons exceed 2 MiB.": "Les icônes dépassent 2 Mio.",
+  "Use a public HTTPS URL or upload the file.": "Utilisez une URL HTTPS publique ou importez le fichier.",
+  "Image selected": "Image sélectionnée",
+  "Symbol or HTTPS URL": "Symbole ou URL HTTPS",
+  "Import image": "Importer l’image",
+  "Upload image": "Importer un fichier image",
+  "Choose icon": "Choisir une icône"
 }

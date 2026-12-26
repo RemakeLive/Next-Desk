@@ -10,10 +10,12 @@ const props = defineProps<{
   active?: string
   expanded?: boolean
   filterOnly?: boolean
+  dropdown?: boolean
   onBack?: () => void
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: string]
+  open: []
   move: [step: number]
   choose: []
 }>()
@@ -26,10 +28,13 @@ function key(e: KeyboardEvent) {
   if (e.isComposing) return
   if (props.filterOnly && e.key !== 'Escape') return
   const steps: Record<string, number> = { ArrowDown: 1, ArrowUp: -1, PageDown: 6, PageUp: -6 }
-  if (Object.hasOwn(steps, e.key)) emit('move', steps[e.key])
+  if (props.dropdown && !props.expanded && (Object.hasOwn(steps, e.key) || e.key === 'Enter'))
+    emit('open')
+  else if (Object.hasOwn(steps, e.key)) emit('move', steps[e.key])
   else if (e.key === 'Enter') emit('choose')
-  else if (e.key === 'Escape' && props.modelValue) clear()
-  else if (e.key === 'Escape' && props.onBack) props.onBack()
+  else if (e.key === 'Escape' && props.dropdown && props.expanded) props.onBack?.()
+  else if (e.key === 'Escape' && props.modelValue && !props.dropdown) clear()
+  else if (e.key === 'Escape' && props.onBack && !props.dropdown) props.onBack()
   else return
   e.preventDefault()
   e.stopPropagation()
@@ -42,6 +47,8 @@ defineExpose({ focus: () => field.value?.focus({ preventScroll: true }) })
     <input
       ref="field"
       :value="modelValue"
+      @click="dropdown && emit('open')"
+      @focus="dropdown && emit('open')"
       @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
       @keydown="key"
       :placeholder="placeholder || label"
@@ -50,7 +57,7 @@ defineExpose({ focus: () => field.value?.focus({ preventScroll: true }) })
       type="search"
       :aria-autocomplete="filterOnly ? undefined : 'list'"
       :aria-expanded="filterOnly ? undefined : expanded"
-      :aria-controls="controls"
+      :aria-controls="dropdown && !expanded ? undefined : controls"
       :aria-activedescendant="active"
       maxlength="120"
       autocomplete="off"
@@ -58,7 +65,14 @@ defineExpose({ focus: () => field.value?.focus({ preventScroll: true }) })
       spellcheck="false"
       enterkeyhint="go"
     />
-    <button v-if="modelValue" type="button" :aria-label="tr('Limpiar', 'Clear')" @click="clear">
+    <slot />
+    <button
+      v-if="modelValue && (!dropdown || expanded)"
+      type="button"
+      :aria-label="tr('Limpiar', 'Clear')"
+      @mousedown.prevent
+      @click="clear"
+    >
       <X :size="17" />
     </button>
   </div>

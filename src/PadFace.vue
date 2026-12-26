@@ -3,7 +3,13 @@ import { computed } from 'vue'
 import { iconFor } from './icons.ts'
 import { catalog, handler } from './registry.ts'
 import { readout, padLabel, type Pad } from './deck.ts'
-const props = defineProps<{ pad: Pad; contents?: Pad[]; now: number; value?: number }>()
+const props = defineProps<{
+  pad: Pad
+  icons?: Record<string, string>
+  contents?: Pad[]
+  now: number
+  value?: number
+}>()
 const meter = computed(
   () => catalog.get(props.pad.action)?.format === 'percent' && props.value !== undefined,
 )
@@ -16,15 +22,31 @@ const output = computed(() => readout(props.pad, props.value, props.now))
 </script>
 <template>
   <span class="symbol inline-flex items-center justify-center gap-2" :class="{ numeric: output }">
-    <span v-if="pad.symbol" class="glyph">{{ pad.symbol }}</span>
+    <img
+      v-if="pad.imageId && icons?.[pad.imageId]"
+      :src="icons[pad.imageId]"
+      class="pad-image"
+      alt=""
+      draggable="false"
+    />
+    <span v-else-if="pad.symbol" class="glyph">{{ pad.symbol }}</span>
     <span v-else-if="preview?.length" class="directory-icon" aria-hidden="true">
-      <component
-        v-for="child in preview"
-        :key="child.id"
-        :is="iconFor(catalog.get(child.action)?.icon)"
-        :size="14"
-        :stroke-width="2.3"
-      />
+      <template v-for="child in preview" :key="child.id">
+        <img
+          v-if="child.imageId && icons?.[child.imageId]"
+          :src="icons[child.imageId]"
+          width="14"
+          height="14"
+          alt=""
+          draggable="false"
+        />
+        <component
+          v-else
+          :is="iconFor(catalog.get(child.action)?.icon)"
+          :size="14"
+          :stroke-width="2.3"
+        />
+      </template>
     </span>
     <component
       v-else

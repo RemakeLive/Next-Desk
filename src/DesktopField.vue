@@ -2,7 +2,7 @@
 import SearchBox from './SearchBox.vue'
 import { ref, computed, onMounted, watch, nextTick, useId } from 'vue'
 import { type Field, localize, tr } from './registry.ts'
-import { Keyboard, RefreshCw, Check } from '@lucide/vue'
+import { Keyboard, RefreshCw, Check, ChevronDown } from '@lucide/vue'
 import { record } from './chord.ts'
 import { normalize } from './search.ts'
 type Choice = { id: string; name: string; level?: number }
@@ -19,6 +19,36 @@ const query = ref(''),
   error = ref(''),
   loading = ref(false),
   recording = ref(false)
+const opened = ref(false)
+const combo = ref<InstanceType<typeof SearchBox>>()
+function filterList(value: string) {
+  openList()
+  query.value = value
+}
+function focusList() {
+  combo.value?.focus()
+  openList()
+}
+function reloadList() {
+  refresh()
+  focusList()
+}
+function closeList() {
+  opened.value = false
+  query.value = ''
+}
+function openList() {
+  if (opened.value) return
+  opened.value = true
+  focus.value = Math.max(
+    0,
+    choices.value.findIndex((c) => c.id === props.modelValue),
+  )
+  move(0)
+}
+function leave(e: FocusEvent) {
+  if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) closeList()
+}
 const choices = ref<Choice[]>([])
 const filtered = computed(() =>
   choices.value.filter((c) =>
@@ -71,7 +101,7 @@ function capture(e: KeyboardEvent) {
 function choose(c: Choice) {
   emit('update:modelValue', c.id)
   emit('suggest', c.name)
-  query.value = ''
+  closeList()
 }
 </script>
 <template>
@@ -110,64 +140,87 @@ function choose(c: Choice) {
         </button>
       </div>
     </template>
-    <template v-else>
-      <span
-        >{{ label }} <b v-if="modelValue">· {{ selected?.name ?? modelValue }}</b></span
-      >
+    <div v-else class="app-combo" @focusout="leave">
+      <span>{{ label }}</span>
       <div class="flex items-center gap-2">
         <SearchBox
-          v-model="query"
+          ref="combo"
+          dropdown
+          :model-value="opened ? query : String(selected?.name ?? modelValue ?? '')"
+          @update:model-value="filterList"
+          @open="openList"
+          :on-back="closeList"
           :label="label"
           :placeholder="tr('Buscar aplicación', 'Find app')"
           :controls="listId"
-          :expanded="!loading && !!filtered.length"
-          :active="filtered[focus] ? listId + '-' + focus : undefined"
+          :expanded="opened"
+          :active="opened && filtered[focus] ? listId + '-' + focus : undefined"
           @move="move"
           @choose="filtered[focus] && choose(filtered[focus])"
-        />
+        >
+          <button
+            v-if="!opened || !query"
+            class="reveal"
+            type="button"
+            tabindex="-1"
+            :aria-label="label"
+            :aria-expanded="opened"
+            @mousedown.prevent
+            @click="opened ? closeList() : focusList()"
+          >
+            <ChevronDown :size="17" :class="{ flipped: opened }" />
+          </button>
+        </SearchBox>
         <button
           class="pick"
           type="button"
           :aria-label="tr('Actualizar aplicaciones', 'Refresh apps')"
-          @click="refresh"
+          @click="reloadList"
           :disabled="loading"
         >
           <RefreshCw :size="16" />
         </button>
       </div>
-      <small v-if="loading">{{ tr('Buscando…', 'Searching…') }}</small>
-      <div
-        class="app-results"
-        role="listbox"
-        :aria-label="label"
-        :id="listId"
-        ref="list"
-        v-else-if="filtered.length"
-      >
-        <button
-          type="button"
-          v-for="(c, i) in filtered"
-          role="option"
-          :id="listId + '-' + i"
-          :class="{ highlight: focus === i }"
-          :aria-selected="modelValue === c.id"
-          @focus="focus = i"
-          :key="c.id"
-          :aria-pressed="modelValue === c.id"
-          :title="c.id"
-          @click="choose(c)"
-        >
-          <span>{{ c.name }}</span
-          ><small>{{ c.level == null ? c.id : c.level + '%' }}</small
-          ><Check v-if="modelValue === c.id" :size="16" />
-        </button>
+      <div class="combo-reveal" :class="{ opened }" :inert="!opened">
+        <div>
+          <div class="combo-surface">
+            <small v-if="loading">{{ tr('Buscando…', 'Searching…') }}</small>
+            <div
+              class="app-results"
+              role="listbox"
+              :aria-label="label"
+              :id="listId"
+              ref="list"
+              v-else-if="filtered.length"
+            >
+              <button
+                type="button"
+                v-for="(c, i) in filtered"
+                role="option"
+                :id="listId + '-' + i"
+                :class="{ highlight: focus === i }"
+                :aria-selected="modelValue === c.id"
+                tabindex="-1"
+                @mousedown.prevent
+                @pointermove="focus = i"
+                :key="c.id"
+                :title="c.id"
+                @click="choose(c)"
+              >
+                <span>{{ c.name }}</span
+                ><small>{{ c.level == null ? c.id : c.level + '%' }}</small
+                ><Check v-if="modelValue === c.id" :size="16" />
+              </button>
+            </div>
+            <small v-else-if="!error">{{
+              field.widget === 'session' && !choices.length
+                ? tr('Reproduce audio y actualiza la lista.', 'Play audio and refresh the list.')
+                : tr('Sin resultados', 'No results')
+            }}</small>
+          </div>
+        </div>
       </div>
-      <small v-else-if="!error">{{
-        field.widget === 'session' && !choices.length
-          ? tr('Reproduce audio y actualiza la lista.', 'Play audio and refresh the list.')
-          : tr('Sin resultados', 'No results')
-      }}</small>
-    </template>
+    </div>
     <small v-if="error" role="alert">{{ error }}</small>
   </div>
 </template>
@@ -181,11 +234,56 @@ function choose(c: Choice) {
   min-width: 0;
   accent-color: var(--accent);
 }
+.app-combo {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+.app-combo > span {
+  font-size: 14px;
+  color: #d6d9df;
+  margin-bottom: 6px;
+}
+.app-combo .reveal svg {
+  transition: transform 0.18s;
+}
+.flipped {
+  transform: rotate(180deg);
+}
+.combo-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.2s ease,
+    opacity 0.14s;
+}
+.combo-reveal.opened {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.combo-reveal > div {
+  overflow: hidden;
+  min-height: 0;
+}
+.combo-surface {
+  margin-top: 6px;
+  background: #101216;
+  border-radius: 12px;
+  border: 1px solid #343942;
+  padding: 4px;
+}
+.combo-surface > small {
+  display: block;
+  padding: 12px;
+  color: var(--muted);
+}
 .app-results {
   overflow-y: auto;
-  max-height: clamp(110px, 20dvh, 210px);
+  max-height: clamp(110px, 22dvh, 210px);
+  scrollbar-width: thin;
 }
-.compact-field button:not(.desk-search button) {
+.compact-field button:where(:not(.desk-search button)) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -194,12 +292,12 @@ function choose(c: Choice) {
   color: inherit;
   font: inherit;
   padding: 7px 10px;
-  min-height: 36px;
+  min-height: 40px;
   border-radius: 8px;
   white-space: nowrap;
 }
-.app-results .highlight {
-  background: #ffffff12;
+.compact-field .app-results button.highlight {
+  background: color-mix(in srgb, var(--accent) 12%, #141619);
 }
 .app-results button {
   width: 100%;
@@ -211,13 +309,14 @@ function choose(c: Choice) {
 }
 .app-results small {
   margin-left: auto;
-  max-width: 48%;
+  max-width: 42%;
   opacity: 0.65;
 }
 .compact-field button:hover,
 .compact-field .pick {
   background: #ffffff0d;
 }
+.compact-field button[aria-selected='true'],
 .compact-field button[aria-pressed='true'],
 .compact-field b {
   color: var(--accent);

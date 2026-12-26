@@ -17,7 +17,7 @@ The reference is the **63 commands** in [WebDeck’s commands.json](https://gith
 
 - The grid supports 16 pages, up to 32 buttons per page and two to eight desktop columns. It supports empty slots, symbols, duplication, drag and keyboard reordering and moving between pages. Home stays first. Folders reuse pages and support grouping, dragging and ungrouping.
 - Clock, counter and timer buttons coexist with native actions. Custom labels survive language changes.
-- A Next Desk JSON backup opens as a draft. Older boards with only `title` and `pads` are supported. Simultaneous profiles, version history, backgrounds and uploaded images are pending.
+- A Next Desk JSON backup opens as a draft. Older boards with only `title` and `pads` are supported. Backups include custom button images. Simultaneous profiles, version history and custom backgrounds are pending.
 - [Plugins](PLUGINS.md) can register commands, schemas, translations and a Vue page. The host can reload trusted directories at runtime. The web installer accepts local interfaces, enables or disables plugins and uninstalls added packages. Update management and dependencies between plugins are pending.
 
 ## Additional v2 features

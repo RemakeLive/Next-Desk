@@ -20,8 +20,6 @@
   "No matches. Try a different filter.": "Nessun risultato. Prova un altro filtro.",
   "Show all": "Mostra tutte",
   "Cannot move this button into that folder.": "Non puoi spostare questo pulsante in quella cartella.",
-  "Destination page full.": "La pagina di destinazione è piena.",
-  "Cannot nest a folder inside itself.": "Non puoi spostare una cartella dentro sé stessa.",
   "Page ": "Pagina ",
   "Remove links to this page first.": "Prima rimuovi i link a questa pagina.",
   "Drag Settings to move it": "Trascina il pulsante Impostazioni per spostarlo",
@@ -75,7 +73,6 @@
   "Ungroup and keep buttons": "Separa e mantieni i pulsanti",
   "Destination page": "Pagina di destinazione",
   "Use": "Usa",
-  "Location": "Posizione",
   "Optional icon": "Icona facoltativa",
   "Custom color": "Colore personalizzato",
   "Delete": "Elimina",
@@ -181,5 +178,15 @@
   "Invalid theme": "Tema non valido",
   "My desk": "Il mio pannello",
   "Color": "Colore",
-  "Could not complete the action.": "Impossibile completare l’azione."
+  "Could not complete the action.": "Impossibile completare l’azione.",
+  "Configuration": "Configurazione",
+  "Appearance": "Aspetto",
+  "Invalid image.": "Immagine non valida.",
+  "Icons exceed 2 MiB.": "Le icone superano 2 MiB.",
+  "Use a public HTTPS URL or upload the file.": "Usa un URL HTTPS pubblico o carica il file.",
+  "Image selected": "Immagine selezionata",
+  "Symbol or HTTPS URL": "Simbolo o URL HTTPS",
+  "Import image": "Importa immagine",
+  "Upload image": "Carica immagine",
+  "Choose icon": "Scegli icona"
 }

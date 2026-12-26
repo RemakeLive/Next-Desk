@@ -59,3 +59,11 @@ Next Desk already uses `Button`, `TextField`, `Tabs` and `SchemaForm`. Two impro
 - Add an explicit empty state for optional integers in `SchemaForm`. Next Desk currently uses a checkbox to distinguish an unset position from the first position.
 
 Stage Engine could package the component compiler separately. Permissions, the board model and the Sonora and OBS adapters belong to Next Desk.
+
+## Button icon API
+
+Use the host API with the `X-Next-Desk: 1` header. The editor decodes a PNG, JPEG or WebP file (up to 5 MiB) in the browser. An HTTPS import uses a credential-free browser request and requires the source to allow cross-origin reads. The browser fits the image inside 128 × 128 pixels, preserving aspect ratio, and encodes a PNG. Rust never fetches a URL.
+
+1. From the host, `POST /api/icons` with `{"image":"data:image/png;base64,…"}`. Rust checks PNG decoding, size and dimensions, rejects animated PNGs and returns `{"id":"…"}`. The ID is the SHA-256 digest of the PNG bytes. This step does not change the saved board.
+2. Use that ID in `pad.imageId` and place the same data URL in `board.icons[id]`. Send the board and current revision together with `PUT /api/desk`. Saving validates the references and commits the images and layout together. Only referenced images survive. The combined encoded image limit is 2 MiB.
+3. Read the saved ID-to-image map with `GET /api/icons`. Hosts and paired clients can read it. Regular `/api/desk` snapshots carry only references to keep polling small. Merge the image map back into the board before exporting or saving.

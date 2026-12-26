@@ -20,8 +20,6 @@
   "No matches. Try a different filter.": "无匹配项，请更换筛选条件。",
   "Show all": "显示全部",
   "Cannot move this button into that folder.": "此按钮无法移到该文件夹。",
-  "Destination page full.": "目标页面已满。",
-  "Cannot nest a folder inside itself.": "无法将文件夹移到自身内部。",
   "Page ": "页面 ",
   "Remove links to this page first.": "请先删除指向此页面的链接。",
   "Drag Settings to move it": "拖动“设置”即可移动",
@@ -75,7 +73,6 @@
   "Ungroup and keep buttons": "取消分组并保留按钮",
   "Destination page": "目标页面",
   "Use": "使用",
-  "Location": "所在位置",
   "Optional icon": "图标（可选）",
   "Custom color": "自定义颜色",
   "Delete": "删除",
@@ -181,5 +178,15 @@
   "Invalid theme": "主题无效",
   "My desk": "我的桌面",
   "Color": "颜色",
-  "Could not complete the action.": "无法完成操作。"
+  "Could not complete the action.": "无法完成操作。",
+  "Configuration": "配置",
+  "Appearance": "外观",
+  "Invalid image.": "图片无效。",
+  "Icons exceed 2 MiB.": "图标总大小超过 2 MiB。",
+  "Use a public HTTPS URL or upload the file.": "请使用公开的 HTTPS 网址或上传文件。",
+  "Image selected": "已选择图片",
+  "Symbol or HTTPS URL": "符号或 HTTPS 网址",
+  "Import image": "导入图片",
+  "Upload image": "上传图片",
+  "Choose icon": "选择图标"
 }

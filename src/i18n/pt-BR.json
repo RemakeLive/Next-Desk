@@ -20,8 +20,6 @@
   "No matches. Try a different filter.": "Nenhum resultado. Tente outro filtro.",
   "Show all": "Ver tudo",
   "Cannot move this button into that folder.": "Não é possível mover este botão para essa pasta.",
-  "Destination page full.": "A página de destino está cheia.",
-  "Cannot nest a folder inside itself.": "Não é possível colocar uma pasta dentro dela mesma.",
   "Page ": "Página ",
   "Remove links to this page first.": "Primeiro, remova os links para esta página.",
   "Drag Settings to move it": "Arraste o botão Ajustes para movê-lo",
@@ -75,7 +73,6 @@
   "Ungroup and keep buttons": "Desagrupar e manter os botões",
   "Destination page": "Página de destino",
   "Use": "Usar",
-  "Location": "Local",
   "Optional icon": "Ícone opcional",
   "Custom color": "Cor personalizada",
   "Delete": "Excluir",
@@ -181,5 +178,15 @@
   "Invalid theme": "Tema inválido",
   "My desk": "Minha mesa",
   "Color": "Cor",
-  "Could not complete the action.": "Não foi possível concluir a ação."
+  "Could not complete the action.": "Não foi possível concluir a ação.",
+  "Configuration": "Configuração",
+  "Appearance": "Aparência",
+  "Invalid image.": "Imagem inválida.",
+  "Icons exceed 2 MiB.": "Os ícones excedem 2 MiB.",
+  "Use a public HTTPS URL or upload the file.": "Use um URL HTTPS público ou envie o arquivo.",
+  "Image selected": "Imagem selecionada",
+  "Symbol or HTTPS URL": "Símbolo ou URL HTTPS",
+  "Import image": "Importar imagem",
+  "Upload image": "Enviar imagem",
+  "Choose icon": "Escolher ícone"
 }

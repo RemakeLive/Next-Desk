@@ -20,8 +20,6 @@
   "No matches. Try a different filter.": "該当なし。別の条件でお試しください。",
   "Show all": "すべて表示",
   "Cannot move this button into that folder.": "このボタンはそのフォルダーに移動できません。",
-  "Destination page full.": "移動先のページに空きがありません。",
-  "Cannot nest a folder inside itself.": "フォルダーを自分自身の中に移動することはできません。",
   "Page ": "ページ ",
   "Remove links to this page first.": "先にこのページへのリンクを削除してください。",
   "Drag Settings to move it": "「設定」をドラッグして移動",
@@ -75,7 +73,6 @@
   "Ungroup and keep buttons": "ボタンを残してグループ解除",
   "Destination page": "移動先のページ",
   "Use": "使用",
-  "Location": "配置先",
   "Optional icon": "アイコン（任意）",
   "Custom color": "カスタムカラー",
   "Delete": "削除",
@@ -181,5 +178,15 @@
   "Invalid theme": "テーマが無効です",
   "My desk": "マイデスク",
   "Color": "色",
-  "Could not complete the action.": "操作を完了できませんでした。"
+  "Could not complete the action.": "操作を完了できませんでした。",
+  "Configuration": "設定",
+  "Appearance": "外観",
+  "Invalid image.": "画像が無効です。",
+  "Icons exceed 2 MiB.": "アイコンが 2 MiB を超えています。",
+  "Use a public HTTPS URL or upload the file.": "公開 HTTPS URL を使用するか、ファイルをアップロードしてください。",
+  "Image selected": "画像を選択済み",
+  "Symbol or HTTPS URL": "記号または HTTPS URL",
+  "Import image": "画像を取り込む",
+  "Upload image": "画像をアップロード",
+  "Choose icon": "アイコンを選択"
 }

@@ -46,6 +46,8 @@ Wähle auf schmalen Bildschirmen die Seite nach Namen und Nummer aus. Über das 
 
 Du kannst die Taste **Einstellungen** verschieben. Sie bleibt immer erhalten. Wenn du lokale Tastenkürzel aktivierst, lösen die Tasten `1234`, `QWER` und `ASDF` die ersten zwölf Positionen aus. Die Plugin-Aktion **Tastenkürzel senden** übermittelt eine Tastenkombination an den Computer.
 
+Der Editor verwendet den aktuellen Ordner oder die Startseite. Suche unter **Konfiguration** eine App oder Audiositzung und wähle einen Treffer aus. Unter **Aussehen** kannst du eine Farbe wählen, ein Symbol eingeben, ein Bild hochladen oder eine HTTPS-URL einfügen und auf den Importpfeil klicken. Die Galerie enthält wiederverwendbare Symbole. PNG, JPEG und WebP bis 5 MiB sind möglich. Blockiert eine Website den Download, lade die Datei selbst hoch. Die JSON-Sicherung enthält die gespeicherten Symbole.
+
 <p><img src="images/editor.png" width="260" alt="Editor mit Seitenoptionen"><img src="images/theme.png" width="260" alt="Editor für das Design Indigo"></p>
 
 ## Design anpassen
@@ -61,7 +63,7 @@ In der Startvorlage enthält **Medien** die Tasten für Wiedergabe und Lautstär
 Wechsle am Computer mit Strg+E, über **Einstellungen → Board → Board bearbeiten** oder per Rechtsklick auf eine Taste in den Bearbeitungsmodus.
 
 - **Neuer Ordner → Tasten** gruppiert die ausgewählten Tasten in ihrer aktuellen Reihenfolge. Du kannst auch mit einem leeren Ordner beginnen. Über das Symbol für den geöffneten Ordner in der Ecke gelangst du direkt im Editor hinein und kannst dort einen weiteren Ordner anlegen.
-- Ziehe eine Taste auf die Mitte eines Ordners, um sie dorthin zu verschieben. Lasse sie am Rand los, um die Reihenfolge zu ändern. Du kannst die Platzierung auch im Tasteneditor wählen.
+- Ziehe eine Taste auf die Mitte eines Ordners, um sie dorthin zu verschieben. Lasse sie am Rand los, um die Reihenfolge zu ändern.
 - **Neuer Ordner → Ansicht** fügt dem Raster eine Vue-Ansicht des gewählten Plugins hinzu. Name und Farbe lassen sich anpassen. Für Ansichten mit Parametern wählst du über **Taste hinzufügen** die Aktion des Plugins aus.
 - **Gruppierung aufheben und Tasten behalten** verschiebt den Inhalt eine Ebene nach oben, wenn dort Platz ist und nur ein Link zum Ordner führt. Löschst du nur den Link, bleibt die Seite über die Seitenauswahl oder die Tabs im Editor erreichbar.
 

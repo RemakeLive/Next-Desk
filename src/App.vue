@@ -101,7 +101,7 @@ const pageTools = ref(false)
 watch([pageId, editing], () => (pageTools.value = false))
 const removing = ref(false)
 watch([pageId, editing], () => (removing.value = false))
-const { target, start, down, over, finish, click, move, inside } = useReorder(
+const { target, start, dragging, down, over, finish, click, move, inside } = useReorder(
   tiles,
   () => editing.value && !working.value,
   (next) => {
@@ -150,26 +150,9 @@ function editFromGrid(pad: Pad) {
   edit()
   if (pad.id !== settingsId && pad.id !== backId) press(pad)
 }
-function apply(pads: Pad[], transfer?: { id: string; pad: Pad }) {
+function apply(pads: Pad[], icons?: Record<string, string>) {
   if (!draft.value || !current.value) return
-  if (transfer) {
-    const dest =
-      transfer.id === 'home' ? draft.value : draft.value.pages.find((p) => p.id === transfer.id)
-    if (!dest || dest.pads.length >= capacity) {
-      error.value = tr('La página de destino está llena.', 'Destination page full.')
-      modal.value = null
-      return
-    }
-    if (!canMove(draft.value, transfer.pad, transfer.id)) {
-      error.value = tr(
-        'Una carpeta no se puede mover dentro de sí misma.',
-        'Cannot nest a folder inside itself.',
-      )
-      modal.value = null
-      return
-    }
-    dest.pads.push(transfer.pad)
-  }
+  if (icons) draft.value.icons = icons
   current.value.pads = pads
   error.value = ''
   modal.value = null
@@ -376,7 +359,10 @@ function label(pad: Pad) {
       </div>
     </nav>
     <div class="console">
-      <section
+      <TransitionGroup
+        :key="pageId"
+        tag="section"
+        name="tiles"
         class="pads flex flex-wrap"
         :class="{ editing }"
         :aria-label="tr('Botones del panel', 'Board buttons')"
@@ -389,8 +375,9 @@ function label(pad: Pad) {
           class="cell relative"
           :data-index="i"
           :class="{
-            drop: target === i,
-            drag: start === i && target >= 0,
+            drop: target === i && start !== i,
+            receiving: inside && target === i,
+            drag: start === i && dragging,
             blank: handler(pad) === 'blank' && !editing,
           }"
         >
@@ -402,6 +389,7 @@ function label(pad: Pad) {
             @pointermove="over"
             @pointerup="finish"
             @pointercancel="finish"
+            @lostpointercapture="finish"
             @keydown.alt.left.prevent="move(i, i - 1)"
             @keydown.alt.right.prevent="move(i, i + 1)"
             :disabled="(editing && working) || (!editing && isDisplay(pad))"
@@ -438,6 +426,7 @@ function label(pad: Pad) {
             <template v-else>
               <Pencil v-if="editing" class="edit-mark" :size="15" />
               <PadFace
+                :icons="board.icons"
                 :pad="pad"
                 :now="now"
                 :value="desk.values[pad.id]"
@@ -472,12 +461,13 @@ function label(pad: Pad) {
         </div>
         <button
           v-if="editing && desk.host && catalog.size && current.pads.length < capacity"
+          key="@add"
           class="add inline-flex flex-col items-center justify-center gap-3"
           @click="openPad(current.pads.length)"
         >
           <Plus :size="26" /> {{ tr('Añadir botón', 'Add button') }}
         </button>
-      </section>
+      </TransitionGroup>
       <div v-if="error || feedback" class="toast" :class="{ warning: error }" role="status">
         <button v-if="error" @click="error = ''">{{ error }} ×</button>
         <template v-else>{{ feedback }}</template>
@@ -495,6 +485,7 @@ function label(pad: Pad) {
       :api="api"
       v-if="modal === 'pad' && draft"
       :pads="current.pads"
+      :icons="draft.icons"
       :pages="tabs"
       :page="pageId"
       :index="index"

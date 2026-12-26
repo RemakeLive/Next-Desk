@@ -338,3 +338,71 @@ async fn migrate_legacy_settings_to_a_single_position_on_each_page() {
     assert_eq!(data["board"]["settingsIndex"], 0);
     assert_eq!(data["board"]["pages"][0]["settingsIndex"], 0);
 }
+
+#[tokio::test]
+async fn icons_are_host_registered_and_persist_only_with_referencing_buttons() {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("board.json");
+    let shared = Desk::load(file.clone(), vec![LAN.parse().unwrap()]).unwrap();
+    let call = |method, route, body| send(&shared, LOCAL, method, route, body, "");
+    let mut png = vec![];
+    {
+        let encoder = png::Encoder::new(&mut png, 1, 1);
+        let mut writer = encoder.write_header().unwrap();
+        writer.write_image_data(&[123]).unwrap();
+    }
+    let image = format!("data:image/png;base64,{}", STANDARD.encode(&png));
+    let payload = json!({"image":image});
+    for bad in [
+        "https://example.org/icon.png",
+        "data:image/png;base64,YWJj",
+        "data:image/svg+xml;base64,YWJj",
+    ] {
+        assert_eq!(call("POST", "icons", json!({"image":bad})).await.0, 400);
+    }
+    let (status, entry) = call("POST", "icons", payload.clone()).await;
+    assert_eq!(status, 200);
+    let id = entry["id"].as_str().unwrap();
+    assert_eq!(id.len(), 64);
+    assert_eq!(call("POST", "icons", payload.clone()).await.1, entry);
+    assert_eq!(call("GET", "icons", Value::Null).await.1, json!({}));
+    let (_, mut draft) = call("GET", "desk", Value::Null).await;
+    draft["board"]["pads"][0]["imageId"] = json!(id);
+    assert_eq!(call("PUT", "desk", draft.clone()).await.0, 400);
+    draft["board"]["icons"] = json!({id:image});
+    let (status, saved) = call("PUT", "desk", draft).await;
+    assert_eq!(status, 200);
+    assert!(saved["board"].get("icons").is_none());
+    let reloaded = Desk::load(file, vec![]).unwrap();
+    assert_eq!(
+        send(&reloaded, LOCAL, "GET", "icons", Value::Null, "")
+            .await
+            .1[id],
+        image
+    );
+    let token = "test-device";
+    shared
+        .lock()
+        .await
+        .phones
+        .insert(token.into(), Instant::now() + Duration::from_secs(60));
+    assert_eq!(
+        send(&shared, LAN, "GET", "icons", Value::Null, token)
+            .await
+            .1[id],
+        image
+    );
+    assert_eq!(
+        send(&shared, LAN, "POST", "icons", payload, token).await.0,
+        403
+    );
+    let mut next = saved;
+    next["board"]["pads"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("imageId");
+    next["board"]["icons"] = json!({id:image});
+    assert_eq!(call("PUT", "desk", next).await.0, 200);
+    assert_eq!(call("GET", "icons", Value::Null).await.1, json!({}));
+}

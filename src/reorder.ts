@@ -1,4 +1,4 @@
-import { ref, type ComputedRef } from 'vue'
+import { nextTick, ref, type ComputedRef } from 'vue'
 import type { Pad } from './deck.ts'
 export function useReorder(
   pads: ComputedRef<Pad[]>,
@@ -8,6 +8,7 @@ export function useReorder(
   isFolder: (target: Pad) => boolean,
 ) {
   const inside = ref(false)
+  const dragging = ref(false)
   const start = ref(-1),
     target = ref(-1)
   let pointer = -1,
@@ -34,6 +35,10 @@ export function useReorder(
     if (e.pointerId !== pointer || start.value < 0) return
     if (!dragged && Math.hypot(e.clientX - x, e.clientY - y) < 7) return
     dragged = true
+    dragging.value = true
+    const button = e.currentTarget as HTMLElement
+    button.style.setProperty('--grab-x', e.clientX - x + 'px')
+    button.style.setProperty('--grab-y', e.clientY - y + 'px')
     const cell = document
       .elementFromPoint(e.clientX, e.clientY)
       ?.closest<HTMLElement>('[data-index]')
@@ -48,6 +53,33 @@ export function useReorder(
   }
   function finish(e: PointerEvent) {
     if (e.pointerId !== pointer) return
+    dragging.value = false
+    const button = e.currentTarget as HTMLElement
+    const cell = button.parentElement!
+    if (
+      dragged &&
+      !inside.value &&
+      !document.documentElement.classList.contains('still') &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      // Other cells slide to their slots. This one settles from the pointer, not its old slot.
+      const from = button.getBoundingClientRect()
+      cell.classList.add('released')
+      nextTick(() => {
+        cell.classList.remove('released')
+        if (!cell.isConnected) return
+        const to = cell.getBoundingClientRect()
+        button.animate(
+          [
+            { translate: from.left - to.left + 'px ' + (from.top - to.top) + 'px' },
+            { translate: '0px 0px' },
+          ],
+          { duration: 185, easing: 'cubic-bezier(.2,.8,.2,1)' },
+        )
+      })
+    }
+    button.style.removeProperty('--grab-x')
+    button.style.removeProperty('--grab-y')
     if (e.type === 'pointerup' && dragged && enabled()) {
       if (inside.value) into(pads.value[start.value], pads.value[target.value])
       else move(start.value, target.value)
@@ -65,5 +97,5 @@ export function useReorder(
       dragged = false
     }
   }
-  return { start, target, inside, down, over, finish, click, move }
+  return { start, dragging, target, inside, down, over, finish, click, move }
 }

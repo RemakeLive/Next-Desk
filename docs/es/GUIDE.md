@@ -46,6 +46,8 @@ En pantallas estrechas, selecciona la página por nombre y número. Los iconos d
 
 El botón **Ajustes** puede cambiar de posición y siempre se conserva. Las teclas `1234`, `QWER` y `ASDF` activan las primeras doce posiciones si habilitas los atajos locales. El plugin **Enviar atajo de teclado** envía una combinación al equipo.
 
+El editor usa la carpeta actual o la portada. En **Configuración**, busca una aplicación o sesión de audio y elige un resultado. En **Apariencia**, elige el color, escribe un símbolo, sube una imagen o pega una URL HTTPS y pulsa la flecha para importarla. La galería permite reutilizar iconos. Se admiten PNG, JPEG y WebP de hasta 5 MiB. Si el sitio bloquea la descarga, sube el archivo. La copia JSON incluye los iconos guardados.
+
 <p><img src="../demo/editor.png" width="260" alt="Editor con opciones de página"><img src="../demo/theme.png" width="260" alt="Editor del tema Índigo"></p>
 
 ## Personalización
@@ -61,7 +63,7 @@ En la plantilla inicial, **Multimedia** agrupa las teclas de reproducción y vol
 En el ordenador, entra en edición con Ctrl+E, con **Ajustes → Panel → Editar panel** o con el botón derecho sobre una tecla.
 
 - **Nueva carpeta → Botones** agrupa las teclas seleccionadas en su orden actual. Puedes empezar con la carpeta vacía. Usa el icono de carpeta abierta en la esquina para entrar sin salir del editor y crear otra dentro.
-- Arrastra al centro de una carpeta para mover un botón dentro. Suelta sobre el borde para reordenarlo. También puedes elegir la ubicación en el editor del botón.
+- Arrastra al centro de una carpeta para mover un botón dentro. Suelta sobre el borde para reordenarlo.
 - **Nueva carpeta → Pantalla** coloca una vista Vue del plugin elegido en la cuadrícula. Puedes personalizar nombre y color. Para pantallas con parámetros usa **Añadir botón** y elige la acción del plugin.
 - **Desagrupar y conservar botones** devuelve el contenido al nivel superior cuando hay sitio y la carpeta tiene un único enlace. Eliminar solo el enlace deja la página disponible desde el selector de páginas o las pestañas de edición.
 

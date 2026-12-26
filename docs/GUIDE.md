@@ -46,6 +46,8 @@ On narrow screens, pick a page by number and name. The folder and list icons add
 
 You can move **Settings** and it always stays on the board. Enable local keyboard shortcuts to trigger the first twelve positions with `1234`, `QWER` and `ASDF`. To send a key combination to the active window on the host, use **Send keyboard shortcut**.
 
+The editor uses the current folder or home page. In **Configuration**, search for an app or audio session and select a result. In **Appearance**, choose a color, type a symbol, upload an image or paste an HTTPS URL and press the import arrow. The gallery lets you reuse icons. PNG, JPEG and WebP files up to 5 MiB are supported. If a site blocks the download, upload the file instead. Saved icons travel with JSON backups.
+
 <p><img src="images/editor.png" width="260" alt="Page layout controls"><img src="images/theme.png" width="260" alt="Indigo theme settings"></p>
 
 ## Customize the board
@@ -61,7 +63,7 @@ On the starter board, **Media** groups playback and volume controls. **Sonora**,
 On the host, press Ctrl+E, choose **Settings → Board → Edit board** or right-click a button.
 
 - **New folder → Buttons** groups your selection in its current order. You can also start with an empty folder. Use the open folder icon in the corner to edit its contents or create a nested folder.
-- Drag a button to the center of a folder to move it inside. Drop it on the edge to reorder it. You can also set its location in the button editor.
+- Drag a button to the center of a folder to move it inside. Drop it on the edge to reorder it.
 - **New folder → Screen** puts a plugin’s Vue screen on the grid. Choose a label and color. For screens with parameters, use **Add button** and choose the plugin action.
 - **Ungroup and keep buttons** moves the contents up one level if there’s room and the folder has a single link. Removing just the link keeps the page available through the page selector or editor tabs.
 

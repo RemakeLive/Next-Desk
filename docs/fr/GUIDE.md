@@ -46,6 +46,8 @@ Sur un écran étroit, choisissez la page par son nom et son numéro. Les icône
 
 Vous pouvez déplacer le bouton **Réglages**, qui reste toujours sur le panneau. Si vous activez les raccourcis locaux, les touches `1234`, `QWER` et `ASDF` déclenchent les douze premières positions. L’action **Envoyer un raccourci clavier** du plugin envoie une combinaison de touches à l’ordinateur.
 
+L’éditeur utilise le dossier actuel ou la page d’accueil. Dans **Configuration**, recherchez et sélectionnez une application ou une session audio. Dans **Apparence**, choisissez une couleur, saisissez un symbole, importez une image ou collez une URL HTTPS et appuyez sur la flèche d’importation. La galerie permet de réutiliser les icônes. Les formats PNG, JPEG et WebP sont acceptés jusqu’à 5 Mio. Si le site bloque le téléchargement, importez le fichier. La sauvegarde JSON inclut les icônes enregistrées.
+
 <p><img src="images/editor.png" width="260" alt="Éditeur avec options de page"><img src="images/theme.png" width="260" alt="Éditeur du thème Indigo"></p>
 
 ## Personnalisation
@@ -61,7 +63,7 @@ Dans le modèle initial, **Médias** regroupe les commandes de lecture et de vol
 Sur l’ordinateur, passez en mode édition avec Ctrl+E, via **Réglages → Panneau → Modifier le panneau** ou par un clic droit sur un bouton.
 
 - **Nouveau dossier → Boutons** regroupe les boutons sélectionnés dans leur ordre actuel. Vous pouvez commencer par un dossier vide. L’icône de dossier ouvert dans le coin permet d’y entrer sans quitter l’éditeur et d’y créer un autre dossier.
-- Faites glisser un bouton au centre d’un dossier pour l’y déplacer. Déposez-le sur le bord pour changer sa position dans la grille. Vous pouvez aussi choisir son emplacement dans l’éditeur du bouton.
+- Faites glisser un bouton au centre d’un dossier pour l’y déplacer. Déposez-le sur le bord pour changer sa position dans la grille.
 - **Nouveau dossier → Écran** ajoute à la grille un écran en Vue du plugin choisi. Vous pouvez personnaliser son nom et sa couleur. Pour un écran avec paramètres, utilisez **Ajouter un bouton** et choisissez l’action du plugin.
 - **Dissocier et garder les boutons** remet le contenu au niveau supérieur s’il reste assez de place et si un seul lien pointe vers le dossier. Si vous supprimez uniquement le lien, la page reste accessible dans le sélecteur de pages ou les onglets de l’éditeur.
 

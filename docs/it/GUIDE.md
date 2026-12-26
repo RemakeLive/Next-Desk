@@ -46,6 +46,8 @@ Sugli schermi stretti seleziona la pagina per nome e numero. L’icona della car
 
 Puoi spostare il pulsante **Impostazioni**, che rimane sempre disponibile. Se attivi le scorciatoie locali, i tasti `1234`, `QWER` e `ASDF` attivano le prime dodici posizioni. L’azione del plugin **Invia scorciatoia da tastiera** invia una combinazione di tasti al computer.
 
+L’editor usa la cartella corrente o la pagina iniziale. In **Configurazione**, cerca e scegli un’app o una sessione audio. In **Aspetto**, scegli un colore, digita un simbolo, carica un’immagine o incolla un URL HTTPS e premi la freccia per importarla. La galleria permette di riutilizzare le icone. Sono ammessi PNG, JPEG e WebP fino a 5 MiB. Se il sito blocca il download, carica il file. Le icone salvate sono incluse nel backup JSON.
+
 <p><img src="images/editor.png" width="260" alt="Editor con opzioni della pagina"><img src="images/theme.png" width="260" alt="Editor del tema Indaco"></p>
 
 ## Personalizzazione
@@ -61,7 +63,7 @@ Nel modello iniziale, **Multimedia** raggruppa i pulsanti di riproduzione e volu
 Sul computer, entra in modalità modifica con Ctrl+E, da **Impostazioni → Pannello → Modifica pannello** oppure con un clic destro su un pulsante.
 
 - **Nuova cartella → Pulsanti** raggruppa i pulsanti selezionati nell’ordine attuale. Puoi anche partire da una cartella vuota. Usa l’icona della cartella aperta nell’angolo per entrarvi senza uscire dall’editor e creare una sottocartella.
-- Trascina un pulsante al centro di una cartella per spostarlo al suo interno. Rilascialo sul bordo per riordinarlo. Puoi anche scegliere la posizione nell’editor del pulsante.
+- Trascina un pulsante al centro di una cartella per spostarlo al suo interno. Rilascialo sul bordo per riordinarlo.
 - **Nuova cartella → Schermata** inserisce nella griglia una vista Vue del plugin scelto. Puoi personalizzarne nome e colore. Per le schermate con parametri usa **Aggiungi pulsante** e scegli l’azione del plugin.
 - **Separa e mantieni i pulsanti** riporta il contenuto al livello superiore se c’è spazio e la cartella ha un solo collegamento. Se elimini solo il collegamento, la pagina rimane accessibile dal selettore delle pagine o dalle schede dell’editor.
 
