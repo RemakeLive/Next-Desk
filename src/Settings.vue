@@ -4,9 +4,20 @@ import { language, tr, catalog, extensions, locales, title } from './registry.ts
 import { validate, type Board } from './deck.ts'
 import Dialog from './Dialog.vue'
 import { Button } from '@remakelive/ui'
-const props = defineProps<{ board: Board; host: boolean }>()
+const props = defineProps<{ board: Board; host: boolean; reload: () => Promise<void> }>()
 const emit = defineEmits<{ close: []; restore: [board: Board]; launch: [id: string] }>()
 const error = ref('')
+const loaded = ref(false)
+async function refresh() {
+  error.value = ''
+  loaded.value = false
+  try {
+    await props.reload()
+    loaded.value = true
+  } catch (e) {
+    error.value = (e as Error).message
+  }
+}
 function download() {
   const link = document.createElement('a')
   const url = URL.createObjectURL(
@@ -44,14 +55,6 @@ async function read(event: Event) {
         {{ catalog.size }} {{ tr('acciones', 'actions') }} · {{ locales.size }}
         {{ tr('plugins instalados', 'installed plugins') }}
       </div>
-      <p>
-        {{
-          tr(
-            'Sonora necesita que el reproductor esté abierto en el ordenador.',
-            'Sonora needs the player running on the host.',
-          )
-        }}
-      </p>
       <template v-if="host">
         <Button
           v-for="plugin in [...extensions.values()]"
@@ -60,6 +63,10 @@ async function read(event: Event) {
           @click="emit('launch', plugin.id)"
           >{{ title(plugin.id) }}</Button
         >
+        <Button class="subtle" @click="refresh">{{
+          tr('Recargar plugins', 'Reload plugins')
+        }}</Button>
+        <p v-if="loaded" role="status">{{ tr('Catálogo actualizado', 'Catalog updated') }}</p>
         <Button class="subtle" @click="download">{{
           tr('Exportar panel (JSON)', 'Export board (JSON)')
         }}</Button>

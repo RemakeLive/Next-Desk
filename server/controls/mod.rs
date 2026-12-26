@@ -1,4 +1,15 @@
-use crate::board::Action;
+// Native adapter operations, independent from action IDs in the installed catalog.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Action {
+    Mic,
+    Mute,
+    Up,
+    Down,
+    Previous,
+    Play,
+    Next,
+}
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "macos")]

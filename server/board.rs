@@ -1,46 +1,17 @@
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, fs, io, path::Path};
 use tempfile::NamedTempFile;
-use url::Url;
 
-#[derive(Copy, Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
-pub enum Action {
-    Mic,
-    Mute,
-    Up,
-    Down,
-    Previous,
-    Play,
-    Next,
-    Timer,
-    Counter,
-    Fullscreen,
-    Link,
-    Copy,
-    Page,
-    Back,
-    Reload,
-    Blank,
-    Clock,
-    Disk,
-    Upload,
-    Download,
-    Cpu,
-    Ram,
-    Color,
-    Settings,
-    Plugin,
-}
-
+use crate::plugins::Registry;
 #[derive(Serialize, Deserialize, Debug)]
 pub struct Pad {
     pub id: String,
     label: String,
     #[serde(default)]
     symbol: String,
-    pub action: Action,
+    pub action: String,
     color: String,
+    #[serde(default)]
     pub value: String,
     #[serde(default = "empty_config")]
     pub config: serde_json::Value,
@@ -67,7 +38,7 @@ pub struct Board {
 fn columns() -> usize {
     4
 }
-fn valid_id(id: &str) -> bool {
+pub fn valid_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 40
         && id != "constructor"
@@ -81,17 +52,15 @@ impl Board {
             .iter()
             .chain(self.pages.iter().flat_map(|p| p.pads.iter()))
     }
-    pub fn load(path: &Path) -> io::Result<Self> {
+    pub fn load(path: &Path, registry: &Registry) -> io::Result<Self> {
         let bytes = match fs::read(path) {
             Ok(bytes) => bytes,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {
-                include_bytes!("default.json").to_vec()
-            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => registry.starter.clone(),
             Err(e) => return Err(e),
         };
         let board: Self = serde_json::from_slice(&bytes)?;
         board
-            .validate()
+            .validate(registry)
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
     }
     pub fn save(&self, path: &Path) -> io::Result<()> {
@@ -106,7 +75,7 @@ impl Board {
         temp.persist(path)?;
         Ok(())
     }
-    pub fn validate(mut self) -> Result<Self, &'static str> {
+    pub fn validate(mut self, registry: &Registry) -> Result<Self, &'static str> {
         self.title = self.title.trim().to_owned();
         if self.title.is_empty()
             || self.title.encode_utf16().count() > 48
@@ -137,8 +106,8 @@ impl Board {
             if !valid_id(&pad.id) || !ids.insert(&pad.id) {
                 return Err("Identificador de botón inválido.");
             }
-            if pad.action != Action::Plugin {
-                pad.config = empty_config()
+            if pad.action == "plugin" {
+                pad.action = std::mem::take(&mut pad.value);
             }
             pad.label = pad.label.trim().to_owned();
             if pad.symbol.encode_utf16().count() > 8
@@ -151,33 +120,9 @@ impl Board {
             {
                 return Err("Revisa la etiqueta, el color y el valor.");
             }
-            match pad.action {
-                Action::Timer => {
-                    if !pad.value.bytes().all(|b| b.is_ascii_digit())
-                        || !matches!(pad.value.parse::<u32>(), Ok(1..=86400))
-                    {
-                        return Err("Elige entre 1 y 86 400 segundos.");
-                    }
-                }
-                Action::Link => {
-                    if !Url::parse(&pad.value)
-                        .is_ok_and(|url| matches!(url.scheme(), "https" | "http") && url.has_host())
-                    {
-                        return Err("Usa un enlace HTTP o HTTPS.");
-                    }
-                }
-                Action::Copy => {
-                    if pad.value.trim().is_empty() {
-                        return Err("Escribe el texto que quieres copiar.");
-                    }
-                }
-                Action::Page => {
-                    if !pages.contains(&pad.value) {
-                        return Err("La página de destino ya no existe.");
-                    }
-                }
-                Action::Plugin => crate::plugins::validate(pad)?,
-                _ => pad.value.clear(),
+            registry.validate(pad)?;
+            if registry.handler(pad) == "page" && !pages.contains(&pad.value) {
+                return Err("La página de destino ya no existe.");
             }
         }
         Ok(self)

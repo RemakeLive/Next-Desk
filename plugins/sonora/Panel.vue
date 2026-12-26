@@ -1,44 +1,108 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
-const props = defineProps(['messages', 'invoke'])
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+const props = defineProps(['messages', 'invoke', 'config'])
 const t = props.messages
-const query = ref('')
-const kind = ref('song')
-const queue = ref(null)
-const status = ref(t.loading)
-const busy = ref(false)
-const failed = ref(false)
-let poll
-async function send(command, args = {}) {
+const query = ref(props.config?.text ?? ''),
+  kind = ref(props.config?.kind ?? 'all'),
+  queue = ref(null),
+  hits = ref([]),
+  queueQuery = ref(''),
+  limit = ref(8)
+const searching = ref(false),
+  busy = ref(false),
+  status = ref(t.loading),
+  error = ref(''),
+  searchError = ref('')
+const searchMode = computed(() => Boolean(query.value.trim()))
+const norm = (s) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+const upcoming = computed(() =>
+  (queue.value?.upcoming ?? [])
+    .map((item, i) => ({ ...item, position: i + 1 }))
+    .filter((item) =>
+      norm(queueQuery.value)
+        .split(/\s+/)
+        .every((word) => norm(item.title + ' ' + item.artist).includes(word)),
+    ),
+)
+const seconds = (n) => (n == null ? '' : Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'))
+const explain = (e) => (e.message.includes('disponible') ? t.offline : e.message)
+let version = 0,
+  poll,
+  delay,
+  refresh,
+  reading = false
+async function readQueue() {
+  if (reading || busy.value) return
+  reading = true
+  try {
+    queue.value = await props.invoke('sonora.queue')
+    error.value = ''
+    if (status.value === t.loading) status.value = ''
+  } catch (e) {
+    error.value = explain(e)
+    status.value = ''
+  } finally {
+    reading = false
+  }
+}
+async function send(command, hit) {
   if (busy.value) return
   busy.value = true
+  error.value = ''
+  status.value = ''
   try {
-    const result = await props.invoke('sonora.' + command, args)
-    if (command === 'queue') {
-      queue.value = result
-      if (failed.value || status.value === t.loading) status.value = ''
-    } else {
-      status.value = t.ok
-      if (command === 'search-add' || command === 'search-play') query.value = ''
-    }
-    failed.value = false
+    await props.invoke('sonora.' + command, hit ? { ticket: hit.ticket } : {})
+    const message = command === 'play-hit' ? t.playing : command === 'next-hit' ? t.after : t.added
+    status.value = hit ? message + ' · ' + hit.title : t.ok
+    clearTimeout(refresh)
+    refresh = setTimeout(readQueue, 450)
   } catch (e) {
-    failed.value = true
-    status.value = e.message.includes('disponible') ? t.offline : e.message
+    error.value = explain(e)
   } finally {
     busy.value = false
   }
 }
-function search(command) {
-  if (query.value.trim()) send(command, { text: query.value.trim(), kind: kind.value })
+function find(now = false) {
+  clearTimeout(delay)
+  const id = ++version
+  const text = query.value.trim()
+  limit.value = 8
+  hits.value = []
+  searchError.value = ''
+  searching.value = false
+  if (text.length < 2) return
+  const args = { text }
+  if (kind.value !== 'all') args.filter = kind.value
+  searching.value = true
+  delay = setTimeout(
+    async () => {
+      try {
+        const result = await props.invoke('sonora.search', args)
+        if (id === version)
+          hits.value = result.filter((hit) => !args.filter || hit.kind === args.filter)
+      } catch (e) {
+        if (id === version) searchError.value = explain(e)
+      } finally {
+        if (id === version) searching.value = false
+      }
+    },
+    now ? 0 : 330,
+  )
 }
+watch([query, kind], () => find())
 onMounted(() => {
-  send('queue')
+  if (query.value) find(true)
+  readQueue()
   poll = setInterval(() => {
-    if (!document.hidden && !failed.value) send('queue')
+    if (!document.hidden && !error.value && !searching.value) readQueue()
   }, 5000)
 })
-onUnmounted(() => clearInterval(poll))
+onUnmounted(() => {
+  version++
+  clearInterval(poll)
+  clearTimeout(delay)
+  clearTimeout(refresh)
+})
 </script>
 <template>
   <main class="grid gap-4">
@@ -66,53 +130,97 @@ onUnmounted(() => clearInterval(poll))
         </button>
       </div>
     </section>
-    <section class="details flex flex-col gap-4">
-      <form class="grid gap-3" @submit.prevent="search('search-play')">
-        <div class="flex gap-2">
-          <input
-            v-model="query"
-            :placeholder="t.search"
-            :aria-label="t.search"
-            maxlength="300"
-            required
-          />
-          <select v-model="kind" :aria-label="t.kind">
-            <option v-for="key in ['song', 'artist', 'album', 'playlist']" :key="key" :value="key">
-              {{ t[key] }}
-            </option>
-          </select>
-        </div>
-        <div class="actions grid grid-cols-2 gap-2">
-          <button class="primary" :disabled="busy || !query.trim()">
-            {{ t['sonora.search-play'] }}
-          </button>
-          <button type="button" :disabled="busy || !query.trim()" @click="search('search-add')">
-            {{ t['sonora.search-add'] }}
-          </button>
-        </div>
+
+    <section class="details flex flex-col gap-3">
+      <form class="flex gap-2" @submit.prevent="find(true)">
+        <input
+          v-model="query"
+          :aria-label="t.search"
+          :placeholder="t.hint"
+          maxlength="300"
+          @keydown.esc.stop="query = ''"
+        />
+        <button v-if="query" type="button" :aria-label="t.clear" @click="query = ''">×</button>
+        <button type="submit" class="primary" :disabled="query.trim().length < 2">
+          {{ t['sonora.search'] }}
+        </button>
       </form>
-      <div class="queue flex items-center justify-between gap-2">
-        <h2>{{ t.queue }} · {{ queue?.upcoming.length || 0 }}</h2>
+      <div class="types flex gap-2" :aria-label="t.kind">
         <button
-          :disabled="busy"
-          :aria-label="t['sonora.queue']"
-          :title="t['sonora.queue']"
-          @click="send('queue')"
+          v-for="key in ['all', 'song', 'album', 'artist', 'playlist']"
+          :key="key"
+          :aria-pressed="key === kind"
+          @click="kind = key"
         >
-          ↻
+          {{ t[key] }}
         </button>
       </div>
-      <p role="status" :class="{ error: failed }">{{ status }}</p>
-      <ol>
-        <li v-for="(song, i) in queue?.upcoming" :key="i" class="flex items-center gap-3">
-          <small>{{ i + 1 }}</small>
-          <div>
-            <strong>{{ song.title }}</strong
-            ><br />{{ song.artist }}
-          </div>
-        </li>
-      </ol>
-      <p v-if="queue && !queue.upcoming.length">{{ t.empty }}</p>
+      <p role="status">{{ status }}</p>
+      <p v-if="error" class="error" role="alert">
+        {{ error }} <button @click="readQueue">{{ t.retry }}</button>
+      </p>
+      <template v-if="searchMode">
+        <div class="queue flex items-center justify-between gap-2">
+          <h2>{{ t.results }} · {{ hits.length }}</h2>
+          <button @click="query = ''">{{ t.queue }} · {{ queue?.upcoming.length || 0 }}</button>
+        </div>
+        <p v-if="query.trim().length < 2">{{ t.short }}</p>
+        <p v-else-if="searching" aria-live="polite">{{ t.searching }}</p>
+        <p v-else-if="searchError" class="error" role="alert">
+          {{ searchError }} <button @click="find(true)">{{ t.retry }}</button>
+        </p>
+        <p v-else-if="!hits.length">{{ t.nothing }}</p>
+        <ol v-else class="results">
+          <li v-for="(hit, i) in hits.slice(0, limit)" :key="hit.ticket || i">
+            <div class="result">
+              <small>{{ t[hit.kind] }} {{ seconds(hit.duration) }}</small>
+              <strong>{{ hit.title }}</strong>
+              <span>{{ hit.artist }}</span>
+            </div>
+            <div v-if="hit.ticket" class="choices flex gap-2">
+              <button
+                v-for="(symbol, op) in { 'play-hit': '▶', 'next-hit': '↳', 'add-hit': '＋' }"
+                :key="op"
+                :title="t['sonora.' + op]"
+                :aria-label="t['sonora.' + op] + ' · ' + hit.title + ' · ' + hit.artist"
+                :disabled="busy"
+                @click="send(op, hit)"
+              >
+                {{ symbol }}
+              </button>
+            </div>
+            <span v-else>{{ t.unavailable }}</span>
+          </li>
+          <li v-if="hits.length > limit">
+            <button @click="limit += 8">{{ t.more }} · {{ hits.length - limit }}</button>
+          </li>
+        </ol>
+      </template>
+      <template v-else>
+        <div class="queue flex items-center justify-between gap-2">
+          <h2>{{ t.queue }} · {{ queue?.upcoming.length || 0 }}</h2>
+          <button :disabled="busy" :aria-label="t['sonora.queue']" @click="readQueue">↻</button>
+        </div>
+        <input
+          v-if="queue?.upcoming.length"
+          class="queue-search"
+          v-model="queueQuery"
+          :placeholder="t.queueSearch"
+          :aria-label="t.queueSearch"
+          maxlength="200"
+        />
+        <ol>
+          <li v-for="song in upcoming" :key="song.position" class="flex items-center gap-3">
+            <small>{{ song.position }}</small>
+            <div class="result">
+              <strong>{{ song.title }}</strong
+              ><span>{{ song.artist }}</span>
+            </div>
+            <span>{{ seconds(song.duration) }}</span>
+          </li>
+        </ol>
+        <p v-if="queue && !upcoming.length">{{ queue.upcoming.length ? t.noQueue : t.empty }}</p>
+      </template>
     </section>
   </main>
 </template>
@@ -227,7 +335,7 @@ button:hover {
   font-size: 21px;
 }
 .queue button {
-  font-size: 23px;
+  font-size: 15px;
 }
 p,
 li {
@@ -241,7 +349,7 @@ p:empty {
 }
 ol {
   overflow: auto;
-  max-height: 55dvh;
+  min-height: 0;
 }
 li {
   border-bottom: 1px solid #343840;
@@ -251,7 +359,7 @@ li {
 strong {
   color: white;
 }
-@media (max-width: 740px) {
+@media (max-width: 780px) {
   main {
     grid-template-columns: 1fr;
     min-height: auto;
@@ -264,6 +372,111 @@ strong {
   }
   .record {
     gap: 6px;
+  }
+}
+
+.details {
+  max-height: calc(100dvh - 20px);
+  overflow: auto;
+}
+.queue-search {
+  flex: none;
+  min-height: 40px;
+}
+.types {
+  overflow: auto;
+  flex: none;
+  padding: 2px;
+}
+.types button,
+.queue button {
+  min-height: 37px;
+  font-size: 14px;
+  padding: 6px 12px;
+}
+.types button[aria-pressed='true'] {
+  border-color: #c0f388;
+  color: #c0f388;
+  background: #293529;
+}
+.result {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+}
+.result small {
+  font-size: 11px;
+}
+.result span {
+  font-size: 14px;
+}
+.results li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.choices button {
+  padding: 0;
+  min-height: 40px;
+  width: 40px;
+  border-radius: 50%;
+  font-size: 18px;
+}
+.choices button:first-child {
+  background: #c0f388;
+  color: #19210f;
+}
+.queue button {
+  color: #c0f388;
+}
+@media (max-width: 780px) {
+  main {
+    padding: 6px;
+    gap: 8px;
+  }
+  section {
+    padding: 12px;
+  }
+  .details {
+    max-height: none;
+  }
+  .player {
+    gap: 8px;
+  }
+  .player h1 {
+    font-size: 18px;
+  }
+  .record {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px;
+    text-align: left;
+  }
+  .record .disc {
+    grid-row: span 3;
+    margin-right: 12px;
+    height: 70px;
+  }
+  .transport button {
+    min-height: 42px;
+    width: 42px;
+  }
+  .choices {
+    gap: 4px;
+  }
+  .choices button {
+    width: 36px;
+    min-height: 36px;
+  }
+  .details input {
+    font-size: 16px;
+  }
+  .results li {
+    flex-wrap: wrap;
+  }
+  .result {
+    min-width: 120px;
   }
 }
 </style>

@@ -831,7 +831,17 @@ code {
   padding: 1px;
   cursor: pointer;
 }
-.editor .picker {
-  height: 130px;
-  cursor: pointer;
+
+.pad.located {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+@media (max-width: 380px) {
+  .top .tools {
+    gap: 3px;
+  }
+  .top .tools .icon,
+  .top .tools .base-button {
+    width: 32px;
+  }
 }

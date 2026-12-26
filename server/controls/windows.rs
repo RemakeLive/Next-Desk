@@ -22,7 +22,6 @@ fn control(action: Action) -> Result<(), &'static str> {
             return audio(action)
                 .map_err(|_| "Comprueba el dispositivo de sonido predeterminado de Windows.");
         }
-        _ => return Err("Acción desconocida."),
     };
     let events = [Default::default(), KEYEVENTF_KEYUP].map(|flags| INPUT {
         r#type: INPUT_KEYBOARD,

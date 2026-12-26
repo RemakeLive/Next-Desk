@@ -1,0 +1,98 @@
+{
+  "id": "workspace",
+  "version": 1,
+  "title": {
+    "es": "Navegación y panel",
+    "en": "Navigation and board"
+  },
+  "icon": "Folder",
+  "panel": false,
+  "fields": {},
+  "actions": [
+    {
+      "id": "page",
+      "handler": "page",
+      "title": {
+        "es": "Abrir página",
+        "en": "Open page"
+      },
+      "icon": "Folder",
+      "keywords": "carpeta folder ir abrir pestaña tab",
+      "description": {
+        "es": "Salta a una página de este tablero",
+        "en": "Go to another board page"
+      }
+    },
+    {
+      "id": "back",
+      "handler": "back",
+      "title": {
+        "es": "Atrás",
+        "en": "Back"
+      },
+      "icon": "ArrowLeft",
+      "keywords": "return volver regresar",
+      "description": {
+        "es": "Regresa a la última página visitada",
+        "en": "Return to the last page"
+      }
+    },
+    {
+      "id": "fullscreen",
+      "handler": "fullscreen",
+      "title": {
+        "es": "Pantalla completa",
+        "en": "Fullscreen"
+      },
+      "icon": "Maximize",
+      "keywords": "ampliar expand maximizar",
+      "description": {
+        "es": "Alterna la pantalla completa del navegador",
+        "en": "Toggle browser fullscreen"
+      }
+    },
+    {
+      "id": "reload",
+      "handler": "reload",
+      "title": {
+        "es": "Recargar panel",
+        "en": "Reload desk"
+      },
+      "icon": "RefreshCw",
+      "keywords": "actualizar refresh",
+      "description": {
+        "es": "Vuelve a cargar esta pestaña",
+        "en": "Refresh the current tab"
+      }
+    },
+    {
+      "id": "blank",
+      "handler": "blank",
+      "title": {
+        "es": "Espacio vacío",
+        "en": "Empty slot"
+      },
+      "icon": "SquareDashed",
+      "keywords": "hueco separador spacer",
+      "description": {
+        "es": "Reserva un espacio en la cuadrícula",
+        "en": "Reserve space in the grid"
+      }
+    },
+    {
+      "id": "settings",
+      "handler": "settings",
+      "title": {
+        "es": "Abrir ajustes",
+        "en": "Open settings"
+      },
+      "icon": "Settings",
+      "keywords": "idioma configurar config language importar exportar",
+      "description": {
+        "es": "Abre las preferencias del dispositivo",
+        "en": "Open device preferences"
+      }
+    }
+  ],
+  "messages": {}
+}

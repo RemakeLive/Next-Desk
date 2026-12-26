@@ -54,6 +54,14 @@ async fn pairing_permissions_and_revocation() {
         403
     );
     assert_eq!(call(LAN, "PUT", "desk", json!({}), token).await.0, 403);
+    assert_eq!(call(LAN, "POST", "reload", json!({}), token).await.0, 403);
+    assert_eq!(
+        call(LAN, "POST", "panel", json!({"plugin":"sonora"}), token)
+            .await
+            .0,
+        403
+    );
+    assert_eq!(call(LAN, "GET", "catalog", Value::Null, "").await.0, 401);
     assert_eq!(call(LAN, "POST", "invite", json!({}), token).await.0, 403);
     let (status, mobile) = call(LAN, "GET", "desk", Value::Null, token).await;
     assert_eq!(status, 200);
@@ -153,7 +161,8 @@ fn reject_invalid_pads() {
         ("timer", "-5"),
         ("link", "javascript:alert(1)"),
     ] {
-        let mut board: Value = serde_json::from_str(include_str!("../default.json")).unwrap();
+        let mut board: Value =
+            serde_json::from_str(include_str!("../../plugins/default.json")).unwrap();
         let first = &mut board["pads"][0];
         if field == "timer" || field == "link" {
             first["action"] = json!(field);
@@ -161,7 +170,10 @@ fn reject_invalid_pads() {
         } else {
             first[field] = json!(value)
         }
-        assert!(!serde_json::from_value::<Board>(board).is_ok_and(|b| b.validate().is_ok()))
+        assert!(
+            !serde_json::from_value::<Board>(board)
+                .is_ok_and(|b| b.validate(&Registry::installed().unwrap()).is_ok())
+        )
     }
 }
 
@@ -169,7 +181,8 @@ fn reject_invalid_pads() {
 async fn pages_and_legacy_boards() {
     let dir = tempfile::tempdir().unwrap();
     let desk = Desk::load(dir.path().join("board.json"), vec![]).unwrap();
-    let mut board: Value = serde_json::from_str(include_str!("../default.json")).unwrap();
+    let mut board: Value =
+        serde_json::from_str(include_str!("../../plugins/default.json")).unwrap();
     let put = |b: Value, r: u64| {
         send(
             &desk,

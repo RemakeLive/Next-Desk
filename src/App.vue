@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref, computed, defineAsyncComponent, watch } from 'vue'
+import { ref, computed, defineAsyncComponent, watch, nextTick } from 'vue'
 import { Button, TextField } from '@remakelive/ui'
 import {
-  Music,
+  Search,
   Settings as Gear,
   ArrowLeft,
   ArrowRight,
@@ -24,14 +24,11 @@ import { useDesk } from './useDesk.ts'
 import { keys, actionId, capacity, type Pad, type Board } from './deck.ts'
 import PadFace from './PadFace.vue'
 import { Tabs } from '@remakelive/ui/advanced'
-import { tr, title } from './registry.ts'
+import { tr, title, handler, extensions, catalog, language } from './registry.ts'
+import { iconFor } from './icons.ts'
 import { useReorder } from './reorder.ts'
-import Dialog from './Dialog.vue'
-const picked = ref('#c0f388')
-const rgb = computed(() =>
-  [1, 3, 5].map((i) => parseInt(picked.value.slice(i, i + 2), 16)).join(', '),
-)
 import Settings from './Settings.vue'
+const ActionPicker = defineAsyncComponent(() => import('./ActionPicker.vue'))
 const PadEditor = defineAsyncComponent(() => import('./PadEditor.vue'))
 const PluginPage = defineAsyncComponent(() => import('./PluginPage.vue'))
 import PairDevice from './PairDevice.vue'
@@ -44,6 +41,7 @@ const {
   back,
   view,
   invoke,
+  reloadPlugins,
   draft,
   editing,
   working,
@@ -123,7 +121,7 @@ function removePage() {
     [b, ...b.pages].some(
       (p) =>
         p !== current.value &&
-        p.pads.some((item) => item.action === 'page' && item.value === pageId.value),
+        p.pads.some((item) => handler(item) === 'page' && item.value === pageId.value),
     )
   ) {
     error.value = tr(
@@ -146,12 +144,27 @@ function open(i: number) {
   if (working.value) return
   openPad(i)
 }
+const highlighted = ref('')
+let highlightTimeout: ReturnType<typeof setTimeout>
+async function locate(key: string) {
+  const [page, id] = key.split('/')
+  modal.value = null
+  navigate(page)
+  await nextTick()
+  highlighted.value = id
+  clearTimeout(highlightTimeout)
+  highlightTimeout = setTimeout(() => (highlighted.value = ''), 2500)
+  if (!id) return
+  const cell = document.getElementById('tile-' + id)
+  cell?.scrollIntoView({ block: 'nearest' })
+  cell?.focus({ preventScroll: true })
+}
 function isDisplay(pad: Pad) {
-  return ['cpu', 'ram', 'disk', 'upload', 'download', 'clock', 'blank'].includes(pad.action)
+  return handler(pad).startsWith('metric.') || ['clock', 'blank'].includes(handler(pad))
 }
 function label(pad: Pad) {
   if (editing.value) return tr('Editar ', 'Edit ') + pad.label
-  if (pad.action === 'timer' && (desk.value?.values[pad.id] ?? 0) > now.value)
+  if (handler(pad) === 'timer' && (desk.value?.values[pad.id] ?? 0) > now.value)
     return tr('Detener ', 'Stop ') + pad.label
   return pad.label
 }
@@ -161,7 +174,10 @@ function label(pad: Pad) {
     v-if="desk && view"
     :key="view.name"
     :plugin="view.name"
+    :action="view.action"
+    :config="view.config"
     :invoke="invoke"
+    :api="api"
     @back="back"
   />
   <main v-else-if="board && desk && current" class="workspace">
@@ -197,14 +213,25 @@ function label(pad: Pad) {
           }}</span
         >
         <button
-          v-if="desk.host"
-          class="icon music"
-          aria-label="Sonora"
-          title="Sonora"
-          @click="view = { name: 'sonora' }"
+          class="icon"
+          aria-keyshortcuts="Control+k Meta+k"
+          :title="tr('Buscar en el panel', 'Search board') + ' (Ctrl+K)'"
+          :aria-label="tr('Buscar en el panel', 'Search board')"
+          @click="modal = 'find'"
         >
-          <Music :size="18" />
+          <Search :size="18" />
         </button>
+        <template v-if="desk.host">
+          <button
+            v-for="plugin of [...extensions.values()].filter((p) => p.shortcut)"
+            :key="plugin.id"
+            class="icon"
+            :aria-label="plugin.shortcut?.[language]"
+            :title="plugin.shortcut?.[language]"
+            @click="view = { name: plugin.id }"
+          >
+            <component :is="iconFor(plugin.icon)" :size="18" /></button
+        ></template>
         <button
           class="icon"
           :aria-label="tr('Ajustes', 'Settings')"
@@ -307,11 +334,12 @@ function label(pad: Pad) {
           :class="{
             drop: target === i,
             drag: start === i && target >= 0,
-            blank: pad.action === 'blank' && !editing,
+            blank: handler(pad) === 'blank' && !editing,
           }"
         >
           <button
             class="pad"
+            :id="'tile-' + pad.id"
             @pointerdown="down($event, i)"
             @pointermove="over"
             @pointerup="finish"
@@ -320,8 +348,9 @@ function label(pad: Pad) {
             @keydown.alt.right.prevent="move(i, i + 1)"
             :disabled="!editing && isDisplay(pad)"
             :class="{
+              located: highlighted === pad.id,
               active: active === pad.id,
-              running: pad.action === 'timer' && desk.values[pad.id] > now,
+              running: handler(pad) === 'timer' && desk.values[pad.id] > now,
             }"
             :style="{ '--tone': pad.color }"
             :aria-label="label(pad)"
@@ -334,7 +363,7 @@ function label(pad: Pad) {
             <PadFace :pad="pad" :now="now" :value="desk.values[pad.id]" />
           </button>
           <button
-            v-if="!editing && pad.action === 'counter' && desk.values[pad.id]"
+            v-if="!editing && handler(pad) === 'counter' && desk.values[pad.id]"
             class="reset icon"
             :aria-label="tr('Reiniciar ', 'Reset ') + pad.label"
             @click="run(pad, true)"
@@ -344,7 +373,10 @@ function label(pad: Pad) {
         </div>
         <button
           v-if="
-            desk.host && current.pads.length < capacity && (editing || current.pads.length < 12)
+            desk.host &&
+            catalog.size &&
+            current.pads.length < capacity &&
+            (editing || current.pads.length < 12)
           "
           class="add inline-flex flex-col items-center justify-center gap-3"
           @click="open(current.pads.length)"
@@ -377,6 +409,7 @@ function label(pad: Pad) {
         </div>
       </footer>
     </div>
+    <ActionPicker v-if="modal === 'find'" :board="board" @select="locate" @close="modal = null" />
     <PadEditor
       v-if="modal === 'pad' && draft"
       :pads="current.pads"
@@ -386,21 +419,8 @@ function label(pad: Pad) {
       @close="modal = null"
       @apply="apply"
     />
-    <Dialog v-if="modal === 'color'" :title="title('color')" @close="modal = null">
-      <div class="editor grid gap-3">
-        <input type="color" v-model="picked" aria-label="Color" class="picker" />
-        <label
-          >HEX<input
-            :value="picked.toUpperCase()"
-            readonly
-            @focus="($event.target as HTMLInputElement).select()"
-        /></label>
-        <label
-          >RGB<input :value="rgb" readonly @focus="($event.target as HTMLInputElement).select()"
-        /></label>
-      </div>
-    </Dialog>
     <Settings
+      :reload="reloadPlugins"
       v-if="modal === 'settings'"
       :board="board"
       :host="desk.host"

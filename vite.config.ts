@@ -124,7 +124,11 @@ export default defineConfig({
           [],
           {
             stdio: 'inherit',
-            env: { ...process.env, PORT: '16529' },
+            env: {
+              ...process.env,
+              NEXT_DESK_PLUGINS: process.env.NEXT_DESK_PLUGINS ?? resolve('plugins'),
+              PORT: '16529',
+            },
           },
         )
         const stop = () => {

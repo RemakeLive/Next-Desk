@@ -5,6 +5,9 @@ import { compilePanel } from './stage/host.ts'
 import { language, tr, extensions, locales } from './registry.ts'
 const props = defineProps<{
   plugin: string
+  action?: string
+  config?: Record<string, string | number>
+  api: <T>(route: string, body: unknown) => Promise<T>
   invoke: (command: string, args: unknown) => Promise<unknown>
 }>()
 const emit = defineEmits<{ back: [] }>()
@@ -28,7 +31,13 @@ function mount() {
       failure.value = String(data.failed)
       return
     }
-    if (!extension.actions.some((a) => a.id === data?.command)) return
+    if (!extension.actions.some((a) => a.id === data?.command)) {
+      port?.postMessage({
+        id: data?.id,
+        error: tr('Acción no autorizada', 'Action not authorized'),
+      })
+      return
+    }
     const id = data.id
     try {
       const value = await props.invoke(data.command, data.args)
@@ -37,7 +46,12 @@ function mount() {
       port?.postMessage({ id, error: (e as Error).message })
     }
   }
-  frame.value.contentWindow!.postMessage({ artifact, messages }, '*', [channel.port2])
+  const config = JSON.parse(JSON.stringify(props.config ?? {}))
+  frame.value.contentWindow!.postMessage(
+    { artifact, messages, action: props.action ?? props.plugin, config },
+    '*',
+    [channel.port2],
+  )
   ready.value = true
 }
 function frameLoaded() {
@@ -46,7 +60,8 @@ function frameLoaded() {
 }
 onMounted(async () => {
   try {
-    artifact = await compilePanel(props.plugin, await extension.source())
+    const { source } = await props.api<{ source: string }>('panel', { plugin: props.plugin })
+    artifact = await compilePanel(props.plugin, source)
     mount()
   } catch (e) {
     failure.value = String(e)

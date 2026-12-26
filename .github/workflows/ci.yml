@@ -36,11 +36,13 @@ jobs:
       - run: npx playwright install --only-shell chromium
       - run: npm run e2e
       - if: runner.os != 'Windows'
-        run: tar -czf next-desk.tar.gz -C target/release next-desk
+        run: tar -czf next-desk.tar.gz -C target/release next-desk plugins
+      - if: runner.os == 'Windows'
+        run: Compress-Archive -Path target/release/next-desk.exe,target/release/plugins -DestinationPath next-desk.zip
       - uses: actions/upload-artifact@v6
         with:
           name: next-desk-${{ runner.os }}-${{ runner.arch }}
-          path: ${{ runner.os == 'Windows' && 'target/release/next-desk.exe' || 'next-desk.tar.gz' }}
+          path: ${{ runner.os == 'Windows' && 'next-desk.zip' || 'next-desk.tar.gz' }}
           if-no-files-found: error
       # Keep a universal package available when hosted ARM runners are at capacity.
       # The native ARM job still runs the full test suite.
@@ -52,7 +54,7 @@ jobs:
           mkdir -p target/universal
           lipo -create target/release/next-desk target/aarch64-apple-darwin/release/next-desk -output target/universal/next-desk
           lipo target/universal/next-desk -verify_arch x86_64 arm64
-          tar -czf next-desk-universal.tar.gz -C target/universal next-desk
+          tar -czf next-desk-universal.tar.gz -C target/universal next-desk -C "$GITHUB_WORKSPACE/target/release" plugins
       - if: matrix.os == 'macos-15-intel'
         uses: actions/upload-artifact@v6
         with:

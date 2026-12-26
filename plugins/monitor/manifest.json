@@ -12,16 +12,107 @@
         "es": "Actualizar métricas",
         "en": "Refresh metrics"
       },
-      "internal": true
+      "internal": true,
+      "handler": "monitor.read"
+    },
+    {
+      "id": "cpu",
+      "handler": "metric.cpu",
+      "icon": "Cpu",
+      "title": {
+        "es": "Uso de CPU",
+        "en": "CPU usage"
+      },
+      "keywords": "procesador rendimiento processor",
+      "format": "percent",
+      "description": {
+        "es": "Indicador del equipo en tiempo real",
+        "en": "Live host indicator"
+      }
+    },
+    {
+      "id": "ram",
+      "handler": "metric.ram",
+      "icon": "MemoryStick",
+      "title": {
+        "es": "Uso de memoria",
+        "en": "Memory usage"
+      },
+      "keywords": "memoria ram memory",
+      "format": "percent",
+      "description": {
+        "es": "Indicador del equipo en tiempo real",
+        "en": "Live host indicator"
+      }
+    },
+    {
+      "id": "disk",
+      "handler": "metric.disk",
+      "icon": "HardDrive",
+      "title": {
+        "es": "Disco de usuario",
+        "en": "Home drive"
+      },
+      "keywords": "almacenamiento storage espacio",
+      "format": "percent",
+      "description": {
+        "es": "Indicador del equipo en tiempo real",
+        "en": "Live host indicator"
+      }
+    },
+    {
+      "id": "upload",
+      "handler": "metric.upload",
+      "icon": "ArrowUpFromLine",
+      "title": {
+        "es": "Datos enviados",
+        "en": "Data sent"
+      },
+      "keywords": "red tráfico network subida",
+      "format": "bytes",
+      "description": {
+        "es": "Indicador del equipo en tiempo real",
+        "en": "Live host indicator"
+      }
+    },
+    {
+      "id": "download",
+      "handler": "metric.download",
+      "icon": "ArrowDownToLine",
+      "title": {
+        "es": "Datos recibidos",
+        "en": "Data received"
+      },
+      "keywords": "red tráfico network bajada",
+      "format": "bytes",
+      "description": {
+        "es": "Indicador del equipo en tiempo real",
+        "en": "Live host indicator"
+      }
     }
   ],
   "fields": {},
   "messages": {
-    "disk": { "es": "Disco de usuario", "en": "Home drive" },
-    "network": { "es": "Tráfico acumulado", "en": "Network totals" },
-    "in": { "es": "Recibidos", "en": "Received" },
-    "out": { "es": "Enviados", "en": "Sent" },
-    "free": { "es": "libres", "en": "free" },
+    "disk": {
+      "es": "Disco de usuario",
+      "en": "Home drive"
+    },
+    "network": {
+      "es": "Tráfico acumulado",
+      "en": "Network totals"
+    },
+    "in": {
+      "es": "Recibidos",
+      "en": "Received"
+    },
+    "out": {
+      "es": "Enviados",
+      "en": "Sent"
+    },
+    "free": {
+      "es": "libres",
+      "en": "free"
+    },
     "ram": {
       "es": "Memoria",
       "en": "Memory"
@@ -43,5 +134,10 @@
       "en": "Reading metrics…"
     }
   },
-  "panel": true
+  "panel": true,
+  "icon": "Activity",
+  "description": {
+    "es": "CPU, memoria, almacenamiento y red en directo",
+    "en": "Live CPU, memory, storage and network"
+  }
 }

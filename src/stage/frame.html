@@ -10,7 +10,7 @@ window.addEventListener('message',function start(event){
   if(event.source!==parent||!event.ports[0])return
   window.removeEventListener('message',start)
   const port=event.ports[0]
-  const {artifact,messages}=event.data
+  const {artifact,messages,action,config}=event.data
   const style=document.createElement('style')
   style.textContent=artifact.css
   document.head.append(style)
@@ -36,7 +36,7 @@ window.addEventListener('message',function start(event){
     const out={}
     window.mountPanel(name=>name==='vue'?Vue:undefined,out)
     if(artifact.scopeId)out.default.__scopeId=artifact.scopeId
-    const app=Vue.createApp(out.default,{invoke,messages})
+    const app=Vue.createApp(out.default,{invoke,messages,action,config})
     app.config.errorHandler=fail
     app.mount('#app')
     window.addEventListener('keydown',e=>{if(e.key==='Escape')port.postMessage({back:true})})

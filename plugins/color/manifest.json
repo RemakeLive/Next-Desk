@@ -1,0 +1,27 @@
+{
+  "id": "color",
+  "title": {
+    "es": "Selector de color",
+    "en": "Color picker"
+  },
+  "icon": "Palette",
+  "keywords": "hex rgb cuentagotas eyedropper",
+  "description": {
+    "es": "Elige un color y consulta HEX y RGB",
+    "en": "Pick a color and view HEX and RGB"
+  },
+  "version": 1,
+  "panel": true,
+  "fields": {},
+  "messages": {
+    "picker": {
+      "es": "Elige un tono",
+      "en": "Pick a shade"
+    },
+    "history": {
+      "es": "Tonos recientes",
+      "en": "Recent shades"
+    }
+  },
+  "actions": []
+}

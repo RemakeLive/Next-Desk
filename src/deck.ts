@@ -1,4 +1,4 @@
-import { catalog, names, params, tr, type Action, type Config } from './registry.ts'
+import { catalog, handler, params, tr, type Action, type Config } from './registry.ts'
 export type { Action }
 export const colors = ['#96edc9', '#a4b5ff', '#ffab98', '#fbd384', '#d4a6ff', '#e8ecf4']
 export type Pad = {
@@ -13,6 +13,7 @@ export type Pad = {
 export type Page = { id: string; title: string; pads: Pad[] }
 export type Board = { title: string; pads: Pad[]; pages: Page[]; columns: number }
 export type Desk = {
+  catalogVersion: string
   board: Board
   revision: number
   values: Record<string, number>
@@ -25,7 +26,9 @@ export const keys = '1234QWERASDF'
 export const capacity = 32
 export const actionId = (pad: Pad) => (pad.action === 'plugin' ? pad.value : pad.action)
 export function validatePad(pad: Pad, pages: string[]) {
-  const { id, label, action, color, value } = pad
+  const { id, label, color } = pad
+  const action = actionId(pad)
+  const value = pad.action === 'plugin' ? '' : (pad.value ?? '')
   if (
     !/^[a-z0-9-]{1,40}$/.test(id) ||
     id === 'constructor' ||
@@ -35,31 +38,35 @@ export function validatePad(pad: Pad, pages: string[]) {
     typeof label !== 'string' ||
     !label.trim() ||
     label.length > 36 ||
-    !Object.hasOwn(names, action) ||
+    typeof action !== 'string' ||
     typeof color !== 'string' ||
     !/^#[0-9a-f]{6}$/i.test(color) ||
     typeof value !== 'string' ||
     value.length > 2048
   )
     throw Error(tr('Botón inválido.', 'Invalid button.'))
-  const def = catalog.get(actionId(pad))
-  if (!def || def.action !== action) throw Error(tr('Acción desconocida.', 'Unknown action.'))
+  const def = catalog.get(action)
+  if (!def) throw Error(tr('Acción desconocida.', 'Unknown action.'))
   if (
-    action === 'link' &&
+    def.handler === 'link' &&
     (!URL.canParse(value) || !['http:', 'https:'].includes(new URL(value).protocol))
   )
     throw Error(tr('Usa un enlace http:// o https://.', 'Use an HTTP or HTTPS link.'))
-  if (action === 'page' && !pages.includes(value))
+  if (def.handler === 'page' && !pages.includes(value))
     throw Error(tr('Elige una página de destino.', 'Choose a destination page.'))
-  const options = params(def, action === 'plugin' ? (pad.config ?? {}) : { value })
+  const options = params(def, def.valueField ? { [def.valueField]: value } : (pad.config ?? {}))
   return {
     id,
     label: label.trim(),
     symbol: pad.symbol ?? '',
     action,
     color,
-    value: action === 'plugin' || action === 'page' ? value : String(options.value ?? ''),
-    config: action === 'plugin' ? options : {},
+    value: def.valueField
+      ? String(options[def.valueField] ?? '')
+      : def.handler === 'page'
+        ? value
+        : '',
+    config: def.valueField ? {} : options,
   }
 }
 export function validate(board: Board): Board {
@@ -108,16 +115,16 @@ export function duration(seconds: number) {
   return [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, '0')).join(':')
 }
 export function readout(pad: Pad, value: number | undefined, now: number) {
-  if (pad.action === 'download' || pad.action === 'upload') {
+  const spec = catalog.get(pad.action)
+  if (spec?.format === 'bytes') {
     if (value === undefined) return '–'
     const i = Math.min(4, Math.floor(Math.log2(Math.max(1, value)) / 10))
     return Number((value / 1024 ** i).toFixed(1)) + ['B', 'K', 'M', 'G', 'T'][i]
   }
-  if (pad.action === 'cpu' || pad.action === 'ram' || pad.action === 'disk')
-    return (value ?? '–') + '%'
-  if (pad.action === 'clock') return new Date(now).toTimeString().slice(0, 5)
-  if (pad.action === 'counter') return String(value ?? 0)
-  if (pad.action === 'timer')
+  if (spec?.format === 'percent') return (value ?? '–') + '%'
+  if (handler(pad) === 'clock') return new Date(now).toTimeString().slice(0, 5)
+  if (handler(pad) === 'counter') return String(value ?? 0)
+  if (handler(pad) === 'timer')
     return duration(value ? Math.max(0, Math.ceil((value - now) / 1000)) : +pad.value)
   return ''
 }

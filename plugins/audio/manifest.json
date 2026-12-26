@@ -1,0 +1,112 @@
+{
+  "id": "audio",
+  "version": 1,
+  "title": {
+    "es": "Audio y multimedia",
+    "en": "Audio and media"
+  },
+  "icon": "Volume2",
+  "panel": false,
+  "fields": {},
+  "actions": [
+    {
+      "id": "mic",
+      "handler": "native.mic",
+      "title": {
+        "es": "Silenciar micrófono",
+        "en": "Mute microphone"
+      },
+      "icon": "Mic",
+      "keywords": "mute micro entrada voz input",
+      "description": {
+        "es": "Activa o silencia el micrófono del equipo",
+        "en": "Toggle the host microphone"
+      }
+    },
+    {
+      "id": "mute",
+      "handler": "native.mute",
+      "title": {
+        "es": "Silenciar salida",
+        "en": "Mute output"
+      },
+      "icon": "VolumeX",
+      "keywords": "mute altavoz speakers audio",
+      "description": {
+        "es": "Alterna el silencio de la salida de audio",
+        "en": "Toggle speaker mute"
+      }
+    },
+    {
+      "id": "down",
+      "handler": "native.down",
+      "title": {
+        "es": "Bajar volumen",
+        "en": "Volume down"
+      },
+      "icon": "Volume1",
+      "keywords": "menos sonido lower",
+      "description": {
+        "es": "Reduce el nivel de salida del sistema",
+        "en": "Lower system output"
+      }
+    },
+    {
+      "id": "up",
+      "handler": "native.up",
+      "title": {
+        "es": "Subir volumen",
+        "en": "Volume up"
+      },
+      "icon": "Volume2",
+      "keywords": "más sonido raise",
+      "description": {
+        "es": "Aumenta el nivel de salida del sistema",
+        "en": "Raise system output"
+      }
+    },
+    {
+      "id": "previous",
+      "handler": "native.previous",
+      "title": {
+        "es": "Pista anterior",
+        "en": "Previous track"
+      },
+      "icon": "SkipBack",
+      "keywords": "música media atrás song",
+      "description": {
+        "es": "Vuelve a la pista anterior del sistema",
+        "en": "Previous track on the host"
+      }
+    },
+    {
+      "id": "play",
+      "handler": "native.play",
+      "title": {
+        "es": "Reproducir o pausar",
+        "en": "Play or pause"
+      },
+      "icon": "Play",
+      "keywords": "música media pausa pause",
+      "description": {
+        "es": "Controla el reproductor activo del equipo",
+        "en": "Control the active system player"
+      }
+    },
+    {
+      "id": "next",
+      "handler": "native.next",
+      "title": {
+        "es": "Pista siguiente",
+        "en": "Next track"
+      },
+      "icon": "SkipForward",
+      "keywords": "música media saltar skip",
+      "description": {
+        "es": "Avanza a la siguiente pista del sistema",
+        "en": "Skip to the next track on the host"
+      }
+    }
+  ],
+  "messages": {}
+}

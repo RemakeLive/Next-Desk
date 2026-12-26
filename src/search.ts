@@ -1,0 +1,73 @@
+import { catalog, plugins, language, type Definition } from './registry.ts'
+
+const normalize = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+
+// Permit a single substitution, insertion, deletion or adjacent transposition on long tokens.
+function near(a: string, b: string) {
+  if (a.length < 4 || Math.abs(a.length - b.length) > 1) return false
+  let i = 0
+  while (i < a.length && a[i] === b[i]) i++
+  if (a.length !== b.length)
+    return a.length > b.length ? a.slice(i + 1) === b.slice(i) : b.slice(i + 1) === a.slice(i)
+  return (
+    a.slice(i + 1) === b.slice(i + 1) ||
+    (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2))
+  )
+}
+export function indexCatalog(entries = [...catalog.values()]) {
+  return entries.map((action) => {
+    const group = plugins.get(action.plugin)
+    const label = normalize(action.title[language.value])
+    const primary = normalize([action.id, action.rpc, ...Object.values(action.title)].join(' '))
+    const extra = normalize(
+      [
+        action.plugin,
+        ...Object.values(group?.title ?? {}),
+        action.keywords,
+        ...Object.values(action.description ?? {}),
+        ...Object.values(action.fields).flatMap((f) => Object.values(f.title)),
+      ].join(' '),
+    )
+    return { action, label, primary, extra, words: (primary + ' ' + extra).split(' ') }
+  })
+}
+export function search(
+  index: ReturnType<typeof indexCatalog>,
+  query: string,
+  group: string,
+  favorites: string[],
+  recent: string[],
+) {
+  const q = normalize(query)
+  const tokens = q.split(' ').filter(Boolean)
+  const scored: { action: Definition; score: number }[] = []
+  for (const { action, label, primary, extra, words } of index) {
+    const starred = favorites.includes(action.id)
+    if (group === '*' ? !starred : group && action.plugin !== group) continue
+    let score = starred ? 12 : 0
+    const i = recent.indexOf(action.id)
+    if (i >= 0) score += 9 - i
+    if (q && label === q) score += 150
+    else if (q && label.startsWith(q)) score += 70
+    let matched = true
+    for (const token of tokens) {
+      if (label.split(' ').includes(token)) score += 60
+      else if (label.includes(token)) score += 45
+      else if (primary.includes(token)) score += 35
+      else if (extra.includes(token)) score += 20
+      else if (words.some((word) => near(token, word))) score += 4
+      else {
+        matched = false
+        break
+      }
+    }
+    if (matched) scored.push({ action, score })
+  }
+  return scored.sort((a, b) => b.score - a.score).map((row) => row.action)
+}

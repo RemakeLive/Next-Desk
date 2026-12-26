@@ -1,0 +1,126 @@
+{
+  "id": "tools",
+  "version": 1,
+  "title": {
+    "es": "Herramientas",
+    "en": "Tools"
+  },
+  "icon": "Timer",
+  "panel": false,
+  "fields": {
+    "timer": {
+      "type": "integer",
+      "required": true,
+      "title": {
+        "es": "Duración en segundos",
+        "en": "Seconds"
+      },
+      "minimum": 1,
+      "maximum": 86400,
+      "default": 300
+    },
+    "copy": {
+      "type": "string",
+      "required": true,
+      "maxLength": 2048,
+      "title": {
+        "es": "Texto compartido con los dispositivos",
+        "en": "Text shared with devices"
+      }
+    },
+    "link": {
+      "type": "string",
+      "required": true,
+      "maxLength": 2048,
+      "title": {
+        "es": "Enlace",
+        "en": "Link"
+      }
+    }
+  },
+  "actions": [
+    {
+      "id": "timer",
+      "handler": "timer",
+      "title": {
+        "es": "Temporizador",
+        "en": "Timer"
+      },
+      "icon": "Timer",
+      "keywords": "cuenta atrás countdown cronómetro tiempo",
+      "description": {
+        "es": "Inicia o detén una cuenta atrás compartida",
+        "en": "Start or stop a shared countdown"
+      },
+      "fields": [
+        "timer"
+      ],
+      "valueField": "timer"
+    },
+    {
+      "id": "counter",
+      "handler": "counter",
+      "title": {
+        "es": "Contador",
+        "en": "Counter"
+      },
+      "icon": "Hash",
+      "keywords": "sumar marcador score count",
+      "description": {
+        "es": "Suma uno por pulsación y permite reiniciar",
+        "en": "Increment on tap or reset to zero"
+      }
+    },
+    {
+      "id": "clock",
+      "handler": "clock",
+      "title": {
+        "es": "Reloj",
+        "en": "Clock"
+      },
+      "icon": "Clock",
+      "keywords": "hora tiempo time",
+      "description": {
+        "es": "Muestra la hora del dispositivo",
+        "en": "Show the device time"
+      }
+    },
+    {
+      "id": "link",
+      "handler": "link",
+      "title": {
+        "es": "Abrir enlace",
+        "en": "Open link"
+      },
+      "icon": "Link",
+      "keywords": "url página web website navegador browser",
+      "description": {
+        "es": "Abre una dirección web en otra pestaña",
+        "en": "Open a web address in another tab"
+      },
+      "fields": [
+        "link"
+      ],
+      "valueField": "link"
+    },
+    {
+      "id": "copy",
+      "handler": "copy",
+      "title": {
+        "es": "Copiar texto",
+        "en": "Copy text"
+      },
+      "icon": "Copy",
+      "keywords": "portapapeles clipboard texto",
+      "description": {
+        "es": "Copia un texto en el dispositivo actual",
+        "en": "Copy text on the current device"
+      },
+      "fields": [
+        "copy"
+      ],
+      "valueField": "copy"
+    }
+  ],
+  "messages": {}
+}

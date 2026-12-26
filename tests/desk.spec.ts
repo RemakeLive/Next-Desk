@@ -1,3 +1,4 @@
+import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { test, expect } from '@playwright/test'
 test('host edits a key, persists the change, and controls a counter by keyboard', async ({
   page,
@@ -35,8 +36,9 @@ test('mobile layout, dialog validation and cancel', async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath('mobile.png') })
   await page.getByRole('button', { name: 'Añadir botón' }).click()
   const dialog = page.getByRole('dialog')
+  await dialog.getByRole('combobox', { name: 'Buscar acciones' }).fill('url')
+  await dialog.getByRole('option', { name: /Abrir enlace/ }).click()
   await dialog.getByRole('textbox', { name: 'Nombre', exact: true }).fill('Descanso')
-  await dialog.getByLabel('Acción').selectOption('link')
   await dialog.getByRole('textbox', { name: 'Enlace', exact: true }).fill('file:///private')
   await dialog.getByRole('button', { name: 'Aplicar' }).click()
   await expect(dialog.getByRole('alert')).toBeVisible()
@@ -123,6 +125,14 @@ test('a lazy WASM plugin renders a queue in isolation and routes only its comman
   await page.route('**/api/plugin', (route) => {
     const body = route.request().postDataJSON()
     calls.push(body)
+    if (body.command === 'sonora.search')
+      return route.fulfill({
+        json: [
+          { title: 'Horizonte', artist: 'Prueba A', kind: 'song', duration: 194, ticket: 'first' },
+          { title: 'Horizonte', artist: 'Prueba B', kind: 'song', duration: 240, ticket: 'second' },
+          { title: 'Línea de horizonte', artist: 'Demo', kind: 'album', ticket: 'third' },
+        ],
+      })
     return route.fulfill({
       json:
         body.command === 'sonora.queue'
@@ -155,14 +165,22 @@ test('a lazy WASM plugin renders a queue in isolation and routes only its comman
     }),
   ).toBe(false)
   await page.screenshot({ path: info.outputPath('sonora.png') })
-  await frame.getByRole('textbox').fill('Ejemplo')
-  await frame.getByRole('button', { name: 'Añadir a la cola' }).click()
-  await expect(frame.getByRole('status')).toHaveText('Orden enviada')
+  await frame.getByRole('textbox', { name: 'Filtrar cola' }).fill('costa')
+  await expect(frame.getByText('Horizonte')).toHaveCount(0)
+  await frame.getByRole('button', { name: 'Canción', exact: true }).click()
+  await frame.getByRole('textbox', { name: 'Canción, artista o álbum' }).fill('Horizonte')
+  await expect(frame.getByText('Prueba B')).toBeVisible()
+  await page.screenshot({ path: info.outputPath('search.png') })
+  await frame.getByRole('button', { name: 'Añadir a la cola · Horizonte · Prueba B' }).click()
+  await expect(frame.getByRole('status')).toContainText('Añadido a la cola')
   expect(calls).toContainEqual(
     expect.objectContaining({
-      command: 'sonora.search-add',
-      args: { text: 'Ejemplo', kind: 'song' },
+      command: 'sonora.search',
+      args: { text: 'Horizonte', filter: 'song' },
     }),
+  )
+  expect(calls).toContainEqual(
+    expect.objectContaining({ command: 'sonora.add-hit', args: { ticket: 'second' } }),
   )
   await page.getByRole('button', { name: 'Atrás' }).click()
   await expect(page.getByRole('button', { name: 'Editar panel' })).toBeVisible()
@@ -182,7 +200,8 @@ test('reorder, create a page with a schema action and save its plugin shortcut',
   await page.getByLabel('Nombre del panel').fill('Música')
   await button('Añadir botón').click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Acción').selectOption('sonora.search-add')
+  await dialog.getByRole('combobox', { name: 'Buscar acciones' }).fill('sonora anadir')
+  await dialog.getByRole('option', { name: /Añadir a la cola/ }).click()
   await dialog.getByRole('textbox', { name: /Búsqueda/ }).fill('Solicitud de prueba')
   await expect(dialog.locator('.base-schema-form')).toContainText('Canción')
   await expect(dialog.getByRole('spinbutton')).toHaveCount(0)
@@ -192,7 +211,7 @@ test('reorder, create a page with a schema action and save its plugin shortcut',
   await page.screenshot({ path: info.outputPath('dynamic.png') })
   await button('Aplicar').click()
   await button('Añadir botón').click()
-  await dialog.getByLabel('Acción').selectOption('sonora')
+  await dialog.getByRole('option', { name: /Sonora · Abrir reproductor/ }).click()
   await button('Aplicar').click()
   await button('Guardar').click()
   await expect(page.getByRole('status')).toContainText('Panel guardado')
@@ -210,6 +229,55 @@ test('reorder, create a page with a schema action and save its plugin shortcut',
   await page.getByLabel('Idioma').selectOption('en')
   await page.keyboard.press('Escape')
   await expect(button('Edit board')).toBeVisible()
+})
+
+test('global search locates a saved button on another page without triggering it', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const calls: string[] = []
+  page.on('request', (r) => {
+    if (/api\/(run|plugin)$/.test(r.url())) calls.push(r.url())
+  })
+  await page.getByRole('heading', { name: 'Mi escritorio' }).waitFor()
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({
+      name: 'global.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(
+        JSON.stringify({
+          title: 'Mi escritorio',
+          pads: [],
+          pages: [
+            {
+              id: 'music',
+              title: 'Música',
+              pads: [
+                {
+                  id: 'target',
+                  action: 'sonora.search-add',
+                  label: 'Añadir a la cola',
+                  value: '',
+                  config: { kind: 'song', text: 'Prueba' },
+                  color: '#ffab98',
+                },
+              ],
+            },
+          ],
+        }),
+      ),
+    })
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Panel guardado')
+
+  await page.keyboard.press('Control+k')
+  const search = page.getByRole('combobox', { name: 'Buscar en el panel' })
+  await search.fill('musica cola')
+  await search.press('Enter')
+  await expect(page.getByRole('button', { name: 'Añadir a la cola', exact: true })).toBeFocused()
+  expect(calls).toEqual([])
 })
 
 test('monitor opens live host data via a second plugin and switches locale', async ({
@@ -256,6 +324,120 @@ test('a legacy board imports as a draft, can be cancelled, and supports custom c
   await upload(pad.color)
   await button('Guardar').click()
   await button('Paleta').click()
-  await page.locator('input[type=color]').fill('#aabbcc')
-  await expect(page.getByLabel('RGB')).toHaveValue('170, 187, 204')
+  const palette = page.frameLocator('iframe')
+  await palette.locator('input[type=color]').fill('#aabbcc')
+  await expect(palette.getByLabel('RGB')).toHaveValue('170, 187, 204')
+})
+
+test('action finder ranks aliases, tolerates typos, filters by plugin and remembers stars', async ({
+  page,
+}, info) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Añadir botón' }).click()
+  const dialog = page.getByRole('dialog')
+  const search = dialog.getByRole('combobox')
+  await search.fill('micrfono')
+  await expect(dialog.getByRole('option').first()).toContainText('Silenciar micrófono')
+  await search.fill('obs grabacion')
+  await expect(dialog.getByRole('option')).toHaveCount(6)
+  await dialog.getByRole('button', { name: 'OBS Studio', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Favorita Iniciar grabación' }).click()
+  await page.screenshot({ path: info.outputPath('picker.png') })
+  await dialog.getByRole('button', { name: 'Favoritas', exact: true }).click()
+  await expect(dialog.getByRole('option')).toHaveCount(1)
+  await search.press('Enter')
+  await expect(dialog.getByRole('button', { name: 'Cambiar acción' })).toContainText(
+    'Iniciar grabación',
+  )
+  await page.reload()
+  await page.getByRole('button', { name: 'Añadir botón' }).click()
+  await expect(page.getByRole('dialog').getByRole('option').first()).toContainText(
+    'Iniciar grabación',
+  )
+})
+
+test('a new plugin appears at runtime without a frontend or Rust build', async ({ page }) => {
+  await page.goto('/')
+  const dir = await mkdtemp('target/e2e/plugins/fixture-')
+  const name = { es: 'Panel efímero', en: 'Ephemeral view' }
+  const open = () => page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+  const reload = () => page.getByRole('button', { name: 'Recargar plugins' }).click()
+  try {
+    await writeFile(
+      dir + '/manifest.json',
+      JSON.stringify({
+        id: 'fixture',
+        title: name,
+        panel: true,
+        version: 1,
+        fields: {},
+        messages: { hello: name },
+        actions: [
+          {
+            id: 'fixture.count',
+            title: { es: 'Marcador rápido', en: 'Quick score' },
+            handler: 'counter',
+          },
+        ],
+      }),
+    )
+    await writeFile(
+      dir + '/Panel.vue',
+      `<script setup>const props=defineProps(['messages'])</script><template><main class="grid">{{props.messages.hello}}</main></template>`,
+    )
+    await open()
+    await reload()
+    await page.getByRole('button', { name: 'Panel efímero' }).click()
+    await expect(page.frameLocator('iframe').getByText('Panel efímero')).toBeVisible({
+      timeout: 15000,
+    })
+    await page.getByRole('button', { name: 'Atrás' }).click()
+    await page.getByRole('button', { name: 'Añadir botón' }).click()
+    await page.getByRole('dialog').getByRole('combobox').fill('quick score')
+    await expect(page.getByRole('dialog').getByRole('option')).toContainText('Marcador rápido')
+    await page.reload()
+    await open()
+    await writeFile(dir + '/manifest.json', '{}')
+    await reload()
+    await expect(page.getByRole('alert')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Panel efímero' })).toBeVisible()
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+  await reload()
+  await expect(page.getByRole('button', { name: 'Panel efímero' })).toHaveCount(0)
+})
+
+test('saved searches pass typed parameters into a plugin page without starting playback', async ({
+  page,
+}) => {
+  const requests: unknown[] = []
+  await page.route('**/api/plugin', (route) => {
+    const body = route.request().postDataJSON()
+    requests.push(body)
+    return route.fulfill({
+      json:
+        body.command === 'sonora.queue'
+          ? { upcoming: [] }
+          : [{ kind: 'song', title: 'Muestra', ticket: 'demo', artist: 'Estudio' }],
+    })
+  })
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Añadir botón').click()
+  await page
+    .getByRole('dialog')
+    .getByRole('option', { name: /Abrir búsqueda guardada/ })
+    .click()
+  await page.getByRole('textbox', { name: /Búsqueda/ }).fill('Nueva consulta')
+  await button('Aplicar').click()
+  await button('Guardar').click()
+  await button('Abrir búsqueda guardada').click()
+  await expect(page.frameLocator('iframe').getByText('Muestra')).toBeVisible({ timeout: 15000 })
+  expect(requests).toContainEqual(
+    expect.objectContaining({
+      command: 'sonora.search',
+      args: { text: 'Nueva consulta', filter: 'song' },
+    }),
+  )
 })

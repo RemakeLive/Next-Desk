@@ -1,7 +1,4 @@
-use crate::{
-    board::{Action, Board},
-    controls,
-};
+use crate::{board::Board, controls, controls::Action, plugins::Registry};
 use axum::{
     Json,
     body::Bytes,
@@ -71,6 +68,8 @@ impl Endpoint {
 }
 pub struct Desk {
     board: Board,
+    catalog: Registry,
+    catalog_version: String,
     file: PathBuf,
     revision: u64,
     values: HashMap<String, u64>,
@@ -79,11 +78,15 @@ pub struct Desk {
     invite: Option<(String, Instant)>,
     last_action: Option<Instant>,
     controls: Arc<Mutex<controls::Device>>,
+    reads: Arc<tokio::sync::Semaphore>,
 }
 impl Desk {
     pub fn load(file: PathBuf, addresses: Vec<SocketAddr>) -> io::Result<Shared> {
+        let catalog = Registry::installed()?;
         Ok(Arc::new(Mutex::new(Self {
-            board: Board::load(&file)?,
+            board: Board::load(&file, &catalog)?,
+            catalog,
+            catalog_version: secret(),
             file,
             revision: 0,
             values: HashMap::new(),
@@ -92,11 +95,12 @@ impl Desk {
             invite: None,
             last_action: None,
             controls: Arc::default(),
+            reads: Arc::new(tokio::sync::Semaphore::new(4)),
         })))
     }
     fn snapshot(&self, host: bool) -> Json<Value> {
         Json(
-            json!({"board":self.board,"values":self.values,"revision":self.revision,"host":host,
+            json!({"catalogVersion":self.catalog_version,"board":self.board,"values":self.values,"revision":self.revision,"host":host,
             "lan":!self.addresses.is_empty(),"devices":self.phones.len(),"native":true,
             "platform":std::env::consts::OS}),
         )
@@ -104,7 +108,7 @@ impl Desk {
     fn save(&mut self, mut body: Value) -> Result<(), Failure> {
         let next: Board = serde_json::from_value(body["board"].take())
             .map_err(|_| invalid("Formato de panel inválido."))?;
-        let next = next.validate().map_err(invalid)?;
+        let next = next.validate(&self.catalog).map_err(invalid)?;
         next.save(&self.file).map_err(|_| {
             fail(
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -130,12 +134,12 @@ impl Desk {
             .find(|p| body["id"] == p.id)
             .ok_or_else(|| invalid("Botón desconocido."))?;
         let reset = body["reset"] == true;
-        match pad.action {
-            Action::Counter => {
+        match self.catalog.handler(pad) {
+            "counter" => {
                 let n = self.values.entry(pad.id.clone()).or_default();
                 *n = if reset { 0 } else { n.saturating_add(1) };
             }
-            Action::Timer => {
+            "timer" => {
                 let end = self.values.entry(pad.id.clone()).or_default();
                 let now = now_ms();
                 *end = if reset || *end > now {
@@ -148,25 +152,9 @@ impl Desk {
                         * 1000
                 };
             }
-            Action::Copy
-            | Action::Link
-            | Action::Fullscreen
-            | Action::Page
-            | Action::Back
-            | Action::Reload
-            | Action::Blank
-            | Action::Disk
-            | Action::Download
-            | Action::Upload
-            | Action::Cpu
-            | Action::Ram
-            | Action::Color
-            | Action::Settings
-            | Action::Clock
-            | Action::Plugin => {
-                return Err(invalid("Esta acción se ejecuta en el navegador."));
-            }
-            action => {
+            h if h.starts_with("native.") => {
+                let action = serde_json::from_value(json!(&h[7..]))
+                    .map_err(|_| invalid("Control no registrado."))?;
                 if self
                     .last_action
                     .is_some_and(|t| t.elapsed() < Duration::from_millis(80))
@@ -176,6 +164,7 @@ impl Desk {
                 self.last_action = Some(Instant::now());
                 return Ok(Some(action));
             }
+            _ => return Err(invalid("Control no disponible.")),
         }
         Ok(None)
     }
@@ -228,6 +217,43 @@ pub async fn handle(
     }
     match (method, route.as_str()) {
         (Method::GET, "desk") => {}
+        (Method::GET, "catalog") => {
+            return Ok(Json(
+                json!({"version":desk.catalog_version,"plugins":desk.catalog.manifests}),
+            ));
+        }
+        (Method::POST, "panel") => {
+            let name = body["plugin"].as_str().ok_or_else(deny)?;
+            if !owner
+                && !desk
+                    .board
+                    .all()
+                    .any(|p| desk.catalog.panel_for(p) == Some(name))
+            {
+                return Err(deny());
+            }
+            let source = desk.catalog.panels.get(name).ok_or_else(deny)?;
+            return Ok(Json(json!({"source":source})));
+        }
+        (Method::POST, "reload") if owner => {
+            let registry = Registry::installed().map_err(|e| {
+                eprintln!("{e}");
+                invalid("Revisa los manifiestos o sus componentes Vue.")
+            })?;
+            for pad in desk.board.all() {
+                registry.validate(pad).map_err(|_| {
+                    invalid("El catálogo nuevo no es compatible con los botones guardados.")
+                })?;
+                if registry.handler(pad) != desk.catalog.handler(pad) {
+                    return Err(invalid(
+                        "Cambia primero los botones que usan la acción modificada.",
+                    ));
+                }
+            }
+            desk.catalog = registry;
+            desk.catalog_version = secret();
+            desk.revision += 1;
+        }
         (Method::POST, "invite") if owner && !desk.addresses.is_empty() => {
             let code = secret();
             let urls: Vec<_> = desk
@@ -257,25 +283,29 @@ pub async fn handle(
             }
             // The local catalog can preview an installed plugin. A remote can
             // invoke only a saved page or a fixed action with its saved arguments.
-            let pad = desk
-                .board
-                .all()
-                .find(|p| body["id"] == p.id && p.action == Action::Plugin);
+            let pad = desk.board.all().find(|p| body["id"] == p.id);
             if pad.is_none() && (!owner || !body["id"].is_null()) {
                 return Err(deny());
             }
-            let command = crate::plugins::resolve(pad, &body).map_err(invalid)?;
-            if desk
-                .last_action
-                .is_some_and(|t| t.elapsed() < Duration::from_millis(80))
-            {
-                return Err(busy());
-            }
-            desk.last_action = Some(Instant::now());
-            let _guard = if !matches!(command, crate::plugins::Request::Monitor) {
-                Some(desk.controls.clone().try_lock_owned().map_err(|_| busy())?)
+            let command = desk.catalog.resolve(pad, &body).map_err(invalid)?;
+            let read_only = matches!(&command, crate::plugins::Request::Monitor)
+                || matches!(&command, crate::plugins::Request::Sonora(body) if body.get("search").is_some() || body["queue"]=="snapshot");
+            let _guard = if read_only {
+                Some(desk.reads.clone().try_acquire_owned().map_err(|_| busy())?)
             } else {
                 None
+            };
+            let _control = if read_only {
+                None
+            } else {
+                if desk
+                    .last_action
+                    .is_some_and(|t| t.elapsed() < Duration::from_millis(80))
+                {
+                    return Err(busy());
+                }
+                desk.last_action = Some(Instant::now());
+                Some(desk.controls.clone().try_lock_owned().map_err(|_| busy())?)
             };
             drop(desk);
             let result = crate::plugins::execute(command).await.map_err(invalid)?;
@@ -317,14 +347,11 @@ pub async fn handle(
         .board
         .all()
         .filter_map(|pad| {
-            let key = match pad.action {
-                Action::Cpu => "cpu",
-                Action::Ram => "ram",
-                Action::Disk => "disk",
-                Action::Upload => "upload",
-                Action::Download => "download",
-                _ => return None,
-            };
+            let key = desk
+                .catalog
+                .handler(pad)
+                .strip_prefix("metric.")?
+                .to_owned();
             Some((pad.id.clone(), key))
         })
         .collect::<Vec<_>>();
@@ -332,14 +359,14 @@ pub async fn handle(
     let disk = sensors.iter().any(|(_, key)| *key == "disk");
     let net = sensors
         .iter()
-        .any(|(_, key)| matches!(*key, "upload" | "download"));
+        .any(|(_, key)| matches!(key.as_str(), "upload" | "download"));
     if !sensors.is_empty()
         && let Ok(Ok(metrics)) =
             tokio::task::spawn_blocking(move || crate::metrics::metrics(disk, net)).await
     {
         for (id, key) in sensors {
-            if !metrics[key].is_null() {
-                snapshot["values"][id] = metrics[key].clone();
+            if !metrics[&key].is_null() {
+                snapshot["values"][id] = metrics[&key].clone();
             }
         }
     }

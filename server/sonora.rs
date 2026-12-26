@@ -4,13 +4,90 @@ use serde_json::{Value, json};
 use std::{path::PathBuf, time::Duration};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 
+use rand::distr::{Alphanumeric, SampleString};
+use std::{
+    collections::HashMap,
+    sync::{LazyLock, Mutex},
+    time::Instant,
+};
+type HitLinks = HashMap<String, (Instant, String)>;
+static RESULTS: LazyLock<Mutex<HitLinks>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+const EXPIRED: &str = "Resultado caducado. Vuelve a buscar.";
+
+// Return short-lived random handles, never arbitrary provider URLs supplied by a browser.
+fn hits(value: &Value) -> Result<Value, &'static str> {
+    let items = value.as_array().ok_or(INVALID)?;
+    let mut links = RESULTS.lock().map_err(|_| INVALID)?;
+    links.retain(|_, (created, _)| created.elapsed() < Duration::from_secs(600));
+    let mut found = Vec::new();
+    for hit in items.iter().take(40) {
+        let Some(kind @ ("song" | "album" | "playlist" | "artist")) = hit["kind"].as_str() else {
+            continue;
+        };
+        let Some(title) = hit["title"].as_str() else {
+            continue;
+        };
+        let ticket = hit["link"]
+            .as_str()
+            .filter(|s| !s.is_empty() && s.len() <= 4096)
+            .map(|s| {
+                if links.len() >= 1600
+                    && let Some(oldest) = links
+                        .iter()
+                        .min_by_key(|(_, v)| v.0)
+                        .map(|(k, _)| k.clone())
+                {
+                    links.remove(&oldest);
+                }
+                let key = Alphanumeric.sample_string(&mut rand::rng(), 32);
+                links.insert(key.clone(), (Instant::now(), s.to_owned()));
+                key
+            });
+        found.push(json!({"title":title,"kind":kind,"artist":hit["by"].as_str().unwrap_or_default(),"duration":hit["duration"].as_u64(),"ticket":ticket}));
+    }
+    Ok(json!(found))
+}
+
 const INVALID: &str = "Parámetros de Sonora inválidos.";
 const OFFLINE: &str = "Sonora no está disponible.";
 const LIMIT: u64 = 1024 * 1024;
+pub fn supports(handler: &str) -> bool {
+    matches!(
+        handler,
+        "sonora.play"
+            | "sonora.pause"
+            | "sonora.previous"
+            | "sonora.next"
+            | "sonora.queue"
+            | "sonora.search"
+            | "sonora.play-hit"
+            | "sonora.add-hit"
+            | "sonora.next-hit"
+            | "sonora.search-add"
+            | "sonora.search-play"
+    )
+}
 pub fn request(id: &str, args: &Value) -> Result<Value, &'static str> {
     match id {
         "sonora.play" | "sonora.pause" | "sonora.previous" | "sonora.next" => {
             Ok(json!({"playback":&id[7..]}))
+        }
+        "sonora.search" => Ok(
+            json!({"search":{"text":args["text"].as_str().ok_or(INVALID)?.trim(),"kind":args["filter"],"limit":40}}),
+        ),
+        "sonora.play-hit" | "sonora.add-hit" | "sonora.next-hit" => {
+            let ticket = args["ticket"].as_str().ok_or(INVALID)?;
+            let links = RESULTS.lock().map_err(|_| INVALID)?;
+            let (_, link) = links
+                .get(ticket)
+                .filter(|(t, _)| t.elapsed() < Duration::from_secs(600))
+                .ok_or(EXPIRED)?;
+            let op = match id {
+                "sonora.play-hit" => "play",
+                "sonora.next-hit" => "play-next",
+                _ => "add",
+            };
+            Ok(json!({"queue":{(op):[{"link":link}]}}))
         }
         "sonora.queue" => Ok(json!({"queue":"snapshot"})),
         "sonora.search-play" | "sonora.search-add" => {
@@ -90,6 +167,9 @@ async fn exchange<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
     if reply.get("failed").is_some() {
         return Err("Sonora rechazó la solicitud.");
     }
+    if body.get("search").is_some() {
+        return hits(&reply["value"]["hits"]);
+    }
     if body["queue"] == "snapshot" {
         let queue = &reply["value"]["queue"];
         let items = queue["upcoming"]
@@ -142,4 +222,20 @@ async fn queue_fixture_checks_protocol_and_private_fields() {
     assert_eq!(data["current"]["artist"], "A, B");
     assert!(data["current"].get("path").is_none());
     test.await.unwrap();
+}
+
+#[test]
+fn result_selection_preserves_identity_without_browser_supplied_links() {
+    let data=hits(&json!([{"kind":"song","title":"Same","by":"A","link":"first"},{"kind":"song","title":"Same","by":"B","link":"second","path":"private"}])).unwrap();
+    assert!(data[1].get("link").is_none());
+    assert!(data[1].get("path").is_none());
+    assert_eq!(
+        request("sonora.next-hit", &data[1]).unwrap(),
+        json!({"queue":{"play-next":[{"link":"second"}]}})
+    );
+    assert!(request("sonora.add-hit", &json!({"ticket":"forged"})).is_err());
+    assert_eq!(
+        request("sonora.search", &json!({"text":"Same"})).unwrap(),
+        json!({"search":{"text":"Same","kind":null,"limit":40}})
+    );
 }

@@ -1,8 +1,4 @@
-import obs from '../plugins/obs/manifest.json'
-import monitor from '../plugins/monitor/manifest.json'
-import { ref, watchEffect } from 'vue'
-import sonora from '../plugins/sonora/manifest.json'
-
+import { ref, watchEffect, shallowReactive } from 'vue'
 export type Language = 'es' | 'en'
 export type Text = Record<Language, string>
 export const language = ref<Language>(localStorage.getItem('language') === 'en' ? 'en' : 'es')
@@ -14,34 +10,7 @@ export function tr(es: string, en: string) {
   return language.value === 'es' ? es : en
 }
 
-export const names = {
-  mic: ['Silenciar micrófono', 'Mute microphone'],
-  mute: ['Silenciar salida', 'Mute output'],
-  down: ['Bajar volumen', 'Volume down'],
-  up: ['Subir volumen', 'Volume up'],
-  previous: ['Pista anterior', 'Previous track'],
-  play: ['Reproducir o pausar', 'Play or pause'],
-  next: ['Pista siguiente', 'Next track'],
-  fullscreen: ['Pantalla completa', 'Fullscreen'],
-  timer: ['Temporizador', 'Timer'],
-  counter: ['Contador', 'Counter'],
-  link: ['Abrir enlace', 'Open link'],
-  copy: ['Copiar texto', 'Copy text'],
-  page: ['Abrir página', 'Open page'],
-  back: ['Atrás', 'Back'],
-  reload: ['Recargar panel', 'Reload desk'],
-  blank: ['Espacio vacío', 'Empty slot'],
-  clock: ['Reloj', 'Clock'],
-  disk: ['Disco de usuario', 'Home drive'],
-  download: ['Datos recibidos', 'Data received'],
-  upload: ['Datos enviados', 'Data sent'],
-  cpu: ['Uso de CPU', 'CPU usage'],
-  ram: ['Uso de memoria', 'Memory usage'],
-  settings: ['Abrir ajustes', 'Open settings'],
-  color: ['Selector de color', 'Color picker'],
-  plugin: ['Plugin', 'Plugin'],
-} as const
-export type Action = keyof typeof names
+export type Action = string
 export type Config = Record<string, string | number>
 type Field = {
   type: string
@@ -53,93 +22,77 @@ type Field = {
   maxLength?: number
   enum?: string[]
 }
-type Command = { id: string; title: Text; fields?: string[]; internal?: boolean }
-type Extension = {
+type Meta = { title: Text; icon?: string; description?: Text; keywords?: string; notice?: Text }
+type Command = Meta & {
+  id: string
+  handler: string
+  fields?: string[]
+  internal?: boolean
+  format?: string
+  valueField?: string
+  rpc?: string
+}
+type Extension = Meta & {
   id: string
   panel: boolean
   version: number
-  title: Text
+  shortcut?: Text
   fields: Record<string, Field>
   messages: Record<string, Text>
   actions: Command[]
 }
-export type Definition = {
-  id: string
-  action: Action
-  title: Text
-  fields: Record<string, Field>
-  plugin?: string
-}
-export const catalog = new Map<string, Definition>()
-export const plugins = new Map<string, Extension>()
-export const extensions = new Map<string, Extension & { source: () => Promise<string> }>()
-export const locales = new Map<string, Record<string, Text>>()
-export function registerAction(def: Definition) {
-  if (catalog.has(def.id)) throw Error('Duplicate action ' + def.id)
-  catalog.set(def.id, def)
-}
-const valueFields: Partial<Record<Action, Field>> = {
-  timer: {
-    type: 'integer',
-    minimum: 1,
-    maximum: 86400,
-    default: 300,
-    required: true,
-    title: { es: 'Duración en segundos', en: 'Seconds' },
-  },
-  copy: {
-    type: 'string',
-    required: true,
-    maxLength: 2048,
-    title: { es: 'Texto compartido con los dispositivos', en: 'Text shared with devices' },
-  },
-  link: { type: 'string', required: true, maxLength: 2048, title: { es: 'Enlace', en: 'Link' } },
-}
-for (const id of Object.keys(names) as Action[]) {
-  const [es, en] = names[id]
-  if (id !== 'plugin')
-    registerAction({
-      id,
-      action: id,
-      title: { es, en },
-      fields: valueFields[id] ? { value: valueFields[id] } : {},
-    })
-}
-export function registerPlugin(plugin: Extension, source?: () => Promise<string>) {
-  if (plugin.version !== 1 || plugin.panel !== !!source || locales.has(plugin.id))
-    throw Error('Invalid plugin ' + plugin.id)
-  const messages = { ...plugin.messages }
-  plugins.set(plugin.id, plugin)
-  for (const [key, field] of Object.entries(plugin.fields)) messages[key] = field.title
-  if (source)
-    registerAction({
-      id: plugin.id,
-      plugin: plugin.id,
-      action: 'plugin',
-      title: plugin.title,
-      fields: {},
-    })
-  for (const command of plugin.actions) {
-    if (command.fields?.some((key) => !Object.hasOwn(plugin.fields, key)))
-      throw Error('Unknown field in ' + command.id)
-    if (!command.id.startsWith(plugin.id + '.')) throw Error('Invalid action namespace')
-    messages[command.id] = command.title
-    if (command.internal) continue
-    const fields = Object.fromEntries((command.fields ?? []).map((k) => [k, plugin.fields[k]]))
-    registerAction({
-      id: command.id,
-      action: 'plugin',
-      plugin: plugin.id,
-      title: command.title,
-      fields,
-    })
+export type RemoteCatalog = { plugins: Extension[]; version: string }
+export type Definition = Omit<Command, 'fields'> & { plugin: string; fields: Record<string, Field> }
+export const catalog = shallowReactive(new Map<string, Definition>())
+export const plugins = shallowReactive(new Map<string, Extension>())
+export const extensions = shallowReactive(new Map<string, Extension>())
+export const locales = shallowReactive(new Map<string, Record<string, Text>>())
+export function install(data: RemoteCatalog) {
+  const entries = new Map<string, Definition>()
+  const translations = new Map<string, Record<string, Text>>()
+  for (const plugin of data.plugins) {
+    const messages = { ...plugin.messages }
+    for (const [key, f] of Object.entries(plugin.fields)) messages[key] = f.title
+    for (const action of plugin.actions) messages[action.id] = action.title
+    translations.set(plugin.id, messages)
+    const list: Command[] = plugin.panel
+      ? [
+          {
+            id: plugin.id,
+            handler: 'panel',
+            title: plugin.title,
+            description: plugin.description,
+            keywords: plugin.keywords,
+          },
+          ...plugin.actions,
+        ]
+      : plugin.actions
+    for (const action of list) {
+      if (action.internal) continue
+      const fields = Object.fromEntries(
+        (action.fields ?? []).map((key) => [key, plugin.fields[key]]),
+      )
+      entries.set(action.id, {
+        ...action,
+        plugin: plugin.id,
+        icon: action.icon ?? plugin.icon,
+        notice: action.notice ?? plugin.notice,
+        fields,
+      })
+    }
   }
-  locales.set(plugin.id, messages)
-  if (source) extensions.set(plugin.id, { ...plugin, source })
+  catalog.clear()
+  plugins.clear()
+  extensions.clear()
+  locales.clear()
+  for (const plugin of data.plugins) {
+    plugins.set(plugin.id, plugin)
+    if (plugin.panel) extensions.set(plugin.id, plugin)
+    locales.set(plugin.id, translations.get(plugin.id)!)
+  }
+  for (const [id, entry] of entries) catalog.set(id, entry)
 }
-registerPlugin(obs)
-registerPlugin(sonora, async () => (await import('../plugins/sonora/Panel.vue?raw')).default)
-registerPlugin(monitor, async () => (await import('../plugins/monitor/Panel.vue?raw')).default)
+export const handler = (pad: { action: string }) => catalog.get(pad.action)?.handler ?? ''
 export function title(id: string) {
   return catalog.get(id)?.title[language.value] ?? id
 }

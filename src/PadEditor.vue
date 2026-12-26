@@ -4,17 +4,10 @@ import { Button, TextField } from '@remakelive/ui'
 import { SchemaForm, type JsonObject } from '@remakelive/ui/advanced'
 import { ArrowLeft, ArrowRight, Check, Trash2, CopyPlus } from '@lucide/vue'
 import { actionId, colors, capacity, validatePad, type Pad } from './deck.ts'
-import {
-  plugins,
-  catalog,
-  tr,
-  title,
-  params,
-  schema,
-  defaults,
-  locales,
-  language,
-} from './registry.ts'
+import { catalog, tr, title, params, schema, defaults, locales, language } from './registry.ts'
+import ActionPicker from './ActionPicker.vue'
+import { iconFor } from './icons.ts'
+import { Search } from '@lucide/vue'
 import Dialog from './Dialog.vue'
 import PadFace from './PadFace.vue'
 const props = defineProps<{
@@ -28,17 +21,11 @@ const original = props.pads[props.index]
 const item = ref<Pad>(
   original
     ? { ...original }
-    : { id: crypto.randomUUID(), label: '', action: 'timer', value: '300', color: colors[0] },
+    : { id: crypto.randomUUID(), label: '', action: '', value: '', color: colors[0] },
 )
 const selected = ref(actionId(item.value))
 const def = computed(() => catalog.get(selected.value)!)
-const groups = computed(() =>
-  ['', ...plugins.keys()].map((id) => ({
-    id,
-    label: id ? plugins.get(id)!.title[language.value] : 'Next Desk',
-    entries: [...catalog.values()].filter((entry) => (entry.plugin ?? '') === id),
-  })),
-)
+const picking = ref(!original)
 const optional = computed(() =>
   Object.entries(def.value.fields).filter(
     ([, f]) => f.type === 'integer' && !f.required && f.default === undefined,
@@ -55,12 +42,16 @@ function toggle(key: string, event: Event) {
     model.value[key] = def.value.fields[key].minimum ?? 0
   else delete model.value[key]
 }
+const initialField = def.value?.valueField
 const model = ref<JsonObject>(
-  item.value.action === 'plugin'
-    ? { ...item.value.config }
-    : item.value.action === 'timer'
-      ? { value: Number(item.value.value) }
-      : { value: item.value.value },
+  initialField
+    ? {
+        [initialField]:
+          def.value.fields[initialField].type === 'integer'
+            ? Number(item.value.value)
+            : item.value.value,
+      }
+    : { ...item.value.config },
 )
 const fieldOptions = computed(() =>
   Object.fromEntries(
@@ -79,24 +70,23 @@ const fieldOptions = computed(() =>
 )
 const preview = computed(() => ({
   ...item.value,
-  value: item.value.action === 'timer' ? String(model.value.value || 0) : item.value.value,
+  value: def.value.valueField ? String(model.value[def.value.valueField] ?? '') : item.value.value,
 }))
 const position = ref(props.index)
 const destination = ref(props.page)
 const error = ref('')
 const removing = ref(false)
-function change(event: Event) {
-  const id = (event.target as HTMLSelectElement).value
-  if (!item.value.label || item.value.label === title(selected.value))
+function change(id: string) {
+  picking.value = false
+  if (selected.value === id) return
+  if (!item.value.label || item.value.label === title(selected.value).slice(0, 36))
     item.value.label = title(id).slice(0, 36)
   selected.value = id
-  item.value.action = def.value.action
+  item.value.action = id
   item.value.value =
-    item.value.action === 'plugin'
-      ? id
-      : item.value.action === 'page'
-        ? (props.pages.find((p) => p.value !== props.page)?.value ?? 'home')
-        : ''
+    def.value.handler === 'page'
+      ? (props.pages.find((p) => p.value !== props.page)?.value ?? 'home')
+      : ''
   model.value = defaults(def.value)
   error.value = ''
 }
@@ -107,8 +97,8 @@ function apply(duplicate = false) {
       {
         ...item.value,
         id: duplicate ? crypto.randomUUID() : item.value.id,
-        value: String(config.value ?? item.value.value),
-        config,
+        value: def.value.valueField ? String(config[def.value.valueField] ?? '') : item.value.value,
+        config: def.value.valueField ? {} : config,
       },
       props.pages.map((p) => p.value),
     )
@@ -125,7 +115,14 @@ function apply(duplicate = false) {
 }
 </script>
 <template>
+  <ActionPicker
+    v-if="picking"
+    :selected="selected"
+    @select="change"
+    @close="selected ? (picking = false) : emit('close')"
+  />
   <Dialog
+    v-else
     :title="original ? tr('Editar botón', 'Edit button') : tr('Nuevo botón', 'New button')"
     @close="emit('close')"
   >
@@ -161,15 +158,19 @@ function apply(duplicate = false) {
       <label
         >{{ tr('Nombre', 'Name') }}<TextField v-model="item.label" maxlength="36" required
       /></label>
-      <label
-        >{{ tr('Acción', 'Action')
-        }}<select :value="selected" @change="change">
-          <optgroup v-for="group in groups" :key="group.id" :label="group.label">
-            <option v-for="a in group.entries" :key="a.id" :value="a.id">{{ title(a.id) }}</option>
-          </optgroup>
-        </select></label
-      >
-      <label v-if="item.action === 'page'"
+      <div class="action-select">
+        <span>{{ tr('Acción', 'Action') }}</span>
+        <button
+          type="button"
+          class="flex items-center gap-3"
+          :aria-label="tr('Cambiar acción', 'Change action')"
+          @click="picking = true"
+        >
+          <component :is="iconFor(def.icon)" :size="20" />{{ title(def.id)
+          }}<Search class="ml-auto" :size="18" />
+        </button>
+      </div>
+      <label v-if="def.handler === 'page'"
         >{{ tr('Página de destino', 'Destination page')
         }}<select v-model="item.value">
           <option v-for="p in pages" :key="p.value" :value="p.value">{{ p.label }}</option>
@@ -196,22 +197,7 @@ function apply(duplicate = false) {
         >{{ tr('Icono opcional', 'Optional icon')
         }}<TextField v-model="item.symbol" placeholder="★" maxlength="8"
       /></label>
-      <p v-if="item.value === 'sonora' && item.action === 'plugin'" class="tip">
-        {{
-          tr(
-            'Los móviles vinculados podrán ver la cola y buscar música.',
-            'Paired phones can view the queue and search music.',
-          )
-        }}
-      </p>
-      <p v-if="def.plugin === 'obs'" class="tip">
-        {{
-          tr(
-            'Activa OBS con NEXT_DESK_OBS_PORT en el equipo. Los móviles vinculados también podrán usar este botón.',
-            'Set NEXT_DESK_OBS_PORT on the host. Paired phones can also use this button.',
-          )
-        }}
-      </p>
+      <p v-if="def.notice" class="tip">{{ def.notice[language] }}</p>
       <fieldset>
         <legend>Color</legend>
         <div class="flex gap-2">
@@ -273,3 +259,24 @@ function apply(duplicate = false) {
     </form>
   </Dialog>
 </template>
+<style>
+.action-select span {
+  font-size: 14px;
+  color: #d6d9df;
+}
+.action-select button {
+  border: 1px solid #414650;
+  background: #13151a;
+  padding: 10px 13px;
+  width: 100%;
+  border-radius: 9px;
+  min-height: 46px;
+  margin-top: 6px;
+}
+.action-select button:hover {
+  border-color: var(--accent);
+}
+.action-select button svg:first-child {
+  color: var(--accent);
+}
+</style>

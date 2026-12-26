@@ -1,4 +1,4 @@
-import { tr, extensions } from './registry.ts'
+import { catalog, tr, handler, install, type RemoteCatalog } from './registry.ts'
 import { computed, watch, onMounted, onUnmounted, ref } from 'vue'
 import { keys, validate, type Board, type Desk, type Pad } from './deck.ts'
 
@@ -14,14 +14,14 @@ export function useDesk() {
   const working = ref(false)
   const active = ref('')
   const shortcuts = ref(localStorage.getItem('shortcuts') !== 'off')
-  const modal = ref<'pad' | 'pair' | 'settings' | 'color' | null>(null)
+  const modal = ref<'pad' | 'pair' | 'settings' | 'find' | null>(null)
   const board = computed(() => draft.value ?? desk.value?.board)
   const pageId = ref('home')
   const historyStack: string[] = []
   const current = computed(
     () => board.value?.pages.find((p) => p.id === pageId.value) ?? board.value,
   )
-  const view = ref<{ name: string; id?: string }>()
+  const view = ref<{ name: string; id?: string; action?: string; config?: Pad['config'] }>()
   function navigate(id: string) {
     if (id === pageId.value) return
     if (historyStack.length >= 32) historyStack.shift()
@@ -43,7 +43,10 @@ export function useDesk() {
       !b ||
       (id &&
         ![...b.pads, ...b.pages.flatMap((p) => p.pads)].some(
-          (p) => p.id === id && p.action === 'plugin' && p.value === view.value?.name,
+          (p) =>
+            p.id === id &&
+            p.action === view.value?.action &&
+            JSON.stringify(p.config) === JSON.stringify(view.value?.config),
         ))
     )
       view.value = undefined
@@ -87,12 +90,40 @@ export function useDesk() {
     if (!response.ok) throw Error(data.error)
     return data
   }
+  let catalogVersion = ''
+  async function refreshCatalog(result: Desk) {
+    if (result.catalogVersion !== catalogVersion) {
+      const data = await api<RemoteCatalog>('catalog')
+      if (data.version !== result.catalogVersion)
+        throw Error(tr('El catálogo cambió.', 'Catalog changed.'))
+      if (catalogVersion) {
+        view.value = undefined
+        if (editing.value)
+          throw Error(
+            tr(
+              'El catálogo cambió. Cancela para actualizarlo.',
+              'Catalog changed. Cancel to refresh.',
+            ),
+          )
+      }
+      install(data)
+      catalogVersion = data.version
+    }
+  }
+  async function reloadPlugins() {
+    generation++
+    const data = await api<Desk>('reload', {})
+    await refreshCatalog(data)
+    desk.value = data
+  }
   async function sync() {
     if (polling || working.value) return
     const current = generation
     polling = true
     try {
       const result = await api<Desk>('desk')
+      if (current !== generation) return
+      await refreshCatalog(result)
       if (current !== generation) return
       desk.value = result
       if (offline.value) error.value = ''
@@ -168,10 +199,11 @@ export function useDesk() {
     active.value = pad.id
     clearTimeout(clear)
     try {
-      switch (pad.action) {
+      const effect = handler(pad)
+      if (!effect || effect.startsWith('metric.')) return
+      switch (effect) {
         case 'settings':
-        case 'color':
-          modal.value = pad.action
+          modal.value = effect
           return
         case 'page':
           navigate(pad.value)
@@ -182,21 +214,18 @@ export function useDesk() {
         case 'reload':
           location.reload()
           return
-        case 'disk':
-        case 'upload':
-        case 'download':
-        case 'cpu':
-        case 'ram':
         case 'blank':
         case 'clock':
           return
-        case 'plugin':
-          if (extensions.has(pad.value)) {
-            view.value = { name: pad.value, id: pad.id }
-            return
+        case 'view':
+        case 'panel':
+          view.value = {
+            name: catalog.get(pad.action)!.plugin,
+            id: pad.id,
+            action: pad.action,
+            config: pad.config,
           }
-          await api('plugin', { id: pad.id, revision: desk.value.revision })
-          break
+          return
         case 'fullscreen':
           if (document.fullscreenElement) await document.exitFullscreen()
           else if (document.fullscreenEnabled) await document.documentElement.requestFullscreen()
@@ -219,7 +248,13 @@ export function useDesk() {
           window.open(pad.value, '_blank', 'noopener,noreferrer')
           break
         default:
-          desk.value = await api<Desk>('run', { id: pad.id, reset, revision: desk.value.revision })
+          if (effect.startsWith('native.') || ['timer', 'counter'].includes(effect))
+            desk.value = await api<Desk>('run', {
+              id: pad.id,
+              reset,
+              revision: desk.value.revision,
+            })
+          else await api('plugin', { id: pad.id, revision: desk.value.revision })
       }
       feedback.value =
         (reset ? tr('Reiniciado', 'Reset') : tr('Última acción', 'Last action')) + ' · ' + pad.label
@@ -231,6 +266,18 @@ export function useDesk() {
     }
   }
   function keydown(event: KeyboardEvent) {
+    if (
+      !event.repeat &&
+      !view.value &&
+      !modal.value &&
+      !editing.value &&
+      (event.ctrlKey || event.metaKey) &&
+      event.key.toLowerCase() === 'k'
+    ) {
+      event.preventDefault()
+      modal.value = 'find'
+      return
+    }
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || modal.value) return
     if (view.value) {
       if (event.key === 'Escape') back()
@@ -275,6 +322,7 @@ export function useDesk() {
     back,
     view,
     invoke,
+    reloadPlugins,
     board,
     draft,
     editing,

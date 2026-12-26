@@ -98,3 +98,25 @@ async fn scene_against_local_fixture() {
     send(port, Some("example".into()), request).await.unwrap();
     fixture.await.unwrap();
 }
+
+pub fn allowed(rpc: &Value) -> bool {
+    matches!(
+        rpc.as_str(),
+        Some(
+            "SetCurrentProgramScene"
+                | "TriggerHotkeyByName"
+                | "StartRecord"
+                | "StopRecord"
+                | "ToggleRecord"
+                | "PauseRecord"
+                | "ResumeRecord"
+                | "ToggleRecordPause"
+                | "StartStream"
+                | "StopStream"
+                | "ToggleStream"
+                | "StartVirtualCam"
+                | "StopVirtualCam"
+                | "ToggleVirtualCam"
+        )
+    )
+}

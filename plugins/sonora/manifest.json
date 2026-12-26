@@ -7,32 +7,57 @@
   },
   "actions": [
     {
+      "id": "sonora.explore",
+      "handler": "view",
+      "fields": [
+        "text",
+        "kind"
+      ],
+      "title": {
+        "es": "Abrir búsqueda guardada",
+        "en": "Open saved search"
+      },
+      "description": {
+        "es": "Muestra resultados para elegir antes de reproducir",
+        "en": "Show matches and choose a result before playback"
+      },
+      "keywords": "preset favorita buscar música"
+    },
+    {
       "id": "sonora.play",
       "title": {
         "es": "Reproducir",
         "en": "Play"
-      }
+      },
+      "handler": "sonora.play",
+      "keywords": "música canción pista music player canción"
     },
     {
       "id": "sonora.pause",
       "title": {
         "es": "Pausar",
         "en": "Pause"
-      }
+      },
+      "handler": "sonora.pause",
+      "keywords": "música canción pista music player canción"
     },
     {
       "id": "sonora.previous",
       "title": {
         "es": "Anterior",
         "en": "Previous"
-      }
+      },
+      "handler": "sonora.previous",
+      "keywords": "música canción pista music player canción"
     },
     {
       "id": "sonora.next",
       "title": {
         "es": "Siguiente",
         "en": "Next"
-      }
+      },
+      "handler": "sonora.next",
+      "keywords": "música canción pista music player canción"
     },
     {
       "id": "sonora.search-play",
@@ -40,7 +65,12 @@
         "es": "Buscar y reproducir",
         "en": "Search and play"
       },
-      "fields": ["text", "kind"]
+      "fields": [
+        "text",
+        "kind"
+      ],
+      "handler": "sonora.search-play",
+      "keywords": "música canción pista music player canción"
     },
     {
       "id": "sonora.search-add",
@@ -48,7 +78,13 @@
         "es": "Añadir a la cola",
         "en": "Add to queue"
       },
-      "fields": ["text", "kind", "position"]
+      "fields": [
+        "text",
+        "kind",
+        "position"
+      ],
+      "handler": "sonora.search-add",
+      "keywords": "música canción pista music player canción"
     },
     {
       "id": "sonora.queue",
@@ -56,6 +92,57 @@
         "es": "Actualizar cola",
         "en": "Refresh queue"
       },
+      "internal": true,
+      "handler": "sonora.queue",
+      "keywords": "música canción pista music player canción"
+    },
+    {
+      "id": "sonora.search",
+      "title": {
+        "es": "Buscar",
+        "en": "Search"
+      },
+      "handler": "sonora.search",
+      "fields": [
+        "text",
+        "filter"
+      ],
+      "internal": true
+    },
+    {
+      "id": "sonora.play-hit",
+      "title": {
+        "es": "Reproducir ahora",
+        "en": "Play now"
+      },
+      "handler": "sonora.play-hit",
+      "fields": [
+        "ticket"
+      ],
+      "internal": true
+    },
+    {
+      "id": "sonora.next-hit",
+      "title": {
+        "es": "Reproducir después",
+        "en": "Play next"
+      },
+      "handler": "sonora.next-hit",
+      "fields": [
+        "ticket"
+      ],
+      "internal": true
+    },
+    {
+      "id": "sonora.add-hit",
+      "title": {
+        "es": "Añadir a la cola",
+        "en": "Add to queue"
+      },
+      "handler": "sonora.add-hit",
+      "fields": [
+        "ticket"
+      ],
       "internal": true
     }
   ],
@@ -71,7 +158,12 @@
     },
     "kind": {
       "type": "string",
-      "enum": ["song", "album", "artist", "playlist"],
+      "enum": [
+        "song",
+        "album",
+        "artist",
+        "playlist"
+      ],
       "default": "song",
       "title": {
         "es": "Tipo",
@@ -86,6 +178,28 @@
       "title": {
         "es": "Posición opcional",
         "en": "Optional position"
+      }
+    },
+    "ticket": {
+      "type": "string",
+      "maxLength": 40,
+      "required": true,
+      "title": {
+        "es": "Resultado",
+        "en": "Result"
+      }
+    },
+    "filter": {
+      "type": "string",
+      "enum": [
+        "song",
+        "album",
+        "artist",
+        "playlist"
+      ],
+      "title": {
+        "es": "Filtrar",
+        "en": "Filter"
       }
     }
   },
@@ -137,7 +251,84 @@
     "offline": {
       "es": "Abre Sonora en el equipo y pulsa actualizar.",
       "en": "Open Sonora on the host and refresh."
+    },
+    "all": {
+      "es": "Todo",
+      "en": "All"
+    },
+    "results": {
+      "es": "Resultados",
+      "en": "Results"
+    },
+    "searching": {
+      "es": "Buscando…",
+      "en": "Searching…"
+    },
+    "nothing": {
+      "es": "Sin resultados. Prueba otro título, artista o filtro.",
+      "en": "No matches. Try another title, artist or filter."
+    },
+    "clear": {
+      "es": "Limpiar búsqueda",
+      "en": "Clear search"
+    },
+    "retry": {
+      "es": "Reintentar",
+      "en": "Try again"
+    },
+    "more": {
+      "es": "Ver más",
+      "en": "Show more"
+    },
+    "less": {
+      "es": "Ver menos",
+      "en": "Show fewer"
+    },
+    "hint": {
+      "es": "Busca por título, artista, álbum o lista",
+      "en": "Search by title, artist, album or playlist"
+    },
+    "queueSearch": {
+      "es": "Filtrar cola",
+      "en": "Filter queue"
+    },
+    "noQueue": {
+      "es": "Ninguna pista coincide",
+      "en": "No matching tracks"
+    },
+    "short": {
+      "es": "Escribe al menos dos caracteres",
+      "en": "Enter at least two characters"
+    },
+    "added": {
+      "es": "Añadido a la cola",
+      "en": "Added to queue"
+    },
+    "playing": {
+      "es": "Reproduciendo",
+      "en": "Playing"
+    },
+    "after": {
+      "es": "Se reproducirá después",
+      "en": "Playing next"
+    },
+    "unavailable": {
+      "es": "Sin enlace disponible",
+      "en": "No link available"
     }
   },
-  "panel": true
+  "panel": true,
+  "icon": "Music",
+  "shortcut": {
+    "es": "Sonora",
+    "en": "Sonora"
+  },
+  "description": {
+    "es": "Busca música y administra la cola del reproductor",
+    "en": "Search music and manage the player queue"
+  },
+  "notice": {
+    "es": "Requiere Sonora en el equipo. La página completa da a los móviles acceso a búsquedas y cola.",
+    "en": "Requires Sonora on the host. The full page gives paired phones access to search and queue."
+  }
 }

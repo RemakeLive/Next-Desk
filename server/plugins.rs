@@ -1,79 +1,279 @@
-use crate::{board::Pad, sonora};
+use crate::{
+    board::{Pad, valid_id},
+    sonora,
+};
 use serde_json::{Value, json};
-use std::sync::LazyLock;
+use std::{
+    collections::BTreeMap,
+    fs, io,
+    path::{Path, PathBuf},
+};
+use url::Url;
 
-static MANIFESTS: LazyLock<Vec<Value>> = LazyLock::new(|| {
-    [
-        include_str!("../plugins/sonora/manifest.json"),
-        include_str!("../plugins/monitor/manifest.json"),
-        include_str!("../plugins/obs/manifest.json"),
-    ]
-    .iter()
-    .map(|s| serde_json::from_str(s).expect("bundled manifest"))
-    .collect()
-});
 const INVALID: &str = "Acción de plugin no registrada.";
-
+type Check<T> = Result<T, &'static str>;
 pub enum Request {
     Sonora(Value),
     Obs(Value),
     Monitor,
 }
-fn manifest(id: &str) -> Option<&'static Value> {
-    MANIFESTS.iter().find(|p| p["id"] == id)
+
+#[derive(Default)]
+pub struct Registry {
+    pub manifests: Vec<Value>,
+    pub panels: BTreeMap<String, String>,
+    entries: BTreeMap<String, (usize, usize)>,
+    pub starter: Vec<u8>,
 }
 
-pub fn validate(pad: &Pad) -> Result<(), &'static str> {
-    if manifest(&pad.value).is_some_and(|m| m["panel"] == true) {
-        return if pad.config == json!({}) {
-            Ok(())
-        } else {
-            Err(INVALID)
+fn read(path: &Path, limit: u64) -> io::Result<String> {
+    let meta = fs::symlink_metadata(path)?;
+    if !meta.is_file() || meta.len() > limit {
+        return Err(io::Error::other("Archivo de plugin no válido"));
+    }
+    fs::read_to_string(path)
+}
+fn text(v: &Value) -> bool {
+    ["es", "en"]
+        .iter()
+        .all(|lang| v[*lang].as_str().is_some_and(|s| !s.trim().is_empty()))
+}
+
+impl Registry {
+    pub fn installed() -> io::Result<Self> {
+        #[cfg(test)]
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("plugins");
+        #[cfg(not(test))]
+        let dir = std::env::var_os("NEXT_DESK_PLUGINS")
+            .map(PathBuf::from)
+            .unwrap_or(std::env::current_exe()?.with_file_name("plugins"));
+        Self::load(&dir)
+    }
+    pub fn load(dir: &Path) -> io::Result<Self> {
+        let mut registry = Self::default();
+        let mut dirs = fs::read_dir(dir)?.collect::<io::Result<Vec<_>>>()?;
+        dirs.sort_by_key(|entry| entry.file_name());
+        for entry in dirs {
+            let folder = entry.path();
+            if !entry.file_type()?.is_dir() || !folder.join("manifest.json").is_file() {
+                continue;
+            }
+            let data: Value = serde_json::from_str(&read(&folder.join("manifest.json"), 262144)?)?;
+            let panel = if data["panel"] == true {
+                Some(read(&folder.join("Panel.vue"), 524288)?)
+            } else {
+                None
+            };
+            registry
+                .register(data, panel)
+                .map_err(|why| io::Error::other(format!("{}: {why}", folder.display())))?;
+        }
+        registry.starter = match read(&dir.join("default.json"), 4000000) {
+            Ok(s) => s.into_bytes(),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                br#"{"title":"Next Desk","pads":[]}"#.to_vec()
+            }
+            Err(e) => return Err(e),
         };
+        Ok(registry)
     }
-    let Some((namespace, _)) = pad.value.split_once('.') else {
-        return Err(INVALID);
-    };
-    let m = manifest(namespace).ok_or(INVALID)?;
-    if !m["actions"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|a| a["id"] == pad.value && a["internal"] != true)
-    {
-        return Err(INVALID);
+    fn register(&mut self, m: Value, source: Option<String>) -> Check<()> {
+        let id = m["id"].as_str().filter(|id| valid_id(id)).ok_or(INVALID)?;
+        if m["version"] != 1
+            || !text(&m["title"])
+            || !m["panel"].is_boolean()
+            || self.manifests.iter().any(|old| old["id"] == id)
+            || !m["messages"]
+                .as_object()
+                .is_some_and(|msg| msg.values().all(text))
+        {
+            return Err(INVALID);
+        }
+        if id == "plugin" || m.get("shortcut").is_some_and(|v| !text(v)) {
+            return Err(INVALID);
+        }
+        let fields = m["fields"].as_object().ok_or(INVALID)?;
+        for (key, f) in fields {
+            if !text(&f["title"])
+                || matches!(key.as_str(), "__proto__" | "constructor" | "prototype")
+                || !matches!(f["type"].as_str(), Some("integer" | "string"))
+                || (f["type"] == "integer"
+                    && !matches!((f["minimum"].as_u64(),f["maximum"].as_u64()),(Some(a),Some(b)) if a<=b && b<=9007199254740991))
+                || (f.get("enum").is_some()
+                    && !f["enum"]
+                        .as_array()
+                        .is_some_and(|list| list.iter().all(Value::is_string)))
+            {
+                return Err(INVALID);
+            }
+        }
+        if let Some(s) = source {
+            if self.entries.contains_key(id) {
+                return Err(INVALID);
+            }
+            self.panels.insert(id.to_owned(), s);
+        }
+        for (index, a) in m["actions"].as_array().ok_or(INVALID)?.iter().enumerate() {
+            let key = a["id"].as_str().ok_or(INVALID)?;
+            if key == "plugin"
+                || !key.split('.').all(valid_id)
+                || !text(&a["title"])
+                || self.panels.contains_key(key)
+                || self
+                    .entries
+                    .insert(key.to_owned(), (self.manifests.len(), index))
+                    .is_some()
+            {
+                return Err(INVALID);
+            }
+            if let Some(k) = a.get("valueField")
+                && (!k.is_string() || a["fields"] != json!([k]))
+            {
+                return Err(INVALID);
+            }
+            if let Some(list) = a.get("fields") {
+                for k in list.as_array().ok_or(INVALID)? {
+                    if !fields.contains_key(k.as_str().ok_or(INVALID)?) {
+                        return Err(INVALID);
+                    }
+                }
+            }
+            let h = a["handler"].as_str().ok_or(INVALID)?;
+            if h == "view" {
+                if m["panel"] != true {
+                    return Err(INVALID);
+                }
+            } else if let Some(op) = h.strip_prefix("native.") {
+                serde_json::from_value::<crate::controls::Action>(json!(op))
+                    .map_err(|_| INVALID)?;
+            } else if !(sonora::supports(h)
+                || matches!(
+                    h,
+                    "obs.rpc"
+                        | "monitor.read"
+                        | "page"
+                        | "back"
+                        | "reload"
+                        | "settings"
+                        | "clock"
+                        | "counter"
+                        | "fullscreen"
+                        | "blank"
+                        | "timer"
+                        | "link"
+                        | "copy"
+                        | "metric.cpu"
+                        | "metric.ram"
+                        | "metric.disk"
+                        | "metric.upload"
+                        | "metric.download"
+                ))
+            {
+                return Err(INVALID);
+            }
+            if h == "obs.rpc" && !crate::obs::allowed(&a["rpc"]) {
+                return Err(INVALID);
+            }
+        }
+        self.manifests.push(m);
+        Ok(())
     }
-    request(namespace, &pad.value, &pad.config).map(|_| ())
+    fn entry(&self, id: &str) -> Check<(&Value, &Value)> {
+        let &(p, a) = self.entries.get(id).ok_or(INVALID)?;
+        let manifest = &self.manifests[p];
+        Ok((manifest, &manifest["actions"][a]))
+    }
+    pub fn handler(&self, pad: &Pad) -> &str {
+        if self.panels.contains_key(&pad.action) {
+            return "panel";
+        }
+        self.entry(&pad.action)
+            .ok()
+            .and_then(|(_, a)| a["handler"].as_str())
+            .unwrap_or("")
+    }
+    pub fn panel_for<'a>(&'a self, pad: &'a Pad) -> Option<&'a str> {
+        if self.panels.contains_key(&pad.action) {
+            Some(&pad.action)
+        } else if self.handler(pad) == "view" {
+            self.entry(&pad.action).ok()?.0["id"].as_str()
+        } else {
+            None
+        }
+    }
+    pub fn validate(&self, pad: &Pad) -> Check<()> {
+        if self.panels.contains_key(&pad.action) {
+            return if pad.config == json!({}) && pad.value.is_empty() {
+                Ok(())
+            } else {
+                Err(INVALID)
+            };
+        }
+        let (m, entry) = self.entry(&pad.action)?;
+        if entry["internal"] == true {
+            return Err(INVALID);
+        }
+        let mut args = pad.config.clone();
+        if let Some(key) = entry["valueField"].as_str() {
+            if args != json!({}) {
+                return Err(INVALID);
+            }
+            args[key] = if m["fields"][key]["type"] == "integer" {
+                json!(pad.value.parse::<u64>().map_err(|_| INVALID)?)
+            } else {
+                json!(pad.value)
+            };
+        }
+        validate_fields(m, entry, &args)?;
+        match self.handler(pad) {
+            "timer" if !matches!(pad.value.parse::<u32>(), Ok(1..=86400)) => Err(INVALID),
+            "link"
+                if !Url::parse(&pad.value).is_ok_and(|url| {
+                    matches!(url.scheme(), "https" | "http") && url.has_host()
+                }) =>
+            {
+                Err(INVALID)
+            }
+            "copy" if pad.value.trim().is_empty() => Err(INVALID),
+            _ => Ok(()),
+        }
+    }
+    pub fn resolve(&self, pad: Option<&Pad>, body: &Value) -> Check<Request> {
+        let (command, args, scope) = match pad {
+            Some(p) if self.panel_for(p).is_none() => (p.action.as_str(), &p.config, None),
+            _ => {
+                let id = pad
+                    .and_then(|p| self.panel_for(p))
+                    .or_else(|| body["plugin"].as_str())
+                    .ok_or(INVALID)?;
+                if !self.panels.contains_key(id) {
+                    return Err(INVALID);
+                }
+                (
+                    body["command"].as_str().ok_or(INVALID)?,
+                    &body["args"],
+                    Some(id),
+                )
+            }
+        };
+        let (manifest, entry) = self.entry(command)?;
+        if scope.is_some_and(|id| manifest["id"] != id)
+            || (scope.is_none() && entry["internal"] == true)
+        {
+            return Err(INVALID);
+        }
+        validate_fields(manifest, entry, args)?;
+        match entry["handler"].as_str().ok_or(INVALID)? {
+            h if h.starts_with("sonora.") => sonora::request(h, args).map(Request::Sonora),
+            "obs.rpc" => Ok(Request::Obs(
+                json!({"requestType":entry["rpc"],"requestData":args,"requestId":"next-desk"}),
+            )),
+            "monitor.read" if args == &json!({}) => Ok(Request::Monitor),
+            _ => Err(INVALID),
+        }
+    }
 }
-
-pub fn resolve(pad: Option<&Pad>, body: &Value) -> Result<Request, &'static str> {
-    if let Some(p) = pad
-        && manifest(&p.value).is_none()
-    {
-        let namespace = p.value.split_once('.').ok_or(INVALID)?.0;
-        return request(namespace, &p.value, &p.config);
-    }
-    let namespace = pad
-        .map(|p| p.value.as_str())
-        .or_else(|| body["plugin"].as_str())
-        .ok_or(INVALID)?;
-    if !manifest(namespace).is_some_and(|m| m["panel"] == true) {
-        return Err(INVALID);
-    }
-    request(
-        namespace,
-        body["command"].as_str().ok_or(INVALID)?,
-        &body["args"],
-    )
-}
-fn request(namespace: &str, command: &str, args: &Value) -> Result<Request, &'static str> {
-    let manifest = manifest(namespace).ok_or(INVALID)?;
-    let entry = manifest["actions"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|a| a["id"] == command)
-        .ok_or(INVALID)?;
+fn validate_fields(manifest: &Value, entry: &Value, args: &Value) -> Check<()> {
     let fields = entry["fields"].as_array();
     for (key, val) in args.as_object().ok_or(INVALID)? {
         if !fields.is_some_and(|f| f.iter().any(|k| k == key)) {
@@ -82,11 +282,12 @@ fn request(namespace: &str, command: &str, args: &Value) -> Result<Request, &'st
         let spec = &manifest["fields"][key];
         let valid = match spec["type"].as_str() {
             Some("integer") => val.as_u64().is_some_and(|n| {
-                n >= spec["minimum"].as_u64().unwrap() && n <= spec["maximum"].as_u64().unwrap()
+                n >= spec["minimum"].as_u64().unwrap_or_default()
+                    && n <= spec["maximum"].as_u64().unwrap_or_default()
             }),
             Some("string") => val.as_str().is_some_and(|s| {
                 !s.trim().is_empty()
-                    && s.encode_utf16().count() as u64 <= spec["maxLength"].as_u64().unwrap_or(64)
+                    && s.encode_utf16().count() as u64 <= spec["maxLength"].as_u64().unwrap_or(2048)
                     && spec["enum"]
                         .as_array()
                         .is_none_or(|list| list.contains(val))
@@ -98,22 +299,14 @@ fn request(namespace: &str, command: &str, args: &Value) -> Result<Request, &'st
         }
     }
     for key in fields.into_iter().flatten() {
-        if manifest["fields"][key.as_str().unwrap()]["required"] == true
-            && args.get(key.as_str().unwrap()).is_none()
+        if manifest["fields"][key.as_str().ok_or(INVALID)?]["required"] == true
+            && args.get(key.as_str().ok_or(INVALID)?).is_none()
         {
             return Err(INVALID);
         }
     }
-    match namespace {
-        "sonora" => sonora::request(command, args).map(Request::Sonora),
-        "obs" => Ok(Request::Obs(
-            json!({"requestType":entry["rpc"],"requestData":args,"requestId":"next-desk"}),
-        )),
-        "monitor" if command == "monitor.read" && args == &json!({}) => Ok(Request::Monitor),
-        _ => Err(INVALID),
-    }
+    Ok(())
 }
-
 pub async fn execute(req: Request) -> Result<Value, &'static str> {
     match req {
         Request::Sonora(body) => sonora::execute(body).await,
@@ -128,37 +321,54 @@ pub async fn execute(req: Request) -> Result<Value, &'static str> {
 mod tests {
     use super::*;
     fn pad(action: &str, config: Value) -> Pad {
-        serde_json::from_value(json!({"action":"plugin","id":"test","label":"Test","color":"#96edc9","value":action,"config":config})).unwrap()
+        serde_json::from_value(json!({"action":action,"id":"test","label":"Test","color":"#96edc9","value":"","config":config})).unwrap()
     }
     #[test]
     fn saved_actions_are_authoritative() {
+        let registry = Registry::installed().unwrap();
         let saved = pad(
             "sonora.search-play",
             json!({"text":"Example","kind":"song"}),
         );
         let fake = json!({"plugin":"obs","command":"obs.start-stream","args":{"text":"Changed"}});
-        let Request::Sonora(wire) = resolve(Some(&saved), &fake).unwrap() else {
+        let Request::Sonora(wire) = registry.resolve(Some(&saved), &fake).unwrap() else {
             panic!()
         };
         assert_eq!(
             wire,
             json!({"queue":{"play":[{"search":{"text":"Example","kind":"song"}}]}})
         );
-        assert!(resolve(Some(&pad("sonora", json!({}))), &fake).is_err());
-        assert!(resolve(None, &fake).is_err());
-        assert!(validate(&pad("sonora.queue", json!({}))).is_err());
         assert!(
-            validate(&pad(
-                "sonora.search-add",
-                json!({"kind":"song","text":"a","position":0})
-            ))
-            .is_err()
+            registry
+                .resolve(Some(&pad("sonora", json!({}))), &fake)
+                .is_err()
         );
-        assert!(validate(&pad("sonora.play", json!({"path":"/file"}))).is_err());
+        assert!(registry.resolve(None, &fake).is_err());
+        assert!(registry.validate(&pad("sonora.queue", json!({}))).is_err());
+        assert!(
+            registry
+                .validate(&pad(
+                    "sonora.search-add",
+                    json!({"kind":"song","text":"a","position":0})
+                ))
+                .is_err()
+        );
+        assert!(
+            registry
+                .validate(&pad("sonora.play", json!({"path":"/file"})))
+                .is_err()
+        );
     }
     #[test]
     fn obs_actions_and_fields_are_registered() {
-        let catalog = manifest("obs").unwrap()["actions"].as_array().unwrap();
+        let registry = Registry::installed().unwrap();
+        let catalog = registry
+            .manifests
+            .iter()
+            .find(|m| m["id"] == "obs")
+            .unwrap()["actions"]
+            .as_array()
+            .unwrap();
         assert_eq!(catalog.len(), 14);
         for cmd in catalog {
             let args = match cmd["id"].as_str().unwrap() {
@@ -167,16 +377,56 @@ mod tests {
                 _ => json!({}),
             };
             let saved = pad(cmd["id"].as_str().unwrap(), args.clone());
-            validate(&saved).unwrap();
-            let Request::Obs(wire) =
-                resolve(Some(&saved), &json!({"command":"sonora.next"})).unwrap()
+            registry.validate(&saved).unwrap();
+            let Request::Obs(wire) = registry
+                .resolve(Some(&saved), &json!({"command":"sonora.next"}))
+                .unwrap()
             else {
                 panic!()
             };
             assert_eq!(wire["requestType"], cmd["rpc"]);
             assert_eq!(wire["requestData"], args);
         }
-        assert!(validate(&pad("obs.scene", json!({}))).is_err());
-        assert!(validate(&pad("obs.scene", json!({"sceneName":"a","password":"a"}))).is_err());
+        assert!(registry.validate(&pad("obs.scene", json!({}))).is_err());
+        assert!(
+            registry
+                .validate(&pad("obs.scene", json!({"sceneName":"a","password":"a"})))
+                .is_err()
+        );
     }
+}
+
+#[test]
+fn empty_catalog_has_no_implicit_actions_or_starter_pads() {
+    let root = tempfile::tempdir().unwrap();
+    let catalog = Registry::load(root.path()).unwrap();
+    assert!(catalog.entries.is_empty() && catalog.panels.is_empty());
+    assert!(
+        serde_json::from_slice::<crate::board::Board>(&catalog.starter)
+            .unwrap()
+            .pads
+            .is_empty()
+    );
+    assert!(catalog.entry("mic").is_err());
+    assert!(catalog.entry("timer").is_err());
+}
+
+#[test]
+fn rejects_ambiguous_action_ids_and_unknown_fields() {
+    let root = tempfile::tempdir().unwrap();
+    let name = json!({"es":"Prueba","en":"Test"});
+    let mut manifest = json!({"id":"demo","version":1,"panel":false,"messages":{},"title":name,"fields":{},"actions":[{"id":"sample","title":name,"handler":"clock"}]});
+    let folder = root.path().join("demo");
+    fs::create_dir(&folder).unwrap();
+    let write = |m: &Value| fs::write(folder.join("manifest.json"), m.to_string()).unwrap();
+    write(&manifest);
+    assert!(Registry::load(root.path()).unwrap().entry("sample").is_ok());
+    let duplicate = manifest["actions"][0].clone();
+    manifest["actions"].as_array_mut().unwrap().push(duplicate);
+    write(&manifest);
+    assert!(Registry::load(root.path()).is_err());
+    manifest["actions"][1]["id"] = json!("other");
+    manifest["actions"][1]["fields"] = json!(["missing"]);
+    write(&manifest);
+    assert!(Registry::load(root.path()).is_err());
 }

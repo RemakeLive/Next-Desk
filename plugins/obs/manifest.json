@@ -34,7 +34,11 @@
         "es": "Cambiar escena",
         "en": "Switch scene"
       },
-      "fields": ["sceneName"]
+      "fields": [
+        "sceneName"
+      ],
+      "handler": "obs.rpc",
+      "keywords": "studio escena directo"
     },
     {
       "id": "obs.hotkey",
@@ -43,7 +47,11 @@
         "es": "Ejecutar atajo",
         "en": "Trigger hotkey"
       },
-      "fields": ["hotkeyName"]
+      "fields": [
+        "hotkeyName"
+      ],
+      "handler": "obs.rpc",
+      "keywords": "studio tecla shortcut"
     },
     {
       "id": "obs.start-record",
@@ -51,7 +59,9 @@
       "title": {
         "es": "Iniciar grabación",
         "en": "Start recording"
-      }
+      },
+      "handler": "obs.rpc",
+      "keywords": "studio vídeo grabar grabación recording"
     },
     {
       "id": "obs.stop-record",
@@ -59,7 +69,9 @@
       "title": {
         "es": "Detener grabación",
         "en": "Stop recording"
-      }
+      },
+      "handler": "obs.rpc",
+      "keywords": "studio vídeo grabar grabación recording"
     },
     {
       "id": "obs.toggle-record",
@@ -67,7 +79,9 @@
       "title": {
         "es": "Alternar grabación",
         "en": "Toggle recording"
-      }
+      },
+      "handler": "obs.rpc",
+      "keywords": "studio vídeo grabar grabación recording"
     },
     {
       "id": "obs.start-stream",
@@ -75,7 +89,9 @@
       "title": {
         "es": "Iniciar emisión",
         "en": "Start streaming"
-      }
+      },
+      "handler": "obs.rpc",
+      "keywords": "studio directo streaming transmitir transmisión live"
     },
     {
       "id": "obs.stop-stream",
@@ -83,7 +99,9 @@
       "title": {
         "es": "Detener emisión",
         "en": "Stop streaming"
-      }
+      },
+      "handler": "obs.rpc",
+      "keywords": "studio directo streaming transmitir transmisión live"
     },
     {
       "id": "obs.toggle-stream",
@@ -91,7 +109,9 @@
       "title": {
         "es": "Alternar emisión",
         "en": "Toggle streaming"
-      }
+      },
+      "handler": "obs.rpc",
+      "keywords": "studio directo streaming transmitir transmisión live"
     },
     {
       "id": "obs.start-virtualcam",
@@ -99,7 +119,9 @@
       "title": {
         "es": "Iniciar cámara virtual",
         "en": "Start virtual camera"
-      }
+      },
+      "handler": "obs.rpc",
+      "keywords": "studio cámara webcam"
     },
     {
       "id": "obs.stop-virtualcam",
@@ -107,7 +129,9 @@
       "title": {
         "es": "Detener cámara virtual",
         "en": "Stop virtual camera"
-      }
+      },
+      "handler": "obs.rpc",
+      "keywords": "studio cámara webcam"
     },
     {
       "id": "obs.toggle-virtualcam",
@@ -115,7 +139,9 @@
       "title": {
         "es": "Alternar cámara virtual",
         "en": "Toggle virtual camera"
-      }
+      },
+      "handler": "obs.rpc",
+      "keywords": "studio cámara webcam"
     },
     {
       "id": "obs.pauserecord",
@@ -123,7 +149,9 @@
       "title": {
         "es": "Pausar grabación",
         "en": "Pause recording"
-      }
+      },
+      "handler": "obs.rpc",
+      "keywords": "studio vídeo grabar grabación recording"
     },
     {
       "id": "obs.resumerecord",
@@ -131,7 +159,9 @@
       "title": {
         "es": "Reanudar grabación",
         "en": "Resume recording"
-      }
+      },
+      "handler": "obs.rpc",
+      "keywords": "studio vídeo grabar grabación recording"
     },
     {
       "id": "obs.togglerecordpause",
@@ -139,8 +169,15 @@
       "title": {
         "es": "Alternar pausa",
         "en": "Toggle recording pause"
-      }
+      },
+      "handler": "obs.rpc",
+      "keywords": "studio vídeo grabar grabación recording"
     }
   ],
-  "messages": {}
+  "messages": {},
+  "icon": "Video",
+  "notice": {
+    "es": "Activa OBS con NEXT_DESK_OBS_PORT. Los móviles vinculados podrán usar este botón.",
+    "en": "Set NEXT_DESK_OBS_PORT on the host. Paired phones can also use this button."
+  }
 }
