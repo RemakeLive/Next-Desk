@@ -1237,14 +1237,22 @@ test('touch navigation goes up one level in either direction and keeps Back by d
     await page.keyboard.press('Escape')
     await expect(page.locator('#tile-media')).toBeVisible()
     await settings(page)
-    await page.getByRole('button', { name: 'Navegar deslizando' }).click()
+    const gestures = page.getByRole('button', { name: 'Navegar deslizando' })
+    await gestures.click()
+    await expect(gestures).toHaveAttribute('aria-pressed', 'false')
     await page.keyboard.press('Escape')
+    await media.tap()
+    await expect(back).toBeVisible()
+    await swipe(300, -160)
+    await expect(back).toBeVisible()
+    await expect(page).toHaveURL(/#folder=media-controls/)
+    // With gestures disabled, Chromium owns the fling. Esc works during
+    // native scrolling and leaves the next swipe on the home level.
+    await page.keyboard.press('Escape')
+    await expect(name).toHaveText('Mi escritorio')
     await swipe(300, -160)
     await expect(name).toHaveText('Mi escritorio')
-    await page.locator('#tile-media').tap()
-    await expect(back).toBeVisible()
-    await swipe(300, -160)
-    await expect(back).toBeVisible()
+    await expect(page).toHaveURL(baseURL!)
   } finally {
     await context.close()
   }
