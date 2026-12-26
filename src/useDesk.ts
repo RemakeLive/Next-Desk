@@ -182,6 +182,9 @@ export function useDesk() {
         case 'reload':
           location.reload()
           return
+        case 'disk':
+        case 'upload':
+        case 'download':
         case 'cpu':
         case 'ram':
         case 'blank':

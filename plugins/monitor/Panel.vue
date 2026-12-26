@@ -4,6 +4,10 @@ const { messages, invoke } = defineProps(['messages', 'invoke'])
 const sample = ref(null),
   error = ref(''),
   history = ref([])
+function size(bytes) {
+  const i = Math.min(4, Math.floor(Math.log2(Math.max(1, bytes)) / 10))
+  return (bytes / 1024 ** i).toFixed(1) + ' ' + ['B', 'KiB', 'MiB', 'GiB', 'TiB'][i]
+}
 let interval,
   reading = false
 async function refresh() {
@@ -52,6 +56,23 @@ onUnmounted(() => clearInterval(interval))
         <p>{{ sample.used }} / {{ sample.total }} GiB</p>
       </section>
       <section>
+        <h2>{{ messages.disk }}</h2>
+        <strong>{{ sample.disk ?? '–' }}%</strong>
+        <template v-if="sample.disk != null">
+          <meter :value="sample.disk" min="0" max="100"></meter>
+          <p>{{ size(sample.free) }} {{ messages.free }} / {{ size(sample.capacity) }}</p>
+        </template>
+      </section>
+      <section class="network">
+        <h2>{{ messages.network }}</h2>
+        <p>
+          ↓ {{ messages.in }} <b>{{ size(sample.download) }}</b>
+        </p>
+        <p>
+          ↑ {{ messages.out }} <b>{{ size(sample.upload) }}</b>
+        </p>
+      </section>
+      <section>
         <h2>{{ messages.uptime }}</h2>
         <strong
           >{{ Math.floor(sample.uptime / 3600) }} h
@@ -65,7 +86,7 @@ onUnmounted(() => clearInterval(interval))
 main {
   padding: 12px;
   min-height: 100dvh;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1.3fr 1fr 1fr;
   grid-template-rows: auto 1fr 1fr;
 }
 header,
@@ -83,7 +104,8 @@ section {
   justify-content: center;
   flex-direction: column;
   background: #202329;
-  padding: clamp(16px, 4vmin, 55px);
+  padding: clamp(14px, 3vmin, 42px);
+  min-width: 0;
   border-radius: 18px;
 }
 .cpu {
@@ -113,13 +135,44 @@ i {
   background: #a4b5ff;
   border-radius: 5px;
 }
-@media (max-width: 600px) {
+h2,
+p {
+  margin: 6px 0;
+}
+.network b {
+  color: #c0f388;
+  float: right;
+  margin-left: 8px;
+}
+@media (max-width: 720px) {
   main {
     grid-template-columns: 1fr;
-    grid-template-rows: auto 2fr 1fr 1fr;
+    grid-template-rows: auto minmax(150px, 1.5fr) repeat(3, minmax(105px, 1fr)) minmax(
+        82px,
+        0.85fr
+      );
+    gap: 8px;
+    padding: 8px;
+  }
+  section {
+    padding: 8px 14px;
+  }
+  h1 {
+    margin: 5px 0;
+  }
+  p {
+    margin: 2px 0;
+    font-size: 14px;
+  }
+  meter {
+    margin-top: 3px;
+  }
+  strong {
+    font-size: 25px;
+    line-height: 1.15;
   }
   .history {
-    height: 16vh;
+    height: 8vh;
   }
   .cpu {
     grid-row: span 1;

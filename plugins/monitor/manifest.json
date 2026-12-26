@@ -17,6 +17,11 @@
   ],
   "fields": {},
   "messages": {
+    "disk": { "es": "Disco de usuario", "en": "Home drive" },
+    "network": { "es": "Tráfico acumulado", "en": "Network totals" },
+    "in": { "es": "Recibidos", "en": "Received" },
+    "out": { "es": "Enviados", "en": "Sent" },
+    "free": { "es": "libres", "en": "free" },
     "ram": {
       "es": "Memoria",
       "en": "Memory"

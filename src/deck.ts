@@ -108,7 +108,13 @@ export function duration(seconds: number) {
   return [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, '0')).join(':')
 }
 export function readout(pad: Pad, value: number | undefined, now: number) {
-  if (pad.action === 'cpu' || pad.action === 'ram') return (value ?? '–') + '%'
+  if (pad.action === 'download' || pad.action === 'upload') {
+    if (value === undefined) return '–'
+    const i = Math.min(4, Math.floor(Math.log2(Math.max(1, value)) / 10))
+    return Number((value / 1024 ** i).toFixed(1)) + ['B', 'K', 'M', 'G', 'T'][i]
+  }
+  if (pad.action === 'cpu' || pad.action === 'ram' || pad.action === 'disk')
+    return (value ?? '–') + '%'
   if (pad.action === 'clock') return new Date(now).toTimeString().slice(0, 5)
   if (pad.action === 'counter') return String(value ?? 0)
   if (pad.action === 'timer')

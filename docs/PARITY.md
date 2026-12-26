@@ -1,11 +1,11 @@
 # De WebDeck a Next Desk
 
-La referencia son los **63 comandos** de [commands.json de WebDeck](https://github.com/Lenochxd/WebDeck/blob/e6820b16a3d3157382eafa3e85ee98b14582faf7/webdeck/commands.json). La tabla cuenta las entradas del catálogo original. Next Desk agrupa algunas operaciones y divide otras en varios botones. Sus 43 opciones incluyen funciones nuevas, por lo que dividir 43 entre 63 daría una medida engañosa de la cobertura.
+La referencia son los **63 comandos** de [commands.json de WebDeck](https://github.com/Lenochxd/WebDeck/blob/e6820b16a3d3157382eafa3e85ee98b14582faf7/webdeck/commands.json). La tabla cuenta las entradas del catálogo original. Next Desk agrupa algunas operaciones y divide otras en varios botones. Sus 46 opciones incluyen funciones nuevas, por lo que dividir 46 entre 63 daría una medida engañosa de la cobertura.
 
 | Grupo original | Entradas | Qué se puede hacer en Next Desk | Diferencias y pendientes |
 | --- | ---: | --- | --- |
 | WebDeck | 4 | Pantalla completa, recarga, abrir página y abrir ajustes. Hay pestañas, navegación atrás y un editor local. | Las carpetas se representan mediante enlaces a páginas. No se importa la configuración de WebDeck. |
-| Indicadores | 5 | CPU y memoria en botones o en una página de monitorización con historial de CPU y tiempo encendido. | Discos, GPU y tráfico de red. |
+| Indicadores | 5 | CPU, memoria, disco de la carpeta de usuario y tráfico acumulado en botones o en la página del monitor. Incluye historial de CPU y tiempo encendido. | GPU, selección de otra unidad y selección de unidades de medida por botón. |
 | Sistema | 17 | Volumen general, silencio, anterior, siguiente, reproducir o pausar y enlaces HTTP(S). | El enlace se abre en el dispositivo que lo pulsa. Faltan volumen por aplicación, apertura de programas y directorios, bloqueo, apagado, reinicio, suspensión, hibernación, salvapantallas, reinicio de Explorer, cierre forzado, terminar o reiniciar procesos, Python y batch. |
 | Texto | 9 | Copiar texto configurado al portapapeles del navegador si tiene permiso. | Sigue pendiente el control del teclado y portapapeles del anfitrión, incluida la selección, escritura con o sin Enter, pegado, corte, historial, limpieza y reconocimiento de voz. |
 | Utilidades | 1 | Selector de color del navegador, lectura HEX y RGB. También se pueden definir colores personalizados por botón. | El cuentagotas depende del navegador. |

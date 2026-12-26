@@ -5,7 +5,7 @@ Un plugin puede registrar comandos para los botones, una página que sustituye a
 | Ejemplo | Interfaz | Límite del anfitrión |
 | --- | --- | --- |
 | [Sonora](../plugins/sonora/) | Reproductor, búsqueda, cola y seis acciones configurables. | [Adaptador de protocolo 2](../server/sonora.rs) sobre socket Unix o canal con nombre de Windows. Solo devuelve título, artistas y duración, con un máximo de 100 entradas próximas. |
-| [Monitor](../plugins/monitor/) | Historial de CPU, memoria y tiempo encendido. | Una lectura interna de métricas agregadas, sin nombres de procesos ni rutas. |
+| [Monitor](../plugins/monitor/) | Historial de CPU, memoria, disco, tráfico acumulado y tiempo encendido. | Una lectura interna de métricas agregadas, sin nombres de procesos ni rutas. |
 | [OBS Studio](../plugins/obs/) | Catorce comandos y campos específicos para escena y atajo. | [Cliente de OBS](../server/obs.rs) conectado a la interfaz de bucle local. Solo se aceptan los comandos de los botones guardados. |
 
 ![Página de Sonora con una cola simulada](sonora.png)

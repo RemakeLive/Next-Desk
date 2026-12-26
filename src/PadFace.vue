@@ -3,6 +3,9 @@ import { computed } from 'vue'
 import {
   Palette,
   Settings,
+  HardDrive,
+  ArrowDownToLine,
+  ArrowUpFromLine,
   Cpu,
   MemoryStick,
   Video,
@@ -31,6 +34,9 @@ const props = defineProps<{ pad: Pad; now: number; value?: number }>()
 const icons = {
   color: Palette,
   settings: Settings,
+  disk: HardDrive,
+  upload: ArrowUpFromLine,
+  download: ArrowDownToLine,
   cpu: Cpu,
   ram: MemoryStick,
   page: Folder,

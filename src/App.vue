@@ -146,6 +146,9 @@ function open(i: number) {
   if (working.value) return
   openPad(i)
 }
+function isDisplay(pad: Pad) {
+  return ['cpu', 'ram', 'disk', 'upload', 'download', 'clock', 'blank'].includes(pad.action)
+}
 function label(pad: Pad) {
   if (editing.value) return tr('Editar ', 'Edit ') + pad.label
   if (pad.action === 'timer' && (desk.value?.values[pad.id] ?? 0) > now.value)
@@ -315,7 +318,7 @@ function label(pad: Pad) {
             @pointercancel="finish"
             @keydown.alt.left.prevent="move(i, i - 1)"
             @keydown.alt.right.prevent="move(i, i + 1)"
-            :disabled="!editing && ['cpu', 'ram', 'clock', 'blank'].includes(pad.action)"
+            :disabled="!editing && isDisplay(pad)"
             :class="{
               active: active === pad.id,
               running: pad.action === 'timer' && desk.values[pad.id] > now,
@@ -326,15 +329,7 @@ function label(pad: Pad) {
             :aria-keyshortcuts="shortcuts ? keys[i] : undefined"
             @click="editing ? open(i) : run(pad)"
           >
-            <kbd
-              v-if="
-                shortcuts &&
-                !editing &&
-                keys[i] &&
-                !['cpu', 'ram', 'clock', 'blank'].includes(pad.action)
-              "
-              >{{ keys[i] }}</kbd
-            >
+            <kbd v-if="shortcuts && !editing && keys[i] && !isDisplay(pad)">{{ keys[i] }}</kbd>
             <Pencil v-if="editing" class="edit-mark" :size="15" />
             <PadFace :pad="pad" :now="now" :value="desk.values[pad.id]" />
           </button>

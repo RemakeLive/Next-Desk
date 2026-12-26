@@ -8,7 +8,7 @@ Controla el sonido y la reproducción del ordenador, lleva la cuenta de eventos 
 
 ## Inicio rápido
 
-Descarga el artefacto de tu sistema de una [ejecución de CI](https://github.com/RemakeLive/Next-Desk/actions/workflows/ci.yml) que haya terminado correctamente. Descomprime el archivo y, en Linux o macOS, extrae también el archivo `tar.gz`. Los ejecutables de CI son versiones de prueba sin firma.
+Descarga el artefacto de tu sistema de una [ejecución de CI](https://github.com/RemakeLive/Next-Desk/actions/workflows/ci.yml) que haya terminado correctamente. Descomprime el archivo y, en Linux o macOS, extrae también el archivo `tar.gz`. En macOS, el paquete universal contiene las arquitecturas Intel y Apple Silicon. Los ejecutables de CI son versiones de prueba sin firma de distribución.
 
 Ejecuta `./next-desk` en Linux o macOS, o `./next-desk.exe` en PowerShell en Windows. Mantén la terminal abierta y visita [el panel local](http://127.0.0.1:5178). El ejecutable incluye la interfaz completa. Solo necesitas Rust y Node.js si vas a compilar el proyecto.
 
@@ -19,7 +19,7 @@ Con **+ Página** puedes crear pestañas. Para mover un botón entre páginas, c
 ## Plugins
 
 - **Sonora** se abre con la nota musical. Permite controlar la reproducción, ver la cola y buscar canciones, listas, álbumes o artistas. Requiere Sonora en el equipo con el protocolo 2. Puedes indicar un socket alternativo con `SONORA_SOCKET`.
-- **Monitor del sistema** se abre desde Ajustes. También hay botones individuales de CPU, memoria y reloj.
+- **Monitor del sistema** se abre desde Ajustes. También hay botones individuales de CPU, memoria, disco de usuario, datos enviados y recibidos, y reloj. Los totales de red suman las interfaces del equipo, incluidas las virtuales. El espacio de disco se actualiza cada diez segundos.
 - **OBS Studio** ofrece 14 acciones en el editor. Para habilitarlas, activa el servidor [OBS WebSocket v5](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md) y configura `NEXT_DESK_OBS_PORT` en el entorno de Next Desk antes de iniciarlo. Si OBS requiere autenticación, proporciona también `NEXT_DESK_OBS_PASSWORD`. La conexión es local y la contraseña queda fuera del tablero.
 
 **Los móviles vinculados pueden ejecutar todos los botones guardados**, incluso iniciar una transmisión si añades ese comando. Guarda un botón de Sonora con la acción **Abrir reproductor** para dar acceso a toda la página o elige un único comando para limitarlo a lo configurado.

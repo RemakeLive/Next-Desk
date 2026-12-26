@@ -42,3 +42,20 @@ jobs:
           name: next-desk-${{ runner.os }}-${{ runner.arch }}
           path: ${{ runner.os == 'Windows' && 'target/release/next-desk.exe' || 'next-desk.tar.gz' }}
           if-no-files-found: error
+      # Keep a universal package available when hosted ARM runners are at capacity.
+      # The native ARM job still runs the full test suite.
+      - if: matrix.os == 'macos-15-intel'
+        name: Build and verify universal macOS executable
+        run: |
+          rustup target add aarch64-apple-darwin
+          cargo build --locked --release --target aarch64-apple-darwin
+          mkdir -p target/universal
+          lipo -create target/release/next-desk target/aarch64-apple-darwin/release/next-desk -output target/universal/next-desk
+          lipo target/universal/next-desk -verify_arch x86_64 arm64
+          tar -czf next-desk-universal.tar.gz -C target/universal next-desk
+      - if: matrix.os == 'macos-15-intel'
+        uses: actions/upload-artifact@v6
+        with:
+          name: next-desk-macOS-universal
+          path: next-desk-universal.tar.gz
+          if-no-files-found: error

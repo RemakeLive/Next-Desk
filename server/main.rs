@@ -1,6 +1,7 @@
 mod api;
 mod board;
 mod controls;
+mod metrics;
 mod obs;
 mod plugins;
 mod sonora;

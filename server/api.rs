@@ -155,6 +155,9 @@ impl Desk {
             | Action::Back
             | Action::Reload
             | Action::Blank
+            | Action::Disk
+            | Action::Download
+            | Action::Upload
             | Action::Cpu
             | Action::Ram
             | Action::Color
@@ -313,16 +316,31 @@ pub async fn handle(
     let sensors = desk
         .board
         .all()
-        .filter(|pad| matches!(pad.action, Action::Cpu | Action::Ram))
-        .map(|pad| (pad.id.clone(), pad.action))
+        .filter_map(|pad| {
+            let key = match pad.action {
+                Action::Cpu => "cpu",
+                Action::Ram => "ram",
+                Action::Disk => "disk",
+                Action::Upload => "upload",
+                Action::Download => "download",
+                _ => return None,
+            };
+            Some((pad.id.clone(), key))
+        })
         .collect::<Vec<_>>();
     drop(desk);
+    let disk = sensors.iter().any(|(_, key)| *key == "disk");
+    let net = sensors
+        .iter()
+        .any(|(_, key)| matches!(*key, "upload" | "download"));
     if !sensors.is_empty()
-        && let Ok(Ok(metrics)) = tokio::task::spawn_blocking(crate::plugins::metrics).await
+        && let Ok(Ok(metrics)) =
+            tokio::task::spawn_blocking(move || crate::metrics::metrics(disk, net)).await
     {
-        for (id, action) in sensors {
-            let key = if action == Action::Cpu { "cpu" } else { "ram" };
-            snapshot["values"][id] = metrics[key].clone();
+        for (id, key) in sensors {
+            if !metrics[key].is_null() {
+                snapshot["values"][id] = metrics[key].clone();
+            }
         }
     }
     Ok(snapshot)

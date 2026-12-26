@@ -24,7 +24,7 @@ tokio-tungstenite = "0.30"
 futures-util = { version = "0.3", features = ["sink"] }
 base64 = "0.22"
 sha2 = "0.10"
-sysinfo = { version = "0.39", default-features = false, features = ["system"] }
+sysinfo = { version = "0.39", default-features = false, features = ["system", "network", "disk"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [

@@ -1,10 +1,6 @@
 use crate::{board::Pad, sonora};
 use serde_json::{Value, json};
-use std::{
-    sync::{LazyLock, Mutex},
-    time::{Duration, Instant},
-};
-use sysinfo::System;
+use std::sync::LazyLock;
 
 static MANIFESTS: LazyLock<Vec<Value>> = LazyLock::new(|| {
     [
@@ -118,38 +114,11 @@ fn request(namespace: &str, command: &str, args: &Value) -> Result<Request, &'st
     }
 }
 
-struct Metrics {
-    system: System,
-    updated: Option<Instant>,
-}
-pub fn metrics() -> Result<Value, &'static str> {
-    static METRICS: LazyLock<Mutex<Metrics>> = LazyLock::new(|| {
-        Mutex::new(Metrics {
-            system: System::new(),
-            updated: None,
-        })
-    });
-    let mut state = METRICS.lock().map_err(|_| "Monitor no disponible.")?;
-    if state
-        .updated
-        .is_none_or(|t| t.elapsed() >= Duration::from_secs(1))
-    {
-        state.system.refresh_cpu_usage();
-        state.system.refresh_memory();
-        state.updated = Some(Instant::now());
-    }
-    let sys = &state.system;
-    let gib = |n: u64| ((n as f64 / 1073741824.) * 10.).round() / 10.;
-    Ok(
-        json!({"cpu":sys.global_cpu_usage().round() as u32,"ram":100*sys.used_memory()/sys.total_memory().max(1),
-    "total":gib(sys.total_memory()),"used":gib(sys.used_memory()),"uptime":System::uptime()}),
-    )
-}
 pub async fn execute(req: Request) -> Result<Value, &'static str> {
     match req {
         Request::Sonora(body) => sonora::execute(body).await,
         Request::Obs(body) => crate::obs::execute(body).await,
-        Request::Monitor => tokio::task::spawn_blocking(metrics)
+        Request::Monitor => tokio::task::spawn_blocking(|| crate::metrics::metrics(true, true))
             .await
             .map_err(|_| "Monitor no disponible.")?,
     }
