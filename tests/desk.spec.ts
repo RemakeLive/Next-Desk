@@ -1,5 +1,9 @@
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+async function settings(page: Page, tab?: string) {
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+  if (tab) await page.getByRole('tab', { name: tab, exact: true }).click()
+}
 test('host edits a key, persists the change, and controls a counter by keyboard', async ({
   page,
 }, info) => {
@@ -7,12 +11,14 @@ test('host edits a key, persists the change, and controls a counter by keyboard'
   page.on('pageerror', (e) => errors.push(e.message))
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Mi escritorio' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ajustes', exact: true })).toBeVisible()
+  await expect(page.locator('header,footer,.top,.pagebar,.add')).toHaveCount(0)
   await page.screenshot({ path: info.outputPath('desktop.png') })
   await page.keyboard.press('s')
   await expect(page.getByRole('button', { name: 'Contador', exact: true })).toContainText('1')
   await page.getByRole('button', { name: 'Reiniciar Contador' }).click()
   await expect(page.getByRole('button', { name: 'Contador', exact: true })).toContainText('0')
+  await settings(page)
   await page.getByRole('button', { name: 'Editar panel' }).click()
   await page.getByRole('button', { name: 'Editar Contador' }).click()
   const dialog = page.getByRole('dialog')
@@ -23,17 +29,17 @@ test('host edits a key, persists the change, and controls a counter by keyboard'
   await expect(page.getByRole('status')).toHaveText('Panel guardado')
   await page.reload()
   await expect(page.getByRole('button', { name: 'Aplausos' })).toBeVisible()
-  await page.getByRole('button', { name: 'Vincular móvil' }).click()
-  await expect(dialog).toContainText('npm run lan')
+  await settings(page)
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Vincular móvil' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Ajustes' })).toBeFocused()
   expect(errors).toEqual([])
 })
 test('mobile layout, dialog validation and cancel', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Añadir botón' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ajustes' })).toBeVisible()
   await page.screenshot({ path: info.outputPath('mobile.png') })
+  await settings(page)
   await page.getByRole('button', { name: 'Añadir botón' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('combobox', { name: 'Buscar acciones' }).fill('url')
@@ -67,6 +73,12 @@ test('the pairing dialog renders a QR code and removes it on revocation', async 
     }),
   )
   await page.goto('/')
+  await page.route('**/api/lan', (route) =>
+    route.fulfill({
+      json: { active: ['192.168.1.11:5178'], interfaces: ['192.168.1.11'], port: 5178, devices: 0 },
+    }),
+  )
+  await settings(page, 'Red LAN')
   await page.getByRole('button', { name: 'Vincular móvil' }).click()
   const qr = page.getByRole('img', { name: 'Código de acceso 1' })
   await expect(qr).toBeVisible()
@@ -103,7 +115,7 @@ test('the panel uses the viewport in both orientations without scrolling', async
     const last = await keys.last().boundingBox()
     expect(first!.x).toBeLessThan(width * 0.05)
     expect(last!.x + last!.width).toBeGreaterThan(width * 0.95)
-    expect(last!.y + last!.height).toBeGreaterThan(height - 62)
+    expect(last!.y + last!.height).toBeGreaterThan(height - 20)
     if (width === 844 || width === 320)
       await page.screenshot({ path: info.outputPath(width + '.png') })
   }
@@ -147,7 +159,8 @@ test('a lazy WASM plugin renders a queue in isolation and routes only its comman
     })
   })
   await page.goto('/')
-  const player = page.getByRole('button', { name: 'Sonora', exact: true })
+  await settings(page, 'Plugins')
+  const player = page.getByRole('button', { name: 'Sonora · Abrir reproductor', exact: true })
   await expect(player).toBeVisible()
   expect(wasm).toHaveLength(0)
   await player.click()
@@ -183,7 +196,7 @@ test('a lazy WASM plugin renders a queue in isolation and routes only its comman
     expect.objectContaining({ command: 'sonora.add-hit', args: { ticket: 'second' } }),
   )
   await page.getByRole('button', { name: 'Atrás' }).click()
-  await expect(page.getByRole('button', { name: 'Editar panel' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ajustes' })).toBeVisible()
   expect(errors).toEqual([])
 })
 
@@ -192,6 +205,7 @@ test('reorder, create a page with a schema action and save its plugin shortcut',
 }, info) => {
   await page.goto('/')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await settings(page)
   await button('Editar panel').click()
   const tiles = page.locator('.cell')
   await tiles.first().dragTo(tiles.nth(2))
@@ -216,19 +230,21 @@ test('reorder, create a page with a schema action and save its plugin shortcut',
   await button('Guardar').click()
   await expect(page.getByRole('status')).toContainText('Panel guardado')
   await page.reload()
-  await page.getByRole('tab', { name: /Música/ }).click()
+  await settings(page)
+  await button('Ir a Música').click()
   await expect(button('Sonora · Abrir reproductor')).toBeVisible()
+  await settings(page)
   await button('Editar panel').click()
   await button('Editar Añadir a la cola').click()
   await expect(dialog.getByRole('textbox', { name: /Búsqueda/ })).toHaveValue('Solicitud de prueba')
   await page.keyboard.press('Escape')
   await button('Cancelar').click()
-  await button('Atrás').click()
+  await page.keyboard.press('Escape')
   await expect(tiles.nth(2)).toContainText('Micrófono')
   await button('Ajustes').click()
   await page.getByLabel('Idioma').selectOption('en')
   await page.keyboard.press('Escape')
-  await expect(button('Edit board')).toBeVisible()
+  await expect(button('Settings')).toBeVisible()
 })
 
 test('global search locates a saved button on another page without triggering it', async ({
@@ -239,36 +255,34 @@ test('global search locates a saved button on another page without triggering it
   page.on('request', (r) => {
     if (/api\/(run|plugin)$/.test(r.url())) calls.push(r.url())
   })
-  await page.getByRole('heading', { name: 'Mi escritorio' }).waitFor()
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).waitFor()
   await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
-  await page
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'global.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(
-        JSON.stringify({
-          title: 'Mi escritorio',
-          pads: [],
-          pages: [
-            {
-              id: 'music',
-              title: 'Música',
-              pads: [
-                {
-                  id: 'target',
-                  action: 'sonora.search-add',
-                  label: 'Añadir a la cola',
-                  value: '',
-                  config: { kind: 'song', text: 'Prueba' },
-                  color: '#ffab98',
-                },
-              ],
-            },
-          ],
-        }),
-      ),
-    })
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'global.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        title: 'Mi escritorio',
+        pads: [],
+        pages: [
+          {
+            id: 'music',
+            title: 'Música',
+            pads: [
+              {
+                id: 'target',
+                action: 'sonora.search-add',
+                label: 'Añadir a la cola',
+                value: '',
+                config: { kind: 'song', text: 'Prueba' },
+                color: '#ffab98',
+              },
+            ],
+          },
+        ],
+      }),
+    ),
+  })
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('Panel guardado')
 
@@ -287,6 +301,7 @@ test('monitor opens live host data via a second plugin and switches locale', asy
   await page.goto('/')
   await page.getByRole('button', { name: 'Ajustes' }).click()
   await page.getByLabel('Idioma').selectOption('en')
+  await page.getByRole('tab', { name: 'Plugins' }).click()
   await page.getByRole('button', { name: 'System monitor' }).click()
   const frame = page.frameLocator('iframe')
   await expect(frame.getByText('Network totals')).toBeVisible({ timeout: 15000 })
@@ -297,7 +312,7 @@ test('monitor opens live host data via a second plugin and switches locale', asy
   await page.screenshot({ path: info.outputPath('monitor.png') })
   await page.getByRole('button', { name: 'Back' }).click()
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Edit board' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible()
 })
 
 test('a legacy board imports as a draft, can be cancelled, and supports custom color tools', async ({
@@ -319,7 +334,7 @@ test('a legacy board imports as a draft, can be cancelled, and supports custom c
   await upload(pad.color)
   await expect(button('Editar Paleta')).toBeVisible()
   await button('Cancelar').click()
-  await expect(page.getByRole('heading', { name: 'Mi escritorio' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ajustes', exact: true })).toBeVisible()
   await button('Ajustes').click()
   await upload(pad.color)
   await button('Guardar').click()
@@ -333,6 +348,7 @@ test('action finder ranks aliases, tolerates typos, filters by plugin and rememb
   page,
 }, info) => {
   await page.goto('/')
+  await settings(page)
   await page.getByRole('button', { name: 'Añadir botón' }).click()
   const dialog = page.getByRole('dialog')
   const search = dialog.getByRole('combobox')
@@ -350,6 +366,7 @@ test('action finder ranks aliases, tolerates typos, filters by plugin and rememb
     'Iniciar grabación',
   )
   await page.reload()
+  await settings(page)
   await page.getByRole('button', { name: 'Añadir botón' }).click()
   await expect(page.getByRole('dialog').getByRole('option').first()).toContainText(
     'Iniciar grabación',
@@ -360,7 +377,7 @@ test('a new plugin appears at runtime without a frontend or Rust build', async (
   await page.goto('/')
   const dir = await mkdtemp('target/e2e/plugins/fixture-')
   const name = { es: 'Panel efímero', en: 'Ephemeral view' }
-  const open = () => page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+  const open = () => settings(page, 'Plugins')
   const reload = () => page.getByRole('button', { name: 'Recargar plugins' }).click()
   try {
     await writeFile(
@@ -392,6 +409,7 @@ test('a new plugin appears at runtime without a frontend or Rust build', async (
       timeout: 15000,
     })
     await page.getByRole('button', { name: 'Atrás' }).click()
+    await settings(page)
     await page.getByRole('button', { name: 'Añadir botón' }).click()
     await page.getByRole('dialog').getByRole('combobox').fill('quick score')
     await expect(page.getByRole('dialog').getByRole('option')).toContainText('Marcador rápido')
@@ -424,6 +442,7 @@ test('saved searches pass typed parameters into a plugin page without starting p
   })
   await page.goto('/')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await settings(page)
   await button('Añadir botón').click()
   await page
     .getByRole('dialog')
@@ -440,4 +459,92 @@ test('saved searches pass typed parameters into a plugin page without starting p
       args: { text: 'Nueva consulta', filter: 'song' },
     }),
   )
+})
+
+test('settings moves, remains unique across imports, and can never be edited or deleted', async ({
+  page,
+}, info) => {
+  await page.goto('/')
+  await settings(page)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.screenshot({ path: info.outputPath('settings.png') })
+  const gear = { id: 'old', action: 'settings', color: '#ffab98', value: '', label: 'Panel' }
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'old.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        title: 'Demo',
+        pads: [
+          { ...gear, id: 'counter', label: 'Score', action: 'counter' },
+          gear,
+          { ...gear, id: 'other' },
+        ],
+      }),
+    ),
+  })
+  const cells = page.locator('.cell')
+  await expect(cells).toHaveCount(2)
+  await button('Mover Ajustes').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await button('Mover Ajustes').press('Alt+ArrowLeft')
+  await expect(cells.first()).toContainText('Ajustes')
+  await button('Guardar').click()
+  await expect(button('Ajustes')).toBeVisible()
+  await page.reload()
+  await expect(cells.first()).toContainText('Ajustes')
+  await page.keyboard.press('1')
+  await button('Editar panel').click()
+  await button('Editar Score').click()
+  await expect(page.getByRole('textbox', { name: 'Nombre', exact: true })).toHaveValue('Score')
+})
+
+test('configure, move and disable LAN in settings without publishing the test host', async ({
+  page,
+}, info) => {
+  const interfaces = ['192.168.1.11', '10.0.0.8']
+  const updates: unknown[] = []
+  await page.route('**/api/lan', (route) => {
+    const body = route.request().postDataJSON()
+    if (body) updates.push(body)
+    return route.fulfill({
+      json: {
+        interfaces,
+        active: body?.enabled ? [body.address + ':' + body.port] : [],
+        port: body?.port ?? 5178,
+        devices: 0,
+      },
+    })
+  })
+  await page.goto('/')
+  await settings(page, 'Red LAN')
+  const dialog = page.getByRole('dialog')
+  const button = (name: string) => dialog.getByRole('button', { name, exact: true })
+  await button('Activar LAN').click()
+  await expect(dialog).toContainText('http://192.168.1.11:5178')
+  await page.screenshot({ path: info.outputPath('lan.png') })
+  await dialog.getByLabel('Dirección privada').selectOption(interfaces[1])
+  await dialog.getByLabel('Puerto').fill('5555')
+  await button('Aplicar cambios').click()
+  await expect(dialog).toContainText('http://10.0.0.8:5555')
+  await button('Desactivar LAN').click()
+  await expect(button('Vincular móvil')).toHaveCount(0)
+  expect(updates).toEqual([
+    { enabled: true, address: interfaces[0], port: 5178 },
+    { enabled: true, address: interfaces[1], port: 5555 },
+    { enabled: false },
+  ])
+})
+
+test('paired device gets navigation and local preferences only', async ({ page }) => {
+  await page.route('**/api/desk', async (route) => {
+    const res = await route.fetch()
+    await route.fulfill({ json: { ...(await res.json()), host: false } })
+  })
+  await page.goto('/')
+  await settings(page)
+  await expect(page.getByRole('dialog')).toContainText('Idioma')
+  await expect(page.getByRole('tab')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Editar panel' })).toHaveCount(0)
+  await expect(page.locator('input[type=file]')).toHaveCount(0)
 })

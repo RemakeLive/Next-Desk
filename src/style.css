@@ -59,55 +59,21 @@ svg {
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: env(safe-area-inset-top) max(var(--gutter), env(safe-area-inset-right))
-    env(safe-area-inset-bottom) max(var(--gutter), env(safe-area-inset-left));
+  padding: max(var(--gutter), env(safe-area-inset-top))
+    max(var(--gutter), env(safe-area-inset-right)) max(var(--gutter), env(safe-area-inset-bottom))
+    max(var(--gutter), env(safe-area-inset-left));
 }
 .top {
   min-height: clamp(56px, 7.6dvh, 76px);
   flex: none;
   padding: 0 4px;
 }
-.identity {
-  font-weight: 720;
-  font-size: 20px;
-  letter-spacing: -0.6px;
-  white-space: nowrap;
-  border-right: 1px solid var(--border);
-  padding-right: 18px;
-  margin-right: 5px;
-}
-.title-input,
-h1.ts-title {
+.title-input {
   flex: 1;
   min-width: 0;
 }
-h1.ts-title {
-  font-size: clamp(18px, 1.55vw, 25px);
-  font-weight: 580;
-  letter-spacing: -0.03em;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
 .title-input input {
   max-width: 550px;
-}
-.tools,
-.top .base-button {
-  flex: none;
-}
-.connected {
-  font-size: 14px;
-  color: #c5cad1;
-}
-.connected i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.offline i {
-  background: #fbbc8f;
 }
 .base-button,
 .icon,
@@ -161,7 +127,7 @@ h1.ts-title {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 3px 3px 7px;
+  padding: 2px;
   align-content: stretch;
 }
 .pads > * {
@@ -213,8 +179,7 @@ h1.ts-title {
   box-shadow:
     inset 0 1px 0 #ffffff19,
     inset 0 0 0 1px #ffffff08,
-    0 4px 0 1px #101115,
-    0 6px 7px #0004;
+    0 2px 2px #0004;
   color: var(--tone);
   isolation: isolate;
   padding: 26px 12px 20px;
@@ -323,15 +288,22 @@ button.pad:active,
   outline: 1px dashed #777c84;
   outline-offset: -4px;
 }
-footer {
-  flex: none;
-  min-height: 44px;
-  padding: 0 6px;
+.toast {
+  position: fixed;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: #111318ef;
+  box-shadow: 0 2px 10px #0005;
+  max-width: 92%;
+  width: max-content;
   font-size: 14px;
-  color: var(--muted);
+  pointer-events: none;
 }
-footer > div:first-child > svg {
-  color: var(--accent);
+.toast button {
+  pointer-events: auto;
 }
 .warning,
 [role='alert'],
@@ -364,12 +336,6 @@ footer > div:first-child > svg {
 .shortcut[aria-pressed='true'] .toggle::before {
   transform: translateX(12px);
   background: #19210f;
-}
-time {
-  font-variant-numeric: tabular-nums;
-  color: #d6d9de;
-  padding-left: 16px;
-  border-left: 1px solid #ffffff26;
 }
 .empty {
   max-width: 520px;
@@ -473,48 +439,13 @@ code {
   font-size: 14px;
 }
 
-@media (max-width: 850px) {
-  .connected,
-  .pair-label,
-  .remote-label {
-    display: none;
-  }
-  .tools .base-button {
-    padding: 0;
-    width: 42px;
-    gap: 0;
-  }
-}
 @media (max-width: 640px) {
-  .identity span,
-  .edit-label,
-  .indicators {
-    display: none;
-  }
-  .identity {
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
   .top {
-    gap: 8px;
+    gap: 6px;
     padding: 0 2px;
   }
-  .top .ts-button {
-    width: 42px;
-    padding: 0;
-    gap: 0;
-  }
-  .top .base-button:not(.ts-button) {
+  .top .base-button {
     padding: 0 9px;
-  }
-  .top:has(.title-input) .identity {
-    display: none;
-  }
-  footer {
-    min-height: 34px;
-    font-size: 13px;
-    padding: 0 2px;
   }
   dialog {
     padding: 18px;
@@ -522,7 +453,7 @@ code {
 }
 @media (max-width: 640px) and (orientation: portrait) {
   .pads {
-    --share: 33.3333%;
+    --share: 33.3333% !important;
     --min: 82px;
   }
   .pads .pad {
@@ -531,9 +462,6 @@ code {
   .pads .caption,
   .add {
     font-size: clamp(12px, 3.55vw, 17px);
-  }
-  .pad kbd {
-    display: none;
   }
   .pads .numeric {
     gap: 3px;
@@ -580,10 +508,6 @@ code {
   .pads .numeric {
     font-size: 20px;
   }
-  .pad kbd,
-  .indicators {
-    display: none;
-  }
   .add svg {
     width: 26px;
     height: 26px;
@@ -593,10 +517,6 @@ code {
   .edit-mark {
     top: 1px;
     right: 1px;
-  }
-  footer {
-    min-height: 28px;
-    font-size: 12px;
   }
 }
 @media (max-width: 360px) {
@@ -703,40 +623,6 @@ code {
 .base-schema-form label {
   display: block;
 }
-@media (max-width: 1000px) {
-  .connected,
-  .pair-label {
-    display: none;
-  }
-  .tools .base-button {
-    padding: 0;
-    width: 40px;
-    gap: 0;
-  }
-}
-@media (max-width: 640px) {
-  .top,
-  .tools {
-    gap: 5px;
-  }
-  .top .identity {
-    display: none;
-  }
-  .top h1 {
-    font-size: 16px;
-  }
-  .tools .icon,
-  .tools .base-button,
-  .top .ts-button {
-    width: 36px;
-    min-height: 38px;
-  }
-}
-@media (max-width: 640px) and (orientation: portrait) {
-  .pads {
-    --share: 33.3333% !important;
-  }
-}
 .base-combo-box__trigger,
 .base-spin-box {
   display: flex;
@@ -835,13 +721,4 @@ code {
 .pad.located {
   outline: 3px solid var(--accent);
   outline-offset: -3px;
-}
-@media (max-width: 380px) {
-  .top .tools {
-    gap: 3px;
-  }
-  .top .tools .icon,
-  .top .tools .base-button {
-    width: 32px;
-  }
 }

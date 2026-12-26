@@ -5,7 +5,6 @@ import { QrCode, Unplug } from '@lucide/vue'
 import { toDataURL } from 'qrcode'
 import { tr } from './registry.ts'
 import Dialog from './Dialog.vue'
-const location = window.location
 const props = defineProps<{
   now: number
   lan: boolean
@@ -75,26 +74,7 @@ onMounted(() => {
           >{{ tr('Generar otro código', 'Generate another code') }}</Button
         >
       </template>
-      <template v-else>
-        <p>
-          {{
-            tr(
-              'Para habilitar el móvil en tu red privada inicia Next Desk con --lan. Desde el código fuente, ejecuta',
-              'To enable a phone on your private network start Next Desk with --lan. From source, run',
-            )
-          }}
-        </p>
-        <code>npm run lan</code>
-        <p>
-          {{ tr('Abre', 'Open') }} <strong>{{ location.origin }}</strong>
-          {{
-            tr(
-              'en el ordenador y pulsa «Vincular móvil».',
-              'on your computer and choose Pair phone.',
-            )
-          }}
-        </p>
-      </template>
+      <p v-else>{{ tr('Activa la red LAN en Ajustes.', 'Enable LAN in Settings.') }}</p>
       <span v-if="note" role="status">{{ note }}</span>
       <Button v-if="lan" class="subtle" @click="revoke"
         ><template #icon><Unplug :size="16" /></template

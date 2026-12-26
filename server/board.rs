@@ -23,11 +23,15 @@ fn empty_config() -> serde_json::Value {
 pub struct Page {
     id: String,
     title: String,
+    #[serde(default, rename = "settingsIndex")]
+    settings_index: Option<usize>,
     pads: Vec<Pad>,
 }
 #[derive(Serialize, Deserialize, Debug)]
 pub struct Board {
     title: String,
+    #[serde(default, rename = "settingsIndex")]
+    settings_index: Option<usize>,
     pub pads: Vec<Pad>,
     #[serde(default)]
     pages: Vec<Page>,
@@ -77,6 +81,22 @@ impl Board {
     }
     pub fn validate(mut self, registry: &Registry) -> Result<Self, &'static str> {
         self.title = self.title.trim().to_owned();
+        let reserve = |pads: &mut Vec<Pad>, index: &mut Option<usize>| {
+            let legacy_settings =
+                |p: &Pad| p.action == "settings" || (p.action == "plugin" && p.value == "settings");
+            if let Some(i) = pads.iter().position(legacy_settings) {
+                *index = Some(i)
+            }
+            pads.retain(|p| !legacy_settings(p));
+            if let Some(i) = index {
+                *i = (*i).min(pads.len())
+            }
+        };
+        reserve(&mut self.pads, &mut self.settings_index);
+        for page in &mut self.pages {
+            reserve(&mut page.pads, &mut page.settings_index)
+        }
+
         if self.title.is_empty()
             || self.title.encode_utf16().count() > 48
             || self.pads.len() > 32

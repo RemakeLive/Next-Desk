@@ -8,18 +8,25 @@ Controla el sonido y la reproducción del ordenador, lleva la cuenta de eventos 
 
 ## Inicio rápido
 
-Descarga el artefacto de tu sistema de una [ejecución de CI](https://github.com/RemakeLive/Next-Desk/actions/workflows/ci.yml) que haya terminado correctamente. Descomprime el archivo y, en Linux o macOS, extrae también el archivo `tar.gz`. En macOS, el paquete universal contiene las arquitecturas Intel y Apple Silicon. Los ejecutables de CI son versiones de prueba sin firma de distribución.
+Descarga el artefacto de tu sistema de una [ejecución de CI](https://github.com/RemakeLive/Next-Desk/actions/workflows/ci.yml) que haya terminado correctamente. Descomprime el archivo y, en Linux o macOS, extrae también el archivo `tar.gz`. En Windows extrae también `next-desk.zip`. Deja la carpeta `plugins/` junto al ejecutable. En macOS, el paquete universal contiene las arquitecturas Intel y Apple Silicon. Los ejecutables de CI son versiones de prueba sin firma de distribución.
 
 Ejecuta `./next-desk` en Linux o macOS, o `./next-desk.exe` en PowerShell en Windows. Mantén la terminal abierta y visita [el panel local](http://127.0.0.1:5178). El ejecutable incluye la interfaz completa. Solo necesitas Rust y Node.js si vas a compilar el proyecto.
 
-Pulsa **Editar panel** para cambiar el título y elige un botón para configurar su nombre, color, posición y acción. Pulsa **Aplicar** en el botón y **Guardar** en el panel. Arrastra para ordenar o usa Alt y las flechas izquierda y derecha. Los atajos `1234`, `QWER` y `ASDF` activan los primeros doce botones de la página visible. Puedes desactivarlos en el pie del panel.
+La vista normal dedica toda la pantalla a la cuadrícula. Abre **Ajustes → Panel → Editar panel** para cambiar el título, las columnas y los botones. Pulsa **Aplicar** en el botón y **Guardar** en el panel. Arrastra o usa Alt y las flechas izquierda y derecha para ordenar. Cada página tiene una tecla **Ajustes** que se puede mover y nunca se elimina ni se duplica. Su posición se guarda en `settingsIndex`. Un valor nulo la mantiene al final.
 
-Con **+ Página** puedes crear pestañas. Para mover un botón entre páginas, cambia su **Ubicación**. Para navegar con la propia cuadrícula, asigna las acciones **Abrir página** y **Atrás**. En **Ajustes** puedes cambiar entre español e inglés, exportar el panel e importar un JSON de Next Desk como borrador.
+- **Panel** permite añadir botones, navegar por páginas, cambiar el idioma e importar o exportar JSON. La importación abre un borrador. Al cancelar se conserva el diseño anterior.
+- **Atajos de teclado** asigna `1234`, `QWER` y `ASDF` a las doce primeras posiciones. **Mostrar teclas** activa las etiquetas. Estas preferencias son locales a cada navegador.
+- **Buscar en el panel** o Ctrl+K (⌘K en macOS) localiza páginas y botones sin ejecutar la acción. Al añadir un botón, puedes buscar en ambos idiomas, filtrar por plugin y guardar favoritas. El buscador reconoce términos sin tildes y errores de una letra en palabras largas.
+- En edición, **+ Página** crea una página. Para mover un botón entre páginas, cambia su **Ubicación**. También puedes asignar **Abrir página** y **Atrás** a la cuadrícula.
+
+![Selector de acciones con búsqueda y favoritos](docs/picker.png)
 
 ## Plugins
 
-- **Sonora** se abre con la nota musical. Permite controlar la reproducción, ver la cola y buscar canciones, listas, álbumes o artistas. Requiere Sonora en el equipo con el protocolo 2. Puedes indicar un socket alternativo con `SONORA_SOCKET`.
-- **Monitor del sistema** se abre desde Ajustes. También hay botones individuales de CPU, memoria, disco de usuario, datos enviados y recibidos, y reloj. Los totales de red suman las interfaces del equipo, incluidas las virtuales. El espacio de disco se actualiza cada diez segundos.
+Desde **Ajustes → Plugins** puedes abrir las páginas instaladas o recargar los manifiestos. Los siete directorios que se distribuyen son `workspace`, `tools`, `audio`, `monitor`, `color`, `obs` y `sonora`. Las vistas también se pueden asignar a teclas.
+
+- **Sonora** controla la reproducción, filtra la cola y busca canciones, listas, álbumes o artistas. Elige un resultado concreto para reproducir ahora, poner a continuación o añadir a la cola. **Abrir búsqueda guardada** muestra resultados sin iniciar la reproducción. Requiere Sonora en el equipo con el protocolo 2. Puedes indicar un socket alternativo con `SONORA_SOCKET`.
+- **Monitor del sistema** muestra las métricas del equipo. También hay botones individuales de CPU, memoria, disco de usuario, datos enviados y recibidos, y reloj. Los totales de red suman las interfaces del equipo, incluidas las virtuales. El espacio de disco se actualiza cada diez segundos.
 - **OBS Studio** ofrece 14 acciones en el editor. Para habilitarlas, activa el servidor [OBS WebSocket v5](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md) y configura `NEXT_DESK_OBS_PORT` en el entorno de Next Desk antes de iniciarlo. Si OBS requiere autenticación, proporciona también `NEXT_DESK_OBS_PASSWORD`. La conexión es local y la contraseña queda fuera del tablero.
 
 **Los móviles vinculados pueden ejecutar todos los botones guardados**, incluso iniciar una transmisión si añades ese comando. Guarda un botón de Sonora con la acción **Abrir reproductor** para dar acceso a toda la página o elige un único comando para limitarlo a lo configurado.
@@ -38,12 +45,12 @@ Los contadores y temporizadores se comparten entre los dispositivos. Los enlaces
 
 ## Vincular un móvil
 
-1. Detén el servidor con Ctrl+C e inicia `./next-desk --lan` o `./next-desk.exe --lan` en Windows.
-2. Abre [Next Desk en el ordenador](http://127.0.0.1:5178) y pulsa **Vincular móvil**.
-3. Escanea el QR de la interfaz que comparte el móvil. El código caduca en 60 segundos y admite un solo uso. Genera otro para cada dispositivo.
-4. Para cerrar las sesiones y anular el QR, pulsa **Revocar accesos** en el ordenador.
+1. En [Next Desk en el ordenador](http://127.0.0.1:5178) abre **Ajustes → Red LAN**.
+2. Elige la IPv4 privada de la red que comparte el móvil y un puerto libre entre 1024 y 65535. Pulsa **Activar LAN**.
+3. Pulsa **Vincular móvil** y escanea el QR. Caduca en 60 segundos y admite un solo uso. Genera otro para cada dispositivo.
+4. **Revocar accesos** cierra las sesiones y anula la invitación. **Aplicar cambios** y **Desactivar LAN** también revocan los accesos. Si falla la apertura de un puerto nuevo, se mantiene el anterior.
 
-El servidor escucha en la interfaz local por defecto. El modo LAN añade las direcciones IPv4 privadas disponibles. La edición y la emisión de invitaciones quedan reservadas al servidor local. **Usa solo una red de confianza**. El tráfico viaja por HTTP sin cifrar. Evita exponer el puerto a Internet. Los dispositivos vinculados pueden activar botones y leer su contenido, incluido el texto para copiar. Evita guardar secretos.
+Los cambios son inmediatos y duran hasta cerrar el proceso. Al arrancar, el servidor escucha únicamente en el equipo local salvo que uses `--lan` para habilitar todas las IPv4 privadas disponibles. Solo el equipo local puede editar, cambiar la LAN y emitir invitaciones. **Usa solo una red de confianza**. El tráfico viaja por HTTP sin cifrar. Evita exponer el puerto a Internet. Los dispositivos vinculados pueden activar botones y leer su contenido, incluido el texto para copiar. Evita guardar secretos.
 
 El servidor conserva el archivo `~/.next-desk/board.json` de la versión anterior, dentro de la carpeta personal del usuario. Puedes cambiar la ruta con `NEXT_DESK_FILE` y el puerto con `PORT`. Inicia una sola instancia por archivo. Los contadores, temporizadores y accesos se pierden al reiniciar. El móvil guarda su acceso en la pestaña durante un máximo de ocho horas.
 
@@ -58,7 +65,7 @@ npm ci
 npm run package
 ```
 
-El binario con la interfaz integrada se genera en `target/release/`. Para desarrollo, `npm run dev` compila e inicia Rust y Vite en [127.0.0.1:5173](http://127.0.0.1:5173). Reinicia el comando después de cambiar el código Rust. Para usar la versión de depuración sin Vite, ejecuta `npm run build` y después `npm start` o `npm run lan`.
+El binario con la interfaz integrada y la carpeta de plugins se generan en `target/release/`. Para desarrollo, `npm run dev` compila e inicia Rust y Vite en [127.0.0.1:5173](http://127.0.0.1:5173). Reinicia el comando después de cambiar el código Rust. Para usar la versión de depuración sin Vite, ejecuta `npm run build` y después `npm start` o `npm run lan`.
 
 ### Arquitectura
 

@@ -217,3 +217,95 @@ async fn pages_and_legacy_boards() {
     .await;
     assert_eq!(result["values"]["secondary"], 1);
 }
+
+#[tokio::test]
+async fn changing_network_is_host_only_and_disconnects_previous_sessions() {
+    let temp = tempfile::tempdir().unwrap();
+    let desk = Desk::load(temp.path().join("board.json"), vec![LAN.parse().unwrap()]).unwrap();
+    let call = |addr, method, route, body, token| send(&desk, addr, method, route, body, token);
+    let code = call(LOCAL, "POST", "invite", json!({}), "").await.1;
+    let code = code["urls"][0]
+        .as_str()
+        .unwrap()
+        .split_once("#pair=")
+        .unwrap()
+        .1;
+    let auth = call(LAN, "POST", "pair", json!({"code":code}), "").await.1;
+    let token = auth["token"].as_str().unwrap();
+    assert_eq!(
+        call(LAN, "PUT", "lan", json!({"enabled":false}), token)
+            .await
+            .0,
+        403
+    );
+    assert_eq!(call(LAN, "GET", "lan", Value::Null, token).await.0, 403);
+    for ip in ["127.0.0.1", "0.0.0.0", "192.0.2.1"] {
+        assert_eq!(
+            call(
+                LOCAL,
+                "PUT",
+                "lan",
+                json!({"enabled":true,"address":ip,"port":5178}),
+                ""
+            )
+            .await
+            .0,
+            400
+        );
+    }
+    assert_eq!(call(LAN, "GET", "desk", Value::Null, token).await.0, 200);
+    let data = call(LOCAL, "PUT", "lan", json!({"enabled":false}), "")
+        .await
+        .1;
+    assert_eq!(data["active"], json!([]));
+    assert_eq!(data["devices"], 0);
+    assert_eq!(call(LAN, "GET", "desk", Value::Null, token).await.0, 403);
+    assert_eq!(call(LOCAL, "GET", "desk", Value::Null, "").await.0, 200);
+}
+
+#[tokio::test]
+async fn limiting_listeners_releases_only_removed_ports() {
+    let temp = tempfile::tempdir().unwrap();
+    let desk = Desk::load(temp.path().join("board.json"), vec![]).unwrap();
+    let mut state = desk.lock().await;
+    let mut open = || {
+        let listener = bind_lan("127.0.0.1:0".parse().unwrap()).unwrap();
+        let addr = listener.local_addr().unwrap();
+        state.attach(&desk, addr, listener);
+        addr
+    };
+    let first = open();
+    let second = open();
+    state.restrict_lan(Some(second));
+    tokio::task::yield_now().await;
+    let _first_reused = bind_lan(first).unwrap();
+    assert!(bind_lan(second).is_err());
+    assert_eq!(state.addresses, [second]);
+    state.restrict_lan(None);
+    tokio::task::yield_now().await;
+    let _second_reused = bind_lan(second).unwrap();
+    assert!(state.addresses.is_empty());
+    assert!(state.servers.is_empty());
+}
+
+#[tokio::test]
+async fn migrate_legacy_settings_to_a_single_position_on_each_page() {
+    let temp = tempfile::tempdir().unwrap();
+    let desk = Desk::load(temp.path().join("board.json"), vec![]).unwrap();
+    let key = json!({"action":"settings","id":"prefs","color":"#ffffff","label":"Preferences"});
+    let board = json!({"title":"Desk","pads":[key,key],
+        "pages":[{"id":"empty","title":"Empty","settingsIndex":57,"pads":[]}]});
+    let (status, data) = send(
+        &desk,
+        LOCAL,
+        "PUT",
+        "desk",
+        json!({"revision":0,"board":board}),
+        "",
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(data["board"]["pads"], json!([]));
+    assert_eq!(data["board"]["settingsIndex"], 0);
+    assert_eq!(data["board"]["pages"][0]["settingsIndex"], 0);
+}

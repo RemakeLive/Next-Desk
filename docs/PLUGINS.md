@@ -4,7 +4,7 @@ Un plugin puede registrar comandos para los botones, una página que sustituye a
 
 | Ejemplo | Interfaz | Límite del anfitrión |
 | --- | --- | --- |
-| [Sonora](../plugins/sonora/) | Reproductor, búsqueda, cola y seis acciones configurables. | [Adaptador de protocolo 2](../server/sonora.rs) sobre socket Unix o canal con nombre de Windows. Solo devuelve título, artistas y duración, con un máximo de 100 entradas próximas. |
+| [Sonora](../plugins/sonora/) | Reproductor, búsqueda, cola y búsquedas guardadas. | [Adaptador de protocolo 2](../server/sonora.rs) sobre socket Unix o canal con nombre de Windows. Hasta 100 entradas próximas y 40 resultados de búsqueda. El servidor conserva el enlace y acepta un identificador temporal durante un máximo de diez minutos para actuar sobre el resultado exacto. |
 | [Monitor](../plugins/monitor/) | Historial de CPU, memoria, disco, tráfico acumulado y tiempo encendido. | Una lectura interna de métricas agregadas, sin nombres de procesos ni rutas. |
 | [OBS Studio](../plugins/obs/) | Catorce comandos y campos específicos para escena y atajo. | [Cliente de OBS](../server/obs.rs) conectado a la interfaz de bucle local. Solo se aceptan los comandos de los botones guardados. |
 
@@ -12,50 +12,45 @@ Un plugin puede registrar comandos para los botones, una página que sustituye a
 
 ## Registrar una extensión
 
-Los plugins de esta versión se revisan y se empaquetan con la aplicación. El JSON de un tablero solo referencia acciones registradas. No permite cargar código Vue, rutas del sistema o direcciones de servicios arbitrarios.
+[Rust](../server/plugins.rs) descubre las carpetas de plugins junto al ejecutable. Puedes definir otra raíz mediante `NEXT_DESK_PLUGINS`. El archivo opcional `default.json` en esa raíz define la cuadrícula inicial cuando aún no existe un panel guardado. Con una raíz vacía, el panel solo contiene la tecla protegida de Ajustes. El JSON del panel guarda referencias a acciones y parámetros.
 
-1. Define `plugins/<id>/manifest.json`. La versión del contrato es 1. Cada acción usa el prefijo del plugin. Las acciones con `internal: true` solo se ofrecen a su página. Ejemplo mínimo para una página de lectura.
+1. Coloca este manifiesto en `plugins/demo/manifest.json`. Usa identificadores únicos. Una acción con `handler: "view"` abre la página del plugin con la configuración del botón. Para un paquete sin página usa `panel: false`. Las acciones con `internal: true` se reservan para llamadas desde una página.
 
 ```json
 {
-  "id": "monitor",
+  "id": "demo",
   "version": 1,
   "panel": true,
-  "title": { "es": "Monitor", "en": "Monitor" },
-  "messages": { "loading": { "es": "Cargando…", "en": "Loading…" } },
-  "fields": {},
+  "title": { "es": "Demo", "en": "Demo" },
+  "messages": {},
+  "fields": {
+    "note": {
+      "type": "string", "required": true, "maxLength": 120,
+      "title": { "es": "Texto", "en": "Text" }
+    }
+  },
   "actions": [
-    { "id": "monitor.read", "internal": true, "title": { "es": "Leer", "en": "Read" } }
+    { "id": "demo.show", "handler": "view", "fields": ["note"],
+      "title": { "es": "Mostrar nota", "en": "Show note" } }
   ]
 }
 ```
 
-2. Registra el manifiesto en [registry.ts](../src/registry.ts). Para una página, pasa un cargador de texto como segundo argumento. Para un paquete de comandos como OBS usa `panel: false` y omite el cargador.
-
-```ts
-import monitor from '../plugins/monitor/manifest.json'
-registerPlugin(monitor, async () => (await import('../plugins/monitor/Panel.vue?raw')).default)
-```
-
-3. Implementa la página como un componente Vue de archivo único. El único módulo importable es `vue`. Las clases de WindRust deben poder detectarse como cadenas literales. El anfitrión entrega dos propiedades, `messages` con las traducciones activas e `invoke` para las acciones autorizadas.
+2. Crea `plugins/demo/Panel.vue`. El único módulo importable es `vue`. Usa clases literales de WindRust. El anfitrión entrega las propiedades `messages` con traducciones, `invoke` para las operaciones permitidas, `action` con el identificador y `config` con los parámetros.
 
 ```vue
 <script setup>
-import { ref, onMounted } from 'vue'
-const props = defineProps(['invoke', 'messages'])
-const text = ref(props.messages.loading)
-onMounted(async () => {
-  const { cpu } = await props.invoke('monitor.read')
-  text.value = cpu + '%'
-})
+const props = defineProps(['config'])
 </script>
 <template>
-  <main class="flex items-center justify-center">{{ text }}</main>
+  <main class="grid h-screen place-items-center text-3xl">{{ props.config.note || 'Demo' }}</main>
 </template>
 ```
 
-4. Incluye el manifiesto en [server/plugins.rs](../server/plugins.rs). Añade un adaptador tipado a `Request`, valida los parámetros en `request` y ejecuta solo las operaciones previstas en `execute`. Prueba comandos desconocidos, argumentos manipulados, revocación y el flujo completo en Playwright.
-5. Ejecuta `npm run check`, `npm run build`, `npm test` y `npm run e2e`. Las pruebas de navegador compilan las páginas dinámicas al abrirlas.
+3. Abre **Ajustes → Plugins → Recargar plugins** en el ordenador. Rust valida manifiestos, identificadores y compatibilidad con el tablero antes de publicar el catálogo completo. Si rechaza el cambio, la sesión conserva el catálogo anterior. Corrige los archivos antes de reiniciar. El navegador compila el componente al abrirlo.
+4. En **Ajustes → Panel → Añadir botón**, busca **Mostrar nota**, escribe el texto y guarda. Para retirar un plugin elimina primero sus botones guardados, después retira la carpeta y recarga el catálogo.
+
+Puedes añadir páginas y reutilizar operaciones registradas sin recompilar Next Desk. Las capacidades nativas como audio, Sonora, OBS y lectura de métricas tienen adaptadores explícitos en Rust. Una operación nueva del sistema requiere implementar, validar y compilar su adaptador. El manifiesto no puede ejecutar comandos arbitrarios.
 
 ## Esquemas e idiomas
 
@@ -67,7 +62,7 @@ El registro de acciones genera los grupos del selector. El editor convierte la d
 
 El [compilador](../src/stage/) adapta la extracción de clases, el enlace de módulos y el trabajo en segundo plano de [Stage Engine](https://github.com/RemakeLive/stage-engine/tree/0e2be5e2668a47eb3e853eac96a07581fc6c4950/src/compiler) bajo [licencia MIT](../src/stage/LICENSE). Vize y WindRust se ejecutan en un worker del navegador cuando se abre la primera página de un plugin. Los dos archivos WASM suman aproximadamente 10,3 MB comprimidos en este build. Se cachean por URL y el resultado de compilar cada componente se conserva en memoria hasta recargar.
 
-El componente se monta en un iframe con `sandbox="allow-scripts"` y una política de contenido que bloquea conexiones de red directas. Un `MessageChannel` transmite comandos y resultados. Las credenciales del usuario quedan en el anfitrión. Este aislamiento sirve para extensiones incluidas en la distribución. La instalación de código de terceros sin revisar queda pendiente.
+El componente se monta en un iframe con `sandbox="allow-scripts"` y una política de contenido que bloquea conexiones de red directas. Un `MessageChannel` transmite comandos y resultados. Las credenciales del usuario quedan en el anfitrión. Instala únicamente código local de confianza. La recarga admite directorios locales y no verifica firmas de terceros.
 
 El equipo puede abrir páginas desde Ajustes. Para abrirlas desde un móvil vinculado hay que guardar un botón de página. Guardar la página de Sonora concede acceso a su cola, búsquedas y transporte. Un botón de comando individual solo ejecuta sus parámetros guardados. Las páginas de la cuadrícula comparten los permisos del tablero.
 

@@ -10,8 +10,23 @@ export type Pad = {
   value: string
   config?: Config
 }
-export type Page = { id: string; title: string; pads: Pad[] }
-export type Board = { title: string; pads: Pad[]; pages: Page[]; columns: number }
+type Layout = { title: string; pads: Pad[]; settingsIndex?: number | null }
+export type Page = Layout & { id: string }
+export type Board = Layout & { pages: Page[]; columns: number }
+export type Network = { interfaces: string[]; active: string[]; port: number; devices: number }
+export type NetworkUpdate = { enabled: false } | { enabled: true; address: string; port: number }
+export const settingsId = '@settings'
+export function layout(page?: Layout) {
+  const tiles = page?.pads.slice() ?? []
+  tiles.splice(page?.settingsIndex ?? tiles.length, 0, {
+    id: settingsId,
+    action: '',
+    value: '',
+    label: tr('Ajustes', 'Settings'),
+    color: '#bce889',
+  })
+  return tiles
+}
 export type Desk = {
   catalogVersion: string
   board: Board
@@ -89,7 +104,7 @@ export function validate(board: Board): Board {
   )
     throw Error(tr('Identificador de página inválido.', 'Invalid page ID.'))
   const ids = new Set<string>()
-  function page(input: Pick<Page, 'title' | 'pads'>) {
+  function page(input: Layout) {
     if (
       typeof input.title !== 'string' ||
       !input.title.trim() ||
@@ -100,9 +115,17 @@ export function validate(board: Board): Board {
       throw Error(
         tr('Revisa el nombre y la cantidad de botones.', 'Check the name and number of buttons.'),
       )
+    const isSettings = (p: Pad) => actionId(p) === 'settings'
+    const legacy = input.pads.findIndex(isSettings)
+    const pads = input.pads.filter((p) => !isSettings(p))
+    const index = legacy >= 0 ? legacy : input.settingsIndex
     return {
       title: input.title.trim(),
-      pads: input.pads.map((p) => {
+      settingsIndex:
+        index != null && Number.isInteger(index) && index >= 0
+          ? Math.min(index, pads.length)
+          : null,
+      pads: pads.map((p) => {
         if (ids.has(p.id)) throw Error(tr('Botón duplicado.', 'Duplicate button.'))
         ids.add(p.id)
         return validatePad(p, targets)

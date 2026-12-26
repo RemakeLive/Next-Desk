@@ -17,7 +17,7 @@ use std::{
 };
 use tokio::sync::Mutex;
 
-type Shared = Arc<Mutex<Desk>>;
+pub(crate) type Shared = Arc<Mutex<Desk>>;
 type Failure = (StatusCode, Json<Value>);
 type Reply = Result<Json<Value>, Failure>;
 fn fail(status: StatusCode, message: &str) -> Failure {
@@ -43,10 +43,15 @@ fn now_ms() -> u64 {
 pub struct Endpoint {
     shared: Shared,
     addr: SocketAddr,
+    epoch: u64,
 }
 impl Endpoint {
     pub fn new(shared: Shared, addr: SocketAddr) -> Self {
-        Self { shared, addr }
+        Self {
+            shared,
+            addr,
+            epoch: 0,
+        }
     }
     fn check(&self, headers: &HeaderMap) -> Result<(), Failure> {
         let host = headers
@@ -75,6 +80,8 @@ pub struct Desk {
     values: HashMap<String, u64>,
     phones: HashMap<String, Instant>,
     addresses: Vec<SocketAddr>,
+    epoch: u64,
+    servers: Vec<(SocketAddr, tokio::task::AbortHandle)>,
     invite: Option<(String, Instant)>,
     last_action: Option<Instant>,
     controls: Arc<Mutex<controls::Device>>,
@@ -92,6 +99,8 @@ impl Desk {
             values: HashMap::new(),
             phones: HashMap::new(),
             addresses,
+            epoch: 0,
+            servers: vec![],
             invite: None,
             last_action: None,
             controls: Arc::default(),
@@ -191,6 +200,9 @@ pub async fn handle(
     desk.phones.retain(|_, end| *end > now);
     let local = endpoint.addr.ip().is_loopback();
     let owner = local && !headers.contains_key("authorization");
+    if !local && (endpoint.epoch != desk.epoch || !desk.addresses.contains(&endpoint.addr)) {
+        return Err(deny());
+    }
     if !local && route == "pair" && method == Method::POST {
         if !desk
             .invite
@@ -217,6 +229,41 @@ pub async fn handle(
     }
     match (method, route.as_str()) {
         (Method::GET, "desk") => {}
+        (Method::GET, "lan") if owner => return Ok(Json(desk.network(endpoint.addr.port()))),
+        (Method::PUT, "lan") if owner => {
+            let next = match body["enabled"].as_bool() {
+                Some(false) => None,
+                Some(true) => {
+                    let ip = body["address"]
+                        .as_str()
+                        .and_then(|v| v.parse::<std::net::Ipv4Addr>().ok())
+                        .filter(|ip| interfaces().contains(ip))
+                        .ok_or_else(|| invalid("Elige una dirección privada de este equipo."))?;
+                    let port = body["port"]
+                        .as_u64()
+                        .filter(|n| (1024..=65535).contains(n))
+                        .ok_or_else(|| invalid("Puerto LAN inválido."))?
+                        as u16;
+                    let addr = SocketAddr::from((ip, port));
+                    if desk.addresses.contains(&addr) {
+                        // --lan can start several listeners. Keep the selected socket open.
+                        if desk.addresses.len() > 1 {
+                            desk.restrict_lan(Some(addr));
+                        }
+                        return Ok(Json(desk.network(endpoint.addr.port())));
+                    }
+                    let listener = bind_lan(addr)
+                        .map_err(|_| invalid("No se pudo abrir ese puerto. Elige otro."))?;
+                    Some((addr, listener))
+                }
+                _ => return Err(invalid("Configuración LAN inválida.")),
+            };
+            desk.restrict_lan(None);
+            if let Some((addr, listener)) = next {
+                desk.attach(&endpoint.shared, addr, listener);
+            }
+            return Ok(Json(desk.network(endpoint.addr.port())));
+        }
         (Method::GET, "catalog") => {
             return Ok(Json(
                 json!({"version":desk.catalog_version,"plugins":desk.catalog.manifests}),
@@ -371,6 +418,71 @@ pub async fn handle(
         }
     }
     Ok(snapshot)
+}
+
+fn interfaces() -> Vec<std::net::Ipv4Addr> {
+    let mut ips: Vec<_> = if_addrs::get_if_addrs()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|iface| match iface.ip() {
+            std::net::IpAddr::V4(ip) if ip.is_private() => Some(ip),
+            _ => None,
+        })
+        .collect();
+    ips.sort_unstable();
+    ips.dedup();
+    ips
+}
+fn bind_lan(addr: SocketAddr) -> io::Result<tokio::net::TcpListener> {
+    let listener = std::net::TcpListener::bind(addr)?;
+    listener.set_nonblocking(true)?;
+    tokio::net::TcpListener::from_std(listener)
+}
+pub async fn start_lan(shared: &Shared, port: u16) {
+    let mut desk = shared.lock().await;
+    for ip in interfaces() {
+        let addr = SocketAddr::from((ip, port));
+        match bind_lan(addr) {
+            Ok(listener) => desk.attach(shared, addr, listener),
+            Err(e) => eprintln!("No se pudo abrir {addr}: {e}"),
+        }
+    }
+}
+impl Desk {
+    fn network(&self, local_port: u16) -> Value {
+        json!({"interfaces":interfaces(),"active":self.addresses,"port":self.addresses.first().map(|a|a.port()).unwrap_or(local_port),"devices":self.phones.len()})
+    }
+    fn attach(&mut self, shared: &Shared, addr: SocketAddr, listener: tokio::net::TcpListener) {
+        let endpoint = Endpoint {
+            shared: shared.clone(),
+            addr,
+            epoch: self.epoch,
+        };
+        let app = crate::router(endpoint);
+        let server = tokio::spawn(async move {
+            if let Err(e) = axum::serve(listener, app).await {
+                eprintln!("{addr}: {e}")
+            }
+        });
+        self.servers.push((addr, server.abort_handle()));
+        self.addresses.push(addr)
+    }
+    fn restrict_lan(&mut self, keep: Option<SocketAddr>) {
+        // A new bind always advances the epoch, including when reusing an old address.
+        if keep.is_none() {
+            self.epoch = self.epoch.wrapping_add(1);
+        }
+        self.phones.clear();
+        self.invite = None;
+        self.addresses.retain(|addr| Some(*addr) == keep);
+        self.servers.retain(|(addr, server)| {
+            if Some(*addr) == keep {
+                return true;
+            }
+            server.abort();
+            false
+        });
+    }
 }
 #[cfg(test)]
 mod tests;

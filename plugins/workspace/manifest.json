@@ -78,20 +78,6 @@
         "es": "Reserva un espacio en la cuadrícula",
         "en": "Reserve space in the grid"
       }
-    },
-    {
-      "id": "settings",
-      "handler": "settings",
-      "title": {
-        "es": "Abrir ajustes",
-        "en": "Open settings"
-      },
-      "icon": "Settings",
-      "keywords": "idioma configurar config language importar exportar",
-      "description": {
-        "es": "Abre las preferencias del dispositivo",
-        "en": "Open device preferences"
-      }
     }
   ],
   "messages": {}

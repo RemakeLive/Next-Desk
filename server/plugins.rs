@@ -89,7 +89,7 @@ impl Registry {
         {
             return Err(INVALID);
         }
-        if id == "plugin" || m.get("shortcut").is_some_and(|v| !text(v)) {
+        if matches!(id, "plugin" | "settings") || m.get("shortcut").is_some_and(|v| !text(v)) {
             return Err(INVALID);
         }
         let fields = m["fields"].as_object().ok_or(INVALID)?;
@@ -115,7 +115,7 @@ impl Registry {
         }
         for (index, a) in m["actions"].as_array().ok_or(INVALID)?.iter().enumerate() {
             let key = a["id"].as_str().ok_or(INVALID)?;
-            if key == "plugin"
+            if matches!(key, "plugin" | "settings")
                 || !key.split('.').all(valid_id)
                 || !text(&a["title"])
                 || self.panels.contains_key(key)
@@ -154,7 +154,6 @@ impl Registry {
                         | "page"
                         | "back"
                         | "reload"
-                        | "settings"
                         | "clock"
                         | "counter"
                         | "fullscreen"

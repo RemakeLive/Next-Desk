@@ -1,10 +1,10 @@
 # De WebDeck a Next Desk
 
-La referencia son los **63 comandos** de [commands.json de WebDeck](https://github.com/Lenochxd/WebDeck/blob/e6820b16a3d3157382eafa3e85ee98b14582faf7/webdeck/commands.json). La tabla cuenta las entradas del catálogo original. Next Desk agrupa algunas operaciones y divide otras en varios botones. Sus 46 opciones incluyen funciones nuevas, por lo que dividir 46 entre 63 daría una medida engañosa de la cobertura.
+La referencia son los **63 comandos** de [commands.json de WebDeck](https://github.com/Lenochxd/WebDeck/blob/e6820b16a3d3157382eafa3e85ee98b14582faf7/webdeck/commands.json). La tabla cuenta las entradas del catálogo original. Next Desk agrupa algunas operaciones y divide otras en varios botones. Las acciones disponibles dependen de los plugins instalados e incluyen funciones nuevas. El número total de botones no mide la cobertura.
 
 | Grupo original | Entradas | Qué se puede hacer en Next Desk | Diferencias y pendientes |
 | --- | ---: | --- | --- |
-| WebDeck | 4 | Pantalla completa, recarga, abrir página y abrir ajustes. Hay pestañas, navegación atrás y un editor local. | Las carpetas se representan mediante enlaces a páginas. No se importa la configuración de WebDeck. |
+| WebDeck | 4 | Pantalla completa, recarga, abrir página y abrir ajustes. Hay pestañas de edición, navegación atrás y una tecla Ajustes protegida en cada página. | Las carpetas se representan mediante enlaces a páginas. No se importa la configuración de WebDeck. |
 | Indicadores | 5 | CPU, memoria, disco de la carpeta de usuario y tráfico acumulado en botones o en la página del monitor. Incluye historial de CPU y tiempo encendido. | GPU, selección de otra unidad y selección de unidades de medida por botón. |
 | Sistema | 17 | Volumen general, silencio, anterior, siguiente, reproducir o pausar y enlaces HTTP(S). | El enlace se abre en el dispositivo que lo pulsa. Faltan volumen por aplicación, apertura de programas y directorios, bloqueo, apagado, reinicio, suspensión, hibernación, salvapantallas, reinicio de Explorer, cierre forzado, terminar o reiniciar procesos, Python y batch. |
 | Texto | 9 | Copiar texto configurado al portapapeles del navegador si tiene permiso. | Sigue pendiente el control del teclado y portapapeles del anfitrión, incluida la selección, escritura con o sin Enter, pegado, corte, historial, limpieza y reconocimiento de voz. |
@@ -18,7 +18,7 @@ La referencia son los **63 comandos** de [commands.json de WebDeck](https://gith
 - La cuadrícula admite 16 páginas, hasta 32 botones por página y de dos a ocho columnas de escritorio. Permite huecos, símbolos, duplicación, orden por arrastre o teclado y traslado entre páginas. La portada ocupa la primera posición.
 - Los botones de reloj, contador y temporizador conviven con acciones nativas. Los nombres que escribe el usuario se conservan al cambiar el idioma.
 - Una copia JSON de Next Desk se abre como borrador. Se admiten paneles anteriores con solo `title` y `pads`. Quedan pendientes perfiles simultáneos, historial de versiones, fondos e imágenes subidas por el usuario.
-- Los [plugins incluidos](PLUGINS.md) pueden registrar comandos, esquemas, traducciones y una página Vue. La instalación en caliente, el gestor de actualizaciones y las dependencias entre plugins siguen pendientes.
+- Los [plugins incluidos](PLUGINS.md) pueden registrar comandos, esquemas, traducciones y una página Vue. El anfitrión admite recarga en caliente de directorios de confianza. El gestor de actualizaciones y las dependencias entre plugins siguen pendientes.
 
 ## Otras funciones de la variante v2
 

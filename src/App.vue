@@ -2,30 +2,23 @@
 import { ref, computed, defineAsyncComponent, watch, nextTick } from 'vue'
 import { Button, TextField } from '@remakelive/ui'
 import {
-  Search,
+  Move,
   Settings as Gear,
   ArrowLeft,
   ArrowRight,
   Trash2,
   Pencil,
   Plus,
-  Keyboard,
-  Smartphone,
   Check,
   RotateCcw,
-  MousePointerClick,
-  WifiOff,
   Hourglass,
   Monitor,
-  Radio,
-  Activity,
 } from '@lucide/vue'
 import { useDesk } from './useDesk.ts'
-import { keys, actionId, capacity, type Pad, type Board } from './deck.ts'
+import { settingsId, keys, actionId, capacity, type Pad, type Board } from './deck.ts'
 import PadFace from './PadFace.vue'
 import { Tabs } from '@remakelive/ui/advanced'
-import { tr, title, handler, extensions, catalog, language } from './registry.ts'
-import { iconFor } from './icons.ts'
+import { tr, title, handler, catalog } from './registry.ts'
 import { useReorder } from './reorder.ts'
 import Settings from './Settings.vue'
 const ActionPicker = defineAsyncComponent(() => import('./ActionPicker.vue'))
@@ -42,6 +35,8 @@ const {
   view,
   invoke,
   reloadPlugins,
+  network,
+  tiles,
   draft,
   editing,
   working,
@@ -60,12 +55,21 @@ const {
   toggleShortcuts,
 } = useDesk()
 const index = ref(0)
-const timeFormat = new Intl.DateTimeFormat('es', {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
+const badges = ref(localStorage.getItem('badges') === 'on')
+watch(badges, (value) => localStorage.setItem('badges', value ? 'on' : 'off'))
+watch(feedback, (message, _, cleanup) => {
+  if (!message) return
+  const timer = setTimeout(() => (feedback.value = ''), 2500)
+  cleanup(() => clearTimeout(timer))
 })
-const time = computed(() => timeFormat.format(now.value))
+function beginEdit() {
+  modal.value = null
+  edit()
+}
+function go(id: string) {
+  modal.value = null
+  navigate(id)
+}
 function openPad(i: number) {
   if (!editing.value) edit()
   index.value = i
@@ -78,8 +82,16 @@ const tabs = computed(() => [
 const removing = ref(false)
 watch([pageId, editing], () => (removing.value = false))
 const { target, start, down, over, finish, click, move } = useReorder(
-  computed(() => current.value?.pads ?? []),
+  tiles,
   () => editing.value && !working.value,
+  (next) => {
+    const page = current.value
+    if (!page) return
+    const position = next.findIndex((pad) => pad.id === settingsId)
+    next.splice(position, 1)
+    page.settingsIndex = position === next.length ? null : position
+    page.pads = next
+  },
 )
 function apply(pads: Pad[], transfer?: { id: string; pad: Pad }) {
   if (!draft.value || !current.value) return
@@ -140,9 +152,15 @@ function restore(b: Board) {
   pageId.value = 'home'
   modal.value = null
 }
-function open(i: number) {
+function press(pad: Pad) {
+  if (!editing.value) return run(pad)
   if (working.value) return
-  openPad(i)
+  if (pad.id === settingsId) {
+    feedback.value = tr('Arrastra Ajustes para moverlo', 'Drag Settings to move it')
+    return
+  }
+  const i = current.value?.pads.findIndex((item) => item.id === pad.id) ?? -1
+  if (i >= 0) openPad(i)
 }
 const highlighted = ref('')
 let highlightTimeout: ReturnType<typeof setTimeout>
@@ -163,6 +181,7 @@ function isDisplay(pad: Pad) {
   return handler(pad).startsWith('metric.') || ['clock', 'blank'].includes(handler(pad))
 }
 function label(pad: Pad) {
+  if (pad.id === settingsId && editing.value) return tr('Mover Ajustes', 'Move Settings')
   if (editing.value) return tr('Editar ', 'Edit ') + pad.label
   if (handler(pad) === 'timer' && (desk.value?.values[pad.id] ?? 0) > now.value)
     return tr('Detener ', 'Stop ') + pad.label
@@ -181,76 +200,15 @@ function label(pad: Pad) {
     @back="back"
   />
   <main v-else-if="board && desk && current" class="workspace">
-    <header class="top flex items-center gap-3">
-      <button
-        v-if="pageId !== 'home' && !editing"
-        class="icon"
-        :aria-label="tr('Atrás', 'Back')"
-        @click="back"
-      >
-        <ArrowLeft :size="19" />
-      </button>
-      <div v-else class="identity flex items-center gap-2">
-        <img src="/icon.svg" width="25" height="25" alt="Next Desk" /><span>Next Desk</span>
-      </div>
-      <div v-if="draft" class="title-input">
+    <div v-if="draft" class="top flex items-center gap-3">
+      <div class="title-input">
         <TextField
           v-model="current.title"
           maxlength="48"
           :aria-label="tr('Nombre del panel', 'Board name')"
         />
       </div>
-      <h1 v-else class="ts-title" :title="current.title">{{ current.title }}</h1>
-      <div v-if="!editing" class="tools flex items-center gap-3">
-        <span class="connected inline-flex items-center gap-2" :class="{ offline }"
-          ><i></i
-          >{{
-            offline
-              ? tr('Sin conexión', 'Offline')
-              : desk.host
-                ? tr('Equipo local', 'Local')
-                : tr('Móvil vinculado', 'Paired')
-          }}</span
-        >
-        <button
-          class="icon"
-          aria-keyshortcuts="Control+k Meta+k"
-          :title="tr('Buscar en el panel', 'Search board') + ' (Ctrl+K)'"
-          :aria-label="tr('Buscar en el panel', 'Search board')"
-          @click="modal = 'find'"
-        >
-          <Search :size="18" />
-        </button>
-        <template v-if="desk.host">
-          <button
-            v-for="plugin of [...extensions.values()].filter((p) => p.shortcut)"
-            :key="plugin.id"
-            class="icon"
-            :aria-label="plugin.shortcut?.[language]"
-            :title="plugin.shortcut?.[language]"
-            @click="view = { name: plugin.id }"
-          >
-            <component :is="iconFor(plugin.icon)" :size="18" /></button
-        ></template>
-        <button
-          class="icon"
-          :aria-label="tr('Ajustes', 'Settings')"
-          :title="tr('Ajustes', 'Settings')"
-          @click="modal = 'settings'"
-        >
-          <Gear :size="18" />
-        </button>
-        <Button
-          v-if="desk.host"
-          class="subtle"
-          :aria-label="tr('Vincular móvil', 'Pair phone')"
-          @click="modal = 'pair'"
-        >
-          <template #icon><Smartphone :size="17" /></template
-          ><span class="pair-label">{{ tr('Vincular móvil', 'Pair phone') }}</span>
-        </Button>
-      </div>
-      <div v-if="editing" class="flex items-center gap-2">
+      <div class="flex items-center gap-2">
         <Button class="subtle" :disabled="working" @click="cancel">{{
           tr('Cancelar', 'Cancel')
         }}</Button>
@@ -258,22 +216,8 @@ function label(pad: Pad) {
           ><template #icon><Check :size="18" /></template>{{ tr('Guardar', 'Save') }}</Button
         >
       </div>
-      <Button
-        v-else-if="desk.host"
-        class="primary ts-button"
-        :aria-label="tr('Editar panel', 'Edit board')"
-        :disabled="working || offline"
-        @click="edit"
-        ><template #icon><Pencil :size="16" /></template
-        ><span class="edit-label">{{ tr('Editar panel', 'Edit board') }}</span></Button
-      >
-      <span v-else class="inline-flex gap-2 items-center"
-        ><Radio :size="16" /><span class="remote-label">{{
-          tr('Control remoto', 'Remote control')
-        }}</span></span
-      >
-    </header>
-    <div v-if="editing || tabs.length > 1" class="pagebar flex items-center gap-2">
+    </div>
+    <div v-if="editing" class="pagebar flex items-center gap-2">
       <Tabs
         v-if="tabs.length > 1"
         :model-value="pageId"
@@ -327,7 +271,7 @@ function label(pad: Pad) {
         @click.capture="click"
       >
         <div
-          v-for="(pad, i) in current.pads"
+          v-for="(pad, i) in tiles"
           :key="pad.id"
           class="cell relative"
           :data-index="i"
@@ -354,13 +298,27 @@ function label(pad: Pad) {
             }"
             :style="{ '--tone': pad.color }"
             :aria-label="label(pad)"
-            :title="editing ? tr('Editar botón', 'Edit button') : title(actionId(pad))"
+            :title="
+              pad.id === settingsId
+                ? label(pad)
+                : editing
+                  ? tr('Editar botón', 'Edit button')
+                  : title(actionId(pad))
+            "
             :aria-keyshortcuts="shortcuts ? keys[i] : undefined"
-            @click="editing ? open(i) : run(pad)"
+            @click="press(pad)"
           >
-            <kbd v-if="shortcuts && !editing && keys[i] && !isDisplay(pad)">{{ keys[i] }}</kbd>
-            <Pencil v-if="editing" class="edit-mark" :size="15" />
-            <PadFace :pad="pad" :now="now" :value="desk.values[pad.id]" />
+            <kbd v-if="shortcuts && badges && !editing && keys[i] && !isDisplay(pad)">{{
+              keys[i]
+            }}</kbd>
+            <template v-if="pad.id === settingsId">
+              <Move v-if="editing" class="edit-mark" :size="15" />
+              <span class="symbol"><Gear /></span><span class="caption">{{ pad.label }}</span>
+            </template>
+            <template v-else>
+              <Pencil v-if="editing" class="edit-mark" :size="15" />
+              <PadFace :pad="pad" :now="now" :value="desk.values[pad.id]" />
+            </template>
           </button>
           <button
             v-if="!editing && handler(pad) === 'counter' && desk.values[pad.id]"
@@ -372,42 +330,17 @@ function label(pad: Pad) {
           </button>
         </div>
         <button
-          v-if="
-            desk.host &&
-            catalog.size &&
-            current.pads.length < capacity &&
-            (editing || current.pads.length < 12)
-          "
+          v-if="editing && desk.host && catalog.size && current.pads.length < capacity"
           class="add inline-flex flex-col items-center justify-center gap-3"
-          @click="open(current.pads.length)"
+          @click="openPad(current.pads.length)"
         >
           <Plus :size="26" /> {{ tr('Añadir botón', 'Add button') }}
         </button>
       </section>
-      <footer class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2" :class="{ warning: error }" role="status">
-          <WifiOff v-if="offline" :size="17" /><MousePointerClick
-            v-else-if="editing"
-            :size="17"
-          /><Activity v-else :size="18" />
-          <span>{{
-            error ||
-            (editing
-              ? tr('Arrastra para ordenar o pulsa para editar', 'Drag to reorder or tap to edit')
-              : feedback || tr('Panel listo', 'Ready'))
-          }}</span>
-        </div>
-        <div class="indicators flex items-center gap-4">
-          <button
-            class="shortcut inline-flex items-center gap-2"
-            :aria-pressed="shortcuts"
-            @click="toggleShortcuts"
-          >
-            <Keyboard :size="17" />{{ tr('Atajos', 'Shortcuts') }}<span class="toggle"></span>
-          </button>
-          <time>{{ time }}</time>
-        </div>
-      </footer>
+      <div v-if="error || feedback" class="toast" :class="{ warning: error }" role="status">
+        <button v-if="error" @click="error = ''">{{ error }} ×</button>
+        <template v-else>{{ feedback }}</template>
+      </div>
     </div>
     <ActionPicker v-if="modal === 'find'" :board="board" @select="locate" @close="modal = null" />
     <PadEditor
@@ -424,6 +357,20 @@ function label(pad: Pad) {
       v-if="modal === 'settings'"
       :board="board"
       :host="desk.host"
+      :network="network"
+      :devices="desk.devices"
+      :tabs="tabs"
+      :page="pageId"
+      :disabled="working || offline"
+      :shortcuts="shortcuts"
+      :badges="badges"
+      @badges="badges = !badges"
+      @toggle="toggleShortcuts"
+      @edit="beginEdit"
+      @add="openPad(current.pads.length)"
+      @find="modal = 'find'"
+      @pair="modal = 'pair'"
+      @navigate="go"
       @close="modal = null"
       @restore="restore"
       @launch="

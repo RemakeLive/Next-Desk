@@ -16,11 +16,7 @@ use axum::{
     routing::any,
 };
 use rust_embed::RustEmbed;
-use std::{
-    env, io,
-    net::{Ipv4Addr, SocketAddr},
-    path::PathBuf,
-};
+use std::{env, io, net::Ipv4Addr, path::PathBuf};
 use tokio::net::TcpListener;
 
 #[derive(RustEmbed)]
@@ -90,24 +86,6 @@ fn router(state: api::Endpoint) -> Router {
         .with_state(state)
 }
 
-async fn lan_listeners(port: u16) -> io::Result<Vec<(SocketAddr, TcpListener)>> {
-    let mut listeners = vec![];
-    for iface in if_addrs::get_if_addrs()? {
-        if let std::net::IpAddr::V4(ip) = iface.ip()
-            && ip.is_private()
-        {
-            let addr = SocketAddr::from((ip, port));
-            match TcpListener::bind(addr).await {
-                Ok(listener) => listeners.push((addr, listener)),
-                Err(e) => eprintln!("No se pudo abrir {addr}: {e}"),
-            }
-        }
-    }
-    if listeners.is_empty() {
-        eprintln!("Sin interfaces privadas disponibles. Acceso solo local.")
-    }
-    Ok(listeners)
-}
 #[tokio::main]
 async fn main() -> io::Result<()> {
     let lan = env::args().any(|arg| arg == "--lan");
@@ -123,21 +101,9 @@ async fn main() -> io::Result<()> {
     };
     let local = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
     let address = local.local_addr()?;
-    let listeners = if lan {
-        lan_listeners(address.port()).await?
-    } else {
-        vec![]
-    };
-    let shared = api::Desk::load(file, listeners.iter().map(|(addr, _)| *addr).collect())?;
-    // Each interface has its own router. The Host header cannot switch a LAN
-    // connection to the privileged loopback endpoint.
-    for (addr, listener) in listeners {
-        let app = router(api::Endpoint::new(shared.clone(), addr));
-        tokio::spawn(async move {
-            if let Err(e) = axum::serve(listener, app).await {
-                eprintln!("{addr}: {e}")
-            }
-        });
+    let shared = api::Desk::load(file, vec![])?;
+    if lan {
+        api::start_lan(&shared, address.port()).await;
     }
     println!("Next Desk · http://{address}");
     remakelive_host::http::serve(local, router(api::Endpoint::new(shared, address)), async {

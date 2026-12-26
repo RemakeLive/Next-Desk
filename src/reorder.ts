@@ -1,6 +1,10 @@
 import { ref, type ComputedRef } from 'vue'
 import type { Pad } from './deck.ts'
-export function useReorder(pads: ComputedRef<Pad[]>, enabled: () => boolean) {
+export function useReorder(
+  pads: ComputedRef<Pad[]>,
+  enabled: () => boolean,
+  commit: (next: Pad[]) => void,
+) {
   const start = ref(-1),
     target = ref(-1)
   let pointer = -1,
@@ -9,8 +13,10 @@ export function useReorder(pads: ComputedRef<Pad[]>, enabled: () => boolean) {
     dragged = false
   function move(from: number, to: number) {
     if (!enabled() || to < 0 || to >= pads.value.length || from === to || from < 0) return
-    const [item] = pads.value.splice(from, 1)
-    pads.value.splice(to, 0, item)
+    const next = pads.value.slice()
+    const [item] = next.splice(from, 1)
+    next.splice(to, 0, item)
+    commit(next)
   }
   function down(e: PointerEvent, i: number) {
     if (!enabled() || !e.isPrimary || e.button !== 0) return

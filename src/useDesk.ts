@@ -1,6 +1,16 @@
 import { catalog, tr, handler, install, type RemoteCatalog } from './registry.ts'
 import { computed, watch, onMounted, onUnmounted, ref } from 'vue'
-import { keys, validate, type Board, type Desk, type Pad } from './deck.ts'
+import {
+  layout,
+  settingsId,
+  keys,
+  validate,
+  type Network,
+  type NetworkUpdate,
+  type Board,
+  type Desk,
+  type Pad,
+} from './deck.ts'
 
 export function useDesk() {
   const desk = ref<Desk>()
@@ -21,6 +31,7 @@ export function useDesk() {
   const current = computed(
     () => board.value?.pages.find((p) => p.id === pageId.value) ?? board.value,
   )
+  const tiles = computed(() => layout(current.value))
   const view = ref<{ name: string; id?: string; action?: string; config?: Pad['config'] }>()
   function navigate(id: string) {
     if (id === pageId.value) return
@@ -110,6 +121,15 @@ export function useDesk() {
       catalogVersion = data.version
     }
   }
+  async function network(body?: NetworkUpdate) {
+    if (body) generation++
+    const info = await api<Network>('lan', body, body ? 'PUT' : 'GET')
+    if (desk.value) {
+      desk.value.lan = info.active.length > 0
+      desk.value.devices = info.devices
+    }
+    return info
+  }
   async function reloadPlugins() {
     generation++
     const data = await api<Desk>('reload', {})
@@ -194,6 +214,10 @@ export function useDesk() {
     if (!desk.value || working.value || editing.value || modal.value) return
     error.value = ''
     feedback.value = ''
+    if (pad.id === settingsId) {
+      modal.value = 'settings'
+      return
+    }
     working.value = true
     generation++
     active.value = pad.id
@@ -202,9 +226,6 @@ export function useDesk() {
       const effect = handler(pad)
       if (!effect || effect.startsWith('metric.')) return
       switch (effect) {
-        case 'settings':
-          modal.value = effect
-          return
         case 'page':
           navigate(pad.value)
           return
@@ -297,7 +318,7 @@ export function useDesk() {
       back()
       return
     }
-    const pad = current.value?.pads[keys.indexOf(event.key.toUpperCase())]
+    const pad = tiles.value[keys.indexOf(event.key.toUpperCase())]
     if (pad) {
       event.preventDefault()
       void run(pad)
@@ -323,6 +344,8 @@ export function useDesk() {
     view,
     invoke,
     reloadPlugins,
+    network,
+    tiles,
     board,
     draft,
     editing,
