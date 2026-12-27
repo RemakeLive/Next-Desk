@@ -1363,7 +1363,7 @@ test('agent CLI validates, updates and invokes a temporary board and rejects sta
   const cli = async (...args: string[]) =>
     JSON.parse(
       (
-        await promisify(execFile)(process.execPath, ['scripts/desk.mjs', ...args], {
+        await promisify(execFile)(process.execPath, ['target/e2e/desk.mjs', ...args], {
           env: { ...process.env, NEXT_DESK_PORT: new URL(baseURL!).port },
         })
       ).stdout,

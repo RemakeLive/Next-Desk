@@ -1,4 +1,4 @@
-import { chromium } from '@playwright/test'
+import { chromium, expect } from '@playwright/test'
 import assert from 'node:assert/strict'
 import { languages, prefix } from '../handbook/languages.mjs'
 
@@ -36,7 +36,7 @@ try {
         await frame.locator('#tile-counter').waitFor()
         if (!slug) {
           await frame.locator('#tile-counter').click()
-          assert.match(await frame.locator('#tile-counter').innerText(), /1/)
+          await expect(frame.locator('#tile-counter')).toContainText(/1/)
           const widths = await frame
             .locator('.cell')
             .evaluateAll((cells) => cells.map((c) => c.clientWidth))
