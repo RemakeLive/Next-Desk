@@ -225,7 +225,11 @@ test('reorder, create a page with a schema action and save its plugin shortcut',
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('combobox', { name: 'Buscar acciones' }).fill('sonora anadir')
   await dialog.getByRole('option', { name: /Añadir a la cola/ }).click()
+  await page.route('**/api/plugin', (route) =>
+    route.fulfill({ json: [{ title: 'Ejemplo', artist: 'Estudio', kind: 'song' }] }),
+  )
   await dialog.getByRole('combobox', { name: /Búsqueda/ }).fill('Solicitud de prueba')
+  await expect(dialog.getByRole('option', { name: /Ejemplo/ })).toBeVisible()
   await expect(dialog.locator('.base-schema-form')).toContainText('Canción')
   await expect(dialog.getByRole('spinbutton')).toHaveCount(0)
   await dialog.getByRole('checkbox').check()

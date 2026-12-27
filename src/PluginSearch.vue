@@ -72,13 +72,45 @@ watch([expanded, text, () => props.filter, retry], ([open, q, kind], _, cleanup)
     clearTimeout(timer)
   })
 })
+const container = ref<HTMLElement>()
+// A pointer moves focus before click. Keep the dialog geometry stable until
+// the destination (checkbox, Apply, etc.) has received its activation.
+let pointerDown = false
+watch(expanded, (open, _, cleanup) => {
+  if (!open) return
+  const controller = new AbortController()
+  const options = { capture: true, signal: controller.signal }
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      pointerDown = true
+    },
+    options,
+  )
+  const release = () => {
+    pointerDown = false
+  }
+  document.addEventListener('pointerup', release, options)
+  document.addEventListener('pointercancel', release, options)
+  document.addEventListener(
+    'click',
+    (event) => {
+      if (!container.value?.contains(event.target as Node)) shown.value = false
+    },
+    options,
+  )
+  cleanup(() => {
+    release()
+    controller.abort()
+  })
+})
 function leave(e: FocusEvent) {
-  if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null))
+  if (!pointerDown && !container.value?.contains(e.relatedTarget as Node | null))
     shown.value = false
 }
 </script>
 <template>
-  <div class="app-combo" @focusout="leave">
+  <div ref="container" class="app-combo" @focusout="leave">
     <span>{{ label }}</span>
     <SearchBox
       ref="box"
@@ -135,6 +167,18 @@ function leave(e: FocusEvent) {
   </div>
 </template>
 <style>
+.plugin-hits {
+  height: clamp(114px, 21dvh, 192px);
+  overflow: auto;
+}
+.plugin-hits .app-results {
+  max-height: 100%;
+}
+.plugin-hits > small {
+  text-align: center;
+  margin-top: 1em;
+}
+
 .compact-field .plugin-hits .app-results button {
   display: grid;
   gap: 1px;
