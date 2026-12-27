@@ -1381,7 +1381,10 @@ test('agent CLI validates, updates and invokes a temporary board and rejects sta
   await cli('apply', path)
   expect((await cli('export')).board.title).toBe('Edited')
   await expect(cli('apply', path)).rejects.toThrow('Stale snapshot')
-  expect((await cli('run', 'counter')).value).toBe(1)
+  // Saving a layout preserves the values of unchanged buttons across test runs.
+  const before = (await cli('status')).values.counter ?? 0
+  expect((await cli('run', 'counter')).value).toBe(before + 1)
+  expect((await cli('status')).values.counter).toBe(before + 1)
   current.revision++
   current.board.columns = 100
   await writeFile(path, JSON.stringify(current))
