@@ -11,7 +11,7 @@ Un plugin puede registrar comandos para los botones, una página que sustituye a
 | [Monitor](../../plugins/monitor/) | Historial de CPU, memoria, disco, tráfico acumulado y tiempo encendido. | Una lectura interna de métricas agregadas, sin nombres de procesos ni rutas. |
 | [OBS Studio](../../plugins/obs/) | Catorce comandos y campos específicos para escena y atajo. | [Cliente de OBS](../../server/obs.rs) conectado a la interfaz de bucle local. Solo se aceptan los comandos de los botones guardados. |
 
-![Página de Sonora con una cola simulada](../sonora.png)
+[Página de Sonora con una cola simulada](https://remakelive.github.io/Next-Desk/es/demo.html?scene=sonora)
 
 ## Instalación desde el navegador
 
@@ -81,6 +81,8 @@ El campo `widget` permite elegir un control compacto. Usa `shortcut` para una co
 
 Los paneles reciben `theme` y las variables CSS `--accent`, `--surface`, `--background`, `--radius` y `--gap`. Proporciona valores de respaldo para el tema original. Por ejemplo, usa `color: var(--accent, #c0f388)`.
 
+El campo de Sonora declara `"suggestions": "sonora.search"`. Rust exige una búsqueda interna de solo lectura del mismo plugin. El editor envía `text` y el filtro opcional `filter`. Guarda la consulta y descarta el identificador temporal.
+
 Usa `"widget": "search"` para un campo de texto con dictado. Añade `"voiceSearch": true` al manifiesto de una pantalla para mostrar el micrófono del anfitrión. Observa `props.dictation?.value` para recibir `{ text }` o `{ focus: true }` y enfocar la entrada manual. El iframe no recibe audio. Marca los controles horizontales propios con `data-no-swipe` para excluirlos del gesto de volver.
 
 ## Compilación y permisos
@@ -95,6 +97,6 @@ El adaptador de Sonora procede del [ejemplo de TikTools](https://github.com/Rema
 
 ### Serein
 
-![Pantalla de Serein con datos de llamada simulados](../serein.png)
+[Pantalla de Serein con datos de llamada simulados](https://remakelive.github.io/Next-Desk/es/demo.html?scene=serein)
 
 El [menú de Serein](https://github.com/ViceVerse-cz/Serein/blob/cba7149f9544499ae88182176337b048e37767ec/crates/platform/src/tray.rs) agrupa dos casillas de voz y la operación de desconexión entre separadores. El adaptador Linux identifica la bandeja `serein` y comprueba la estructura antes de usar las casillas. Recupera el estado de la llamada a partir de la disponibilidad de desconexión. No solicita etiquetas de cuenta ni de canal. Solo permite cambiar el micrófono, la escucha y mostrar la ventana. Si falta la bandeja o el formato es incompatible, se conserva la sección de volumen general.

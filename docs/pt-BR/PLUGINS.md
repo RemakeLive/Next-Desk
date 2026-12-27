@@ -11,7 +11,7 @@ Um plugin pode registrar comandos para os botões, uma página que ocupa o lugar
 | [Monitor](../../plugins/monitor/) | Histórico de CPU, memória, disco, tráfego acumulado e tempo ligado. | Leitura interna de métricas agregadas, sem nomes de processos nem caminhos. |
 | [OBS Studio](../../plugins/obs/) | Quatorze comandos e campos específicos de cena e atalho. | [Cliente do OBS](../../server/obs.rs) conectado à interface de loopback local. Só aceita os comandos dos botões salvos. |
 
-![Página do Sonora com uma fila simulada](images/sonora.png)
+[Página do Sonora com uma fila simulada](https://remakelive.github.io/Next-Desk/pt-BR/demo.html?scene=sonora)
 
 ## Instalação pelo navegador
 
@@ -81,6 +81,8 @@ O campo `widget` permite escolher um controle compacto. Use `shortcut` para uma 
 
 Os painéis recebem `theme` e as variáveis CSS `--accent`, `--surface`, `--background`, `--radius` e `--gap`. Defina valores de reserva para o tema original. Por exemplo, use `color: var(--accent, #c0f388)`.
 
+O Sonora usa `"suggestions": "sonora.search"`. O Rust exige uma busca interna somente para leitura do mesmo plugin. O editor envia `text` e o parâmetro opcional `filter` e salva a consulta sem o identificador temporário.
+
 Use `"widget": "search"` para um campo de texto com ditado. Adicione `"voiceSearch": true` ao manifesto para mostrar o microfone do host. Observe `props.dictation?.value` para receber `{ text }` ou `{ focus: true }` para focar a entrada manual. O iframe não recebe áudio. Exclua controles horizontais do gesto de voltar com `data-no-swipe`.
 
 ## Compilação e permissões
@@ -95,6 +97,6 @@ O adaptador do Sonora vem do [exemplo do TikTools](https://github.com/RemakeLive
 
 ### Serein
 
-![Tela do Serein com dados simulados de chamada](images/serein.png)
+[Tela do Serein com dados simulados de chamada](https://remakelive.github.io/Next-Desk/pt-BR/demo.html?scene=serein)
 
 O [menu do Serein](https://github.com/ViceVerse-cz/Serein/blob/cba7149f9544499ae88182176337b048e37767ec/crates/platform/src/tray.rs) agrupa entre separadores duas caixas de seleção de voz e a opção de desconexão. O adaptador do Linux identifica o ícone `serein` na bandeja e verifica a estrutura antes de usar as caixas. Ele determina o estado da chamada pela disponibilidade da opção de desconexão. Não solicita nomes de conta nem de canal. Só permite alterar o microfone e a escuta e exibir a janela. Se a bandeja estiver ausente ou o formato for incompatível, a seção de volume geral continua disponível.

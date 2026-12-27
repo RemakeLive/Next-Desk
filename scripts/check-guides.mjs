@@ -9,16 +9,62 @@ try {
   const page = await browser.newPage()
   page.setDefaultTimeout(12000)
   page.on('pageerror', (err) => errors.push(err.message))
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname.startsWith('/api/'))
+      errors.push('Host request in demo: ' + r.url())
+  })
   page.on('response', (response) => {
     if (response.status() >= 400) errors.push(response.status() + ' ' + response.url())
   })
   for (const [lang, labels] of Object.entries(languages)) {
-    for (const slug of ['', 'plugins.html']) {
+    for (const slug of ['', 'demo.html', 'guide.html', 'plugins.html']) {
       const url = new URL(prefix(lang) + slug, base)
       console.log(url.href)
       assert.equal((await page.goto(url.href)).status(), 200)
       assert.equal(await page.locator('html').getAttribute('lang'), lang)
-      assert.equal(await page.locator('main img').count(), slug ? 2 : 8)
+      assert.equal(await page.locator('main img,.vp-doc img').count(), 0)
+      const example = page.locator('.live iframe')
+      assert.equal(
+        await example.count(),
+        { '': 4, 'guide.html': 6, 'plugins.html': 2, 'demo.html': 1 }[slug],
+      )
+      const first = example.first()
+      await first.scrollIntoViewIfNeeded()
+      const frame = first.contentFrame()
+      if (slug === 'plugins.html') await frame.frameLocator('iframe').locator('.disc').waitFor()
+      else {
+        await frame.locator('#tile-counter').waitFor()
+        if (!slug) {
+          await frame.locator('#tile-counter').click()
+          assert.match(await frame.locator('#tile-counter').innerText(), /1/)
+          const widths = await frame
+            .locator('.cell')
+            .evaluateAll((cells) => cells.map((c) => c.clientWidth))
+          assert(Math.max(...widths) - Math.min(...widths) < 3, 'Inconsistent cell widths')
+        }
+      }
+      if (slug === 'demo.html' && lang === 'en') {
+        const select = page.locator('.playground select')
+        for (const [scene, selector] of Object.entries({
+          settings: 'dialog',
+          plugins: '.manager',
+          search: '.desk-search input',
+          editor: '.top',
+          theme: '.theme-editor',
+          media: '#tile-previous',
+          mixer: 'input[type=range]',
+          sonora: '.disc',
+          serein: '.voice',
+          monitor: '.signal',
+        })) {
+          console.log('Demo', scene)
+          await select.selectOption(scene)
+          const target = ['mixer', 'sonora', 'serein', 'monitor'].includes(scene)
+            ? frame.frameLocator('iframe')
+            : frame
+          await target.locator(selector).first().waitFor()
+        }
+      }
       assert.equal(
         await page.locator('.VPNavBarSearchButton').getAttribute('aria-label'),
         labels.search,
@@ -48,7 +94,7 @@ try {
         )
       }
     }
-    await page.keyboard.press('Control+k')
+    await page.locator('.VPNavBarSearchButton').first().click()
     const search = page.locator('input[type=search]').first()
     await search.fill('WebDeck')
     const result = page.locator('a[href*="webdeck" i]').first()
@@ -56,8 +102,8 @@ try {
     await result.click()
     await page.waitForURL(
       (url) =>
-        url.pathname.replace(/index\.html$/, '') === new URL(prefix(lang), base).pathname &&
-        !!url.hash,
+        url.pathname.replace(/index\.html$/, '') ===
+          new URL(prefix(lang) + 'guide.html', base).pathname && !!url.hash,
     )
     assert.equal(await page.locator('html').getAttribute('lang'), lang)
     assert.deepEqual(errors, [])

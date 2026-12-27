@@ -4,6 +4,7 @@ import VoiceButton from './VoiceButton.vue'
 import { Search, X } from '@lucide/vue'
 import { tr } from './registry.ts'
 const props = defineProps<{
+  limit?: number
   modelValue: string
   label: string
   placeholder?: string
@@ -60,7 +61,7 @@ defineExpose({ focus: () => field.value?.focus({ preventScroll: true }) })
       :aria-expanded="filterOnly ? undefined : expanded"
       :aria-controls="dropdown && !expanded ? undefined : controls"
       :aria-activedescendant="active"
-      maxlength="120"
+      :maxlength="limit ?? 120"
       autocomplete="off"
       autocapitalize="none"
       spellcheck="false"

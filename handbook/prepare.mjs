@@ -1,6 +1,6 @@
-// Publish only the user and plugin guides. The Markdown remains usable directly on GitHub.
+// Build a localized landing page, demo and two guides. The Markdown remains usable directly on GitHub.
 import { copyFile, readFile, writeFile, mkdir, rm, access } from 'node:fs/promises'
-import { basename, posix } from 'node:path'
+import { posix } from 'node:path'
 import { languages, prefix } from './languages.mjs'
 
 const repo = 'https://github.com/RemakeLive/Next-Desk/'
@@ -10,26 +10,37 @@ await copyFile('../public/icon.svg', 'source/public/icon.svg')
 
 for (const [lang, t] of Object.entries(languages)) {
   const folder = prefix(lang)
-  const screenshots = '/screens/' + lang + '/'
   await mkdir('source/' + folder, { recursive: true })
-  await mkdir('source/public' + screenshots, { recursive: true })
+  for (const [slug, component] of [
+    ['index', 'Landing'],
+    ['demo', 'Playground'],
+  ]) {
+    await writeFile(
+      'source/' + folder + slug + '.md',
+      '---\nlayout: page\ntitle: ' +
+        (slug === 'index' ? 'Next Desk' : 'Demo') +
+        '\n---\n\n<' +
+        component +
+        ' lang="' +
+        lang +
+        '" />\n',
+    )
+  }
   for (const [file, slug] of [
-    ['GUIDE', 'index'],
+    ['GUIDE', 'guide'],
     ['PLUGINS', 'plugins'],
   ]) {
     const src = 'docs/' + folder
     const original = await readFile('../' + src + file + '.md', 'utf8')
-    const assets = new Map()
     const links = new Set()
     const content = original
       .replace(/^\[.*\]\([^)]*README\.md\).*$/m, '')
       .replace(/^\[English\]\(.*$/m, '')
       .replaceAll('](PLUGINS.md)', '](./plugins.md)')
-      .replaceAll('](GUIDE.md)', '](./index.md)')
-      .replace(/(src="|!\[[^\]]*\]\()([./\w-]+\.png)/g, (_, start, path) => {
-        const dest = screenshots + basename(path)
-        assets.set(dest, '../' + src + path)
-        return start + dest
+      .replaceAll('](GUIDE.md)', '](./guide.md)')
+      .replace(/^.*demo\.html\?scene=.*$/gm, (line) => {
+        const scenes = Array.from(line.matchAll(/scene=([a-z]+)/g), (match) => match[1])
+        return '<LiveExample lang="' + lang + '" scenes="' + scenes.join(',') + '" />'
       })
       .replace(/\]\((\.\.\/[^)]+)\)/g, (_, path) => {
         const target = posix.join(src, path)
@@ -42,9 +53,8 @@ for (const [lang, t] of Object.entries(languages)) {
         return '](' + repo + kind + '/main/' + target + ')'
       })
     for (const link of links) await access('../' + link)
-    for (const [dest, source] of assets) await copyFile(source, 'source/public' + dest)
     const next =
-      slug === 'index' ? '[' + t.plugins + '](./plugins.md)' : '[' + t.guide + '](./index.md)'
+      slug === 'guide' ? '[' + t.plugins + '](./plugins.md)' : '[' + t.guide + '](./guide.md)'
     await writeFile('source/' + folder + slug + '.md', content.trim() + '\n\n' + next + '\n')
   }
 }

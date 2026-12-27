@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { preferences, scene } from './preferences.ts'
 import { ink } from './theme.ts'
 import { ref, computed, defineAsyncComponent, watch, nextTick } from 'vue'
 import { Button, TextField } from '@remakelive/ui'
@@ -84,8 +85,16 @@ const {
   toggleShortcuts,
 } = useDesk()
 const index = ref(0)
-const badges = ref(localStorage.getItem('badges') === 'on')
-watch(badges, (value) => localStorage.setItem('badges', value ? 'on' : 'off'))
+if (scene === 'search')
+  watch(
+    current,
+    (p) => {
+      index.value = p?.pads.length ?? 0
+    },
+    { once: true },
+  )
+const badges = ref(preferences.getItem('badges') === 'on')
+watch(badges, (value) => preferences.setItem('badges', value ? 'on' : 'off'))
 watch(feedback, (message, _, cleanup) => {
   if (!message) return
   const timer = setTimeout(() => (feedback.value = ''), 2500)
@@ -541,6 +550,7 @@ function label(pad: Pad) {
       @create="created"
     />
     <PadEditor
+      :revision="desk.revision"
       :api="api"
       v-if="modal === 'pad' && draft"
       :pads="current.pads"
@@ -556,6 +566,7 @@ function label(pad: Pad) {
     />
     <Settings
       :api="api"
+      :initial-tab="scene === 'theme' || scene === 'plugins' ? scene : undefined"
       :reload="reloadPlugins"
       v-if="modal === 'settings'"
       :board="board"

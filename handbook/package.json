@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node prepare.mjs && vizepress build .",
+    "build": "node prepare.mjs && npm run showcase --prefix .. && vizepress build .",
     "preview": "vizepress preview ."
   },
   "devDependencies": {

@@ -6,8 +6,13 @@ on:
     paths: &sources
       - 'docs/**'
       - 'handbook/**'
-      - 'public/icon.svg'
+      - 'public/**'
+      - 'src/**'
+      - 'plugins/**'
+      - 'vite.config.ts'
+      - 'package*.json'
       - 'scripts/check-guides.mjs'
+      - 'scripts/build-panels.mjs'
       - '.github/workflows/pages.yml'
   pull_request:
     paths: *sources
@@ -33,9 +38,9 @@ jobs:
           cache-dependency-path: |
             handbook/package-lock.json
             package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm ci --prefix handbook --ignore-scripts --no-audit --no-fund
       - run: npm run build --prefix handbook
-      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx playwright install --with-deps --only-shell chromium
       - name: Check both guides in every language
         run: |

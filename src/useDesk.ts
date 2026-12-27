@@ -1,3 +1,4 @@
+import { preferences, showcase, scene } from './preferences.ts'
 import { catalog, tr, handler, install, type RemoteCatalog } from './registry.ts'
 import { computed, watch, onMounted, onUnmounted, ref } from 'vue'
 import {
@@ -26,15 +27,15 @@ export function useDesk() {
   const revision = ref(0)
   const working = ref(false)
   const active = ref('')
-  const swipe = ref(localStorage.getItem('swipe') !== 'off')
-  const showBack = ref(!swipe.value || localStorage.getItem('show-back') !== 'off')
+  const swipe = ref(preferences.getItem('swipe') !== 'off')
+  const showBack = ref(!swipe.value || preferences.getItem('show-back') !== 'off')
   function toggleSwipe() {
     swipe.value = !swipe.value
     if (!swipe.value) showBack.value = true
   }
-  watch(swipe, (v) => localStorage.setItem('swipe', v ? 'on' : 'off'))
-  watch(showBack, (v) => localStorage.setItem('show-back', v ? 'on' : 'off'))
-  const shortcuts = ref(localStorage.getItem('shortcuts') !== 'off')
+  watch(swipe, (v) => preferences.setItem('swipe', v ? 'on' : 'off'))
+  watch(showBack, (v) => preferences.setItem('show-back', v ? 'on' : 'off'))
+  const shortcuts = ref(preferences.getItem('shortcuts') !== 'off')
   const modal = ref<'pad' | 'folder' | 'pair' | 'settings' | 'find' | null>(null)
   const board = computed(() => draft.value ?? desk.value?.board)
   const pageId = ref('home')
@@ -159,7 +160,7 @@ export function useDesk() {
       revision: desk.value?.revision,
     })
   }
-  let token = sessionStorage.getItem('next-key') ?? ''
+  let token = showcase ? '' : (sessionStorage.getItem('next-key') ?? '')
   let generation = 0
   let polling = false
   let clock: ReturnType<typeof setInterval>,
@@ -173,6 +174,10 @@ export function useDesk() {
         : tr('No se pudo completar la acción.', 'Could not complete the action.')
   }
   async function api<T>(route: string, body?: unknown, method = body ? 'POST' : 'GET'): Promise<T> {
+    if (import.meta.env.MODE === 'showcase') {
+      const { simulate } = await import('./simulate.ts')
+      return simulate(route, body, method) as T
+    }
     const response = await fetch('/api/' + route, {
       method,
       headers: {
@@ -297,7 +302,13 @@ export function useDesk() {
     await sync()
     readRoute()
     window.addEventListener('popstate', readRoute)
-    poll = setInterval(sync, 2000)
+    if (!showcase) poll = setInterval(sync, 2000)
+    if (scene === 'settings' || scene === 'theme' || scene === 'plugins') modal.value = 'settings'
+    if (scene === 'editor') edit()
+    if (scene === 'search') {
+      edit()
+      modal.value = 'pad'
+    }
   }
   function edit() {
     if (!desk.value?.host || working.value) return
@@ -334,7 +345,7 @@ export function useDesk() {
   }
   function toggleShortcuts() {
     shortcuts.value = !shortcuts.value
-    localStorage.setItem('shortcuts', shortcuts.value ? 'on' : 'off')
+    preferences.setItem('shortcuts', shortcuts.value ? 'on' : 'off')
   }
   async function run(pad: Pad, reset = false) {
     if (!desk.value || working.value || editing.value || modal.value) return
@@ -352,6 +363,10 @@ export function useDesk() {
     try {
       const effect = handler(pad)
       if (!effect || effect.startsWith('metric.')) return
+      if (showcase && ['link', 'copy', 'fullscreen'].includes(effect)) {
+        feedback.value = padLabel(pad)
+        return
+      }
       switch (effect) {
         case 'page':
           navigate(pad.value)

@@ -7,6 +7,8 @@
     "node": ">=24"
   },
   "scripts": {
+    "showcase": "node scripts/build-panels.mjs && vite build --mode showcase --base ./ --outDir handbook/source/public/live",
+    "desk": "node scripts/desk.mjs",
     "dev": "npm run build && vite",
     "build": "vite build && cargo build --locked && node scripts/package-plugins.mjs debug",
     "start": "cargo run --locked",
@@ -14,7 +16,7 @@
     "check": "node scripts/check-locales.mjs && tsc --noEmit && vize check \"src/**/*.vue\"",
     "test": "cargo test --locked",
     "e2e": "playwright test",
-    "demo": "npm run package && node scripts/demo.mjs",
+    "demo": "npm run build --prefix handbook && node scripts/demo.mjs",
     "package": "vite build && cargo build --release --locked && node scripts/package-plugins.mjs release"
   },
   "dependencies": {

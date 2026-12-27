@@ -8,11 +8,11 @@
 
 Lancez Next Desk sur votre ordinateur et ouvrez [le panneau local](http://127.0.0.1:5178/). Si vous n’avez pas encore le programme, téléchargez le paquet correspondant à votre système depuis une [exécution réussie de la CI](https://github.com/RemakeLive/Next-Desk/actions/workflows/ci.yml). Décompressez les deux archives et gardez le dossier `plugins` à côté de l’exécutable.
 
-![Panneau initial avec commandes audio, dossiers et outils](images/board.png)
+[Panneau initial avec commandes audio, dossiers et outils](https://remakelive.github.io/Next-Desk/fr/demo.html?scene=board)
 
 Ouvrez **Réglages → Panneau → Langue**. Vous pouvez choisir l’espagnol, l’anglais, l’allemand, le français, l’italien, le portugais du Brésil, le japonais ou le chinois simplifié. Le navigateur mémorise votre choix. Les titres du modèle changent de langue et les noms personnalisés restent tels quels. Vous pouvez utiliser une langue sur votre téléphone et une autre sur votre ordinateur.
 
-<img src="images/settings.png" width="280" alt="Langue et préférences du panneau">
+[Langue et préférences du panneau](https://remakelive.github.io/Next-Desk/fr/demo.html?scene=settings)
 
 Pour faire un essai sans envoyer de commande à l’ordinateur, appuyez sur **Compteur**. La flèche circulaire le remet à zéro. Ouvrez **Médias** pour voir le contenu d’un dossier. Les petites flèches diagonales indiquent les vues en plein écran. **Retour** vous ramène au panneau.
 
@@ -38,7 +38,9 @@ Le champ de recherche comporte une liste déroulante. Parcourez les résultats a
 
 Touchez le micro pour dicter une recherche. Sonora affiche les résultats sans démarrer la lecture. Dans l’éditeur, la dictée remplit le champ de recherche. Le navigateur peut utiliser un service vocal en ligne. En réseau local HTTP ou sans reconnaissance vocale, utilisez le micro du clavier ou saisissez le texte.
 
-<p><img src="images/plugins.png" width="260" alt="Liste des plugins sur mobile"><img src="images/search.png" width="260" alt="Filtrage des actions d’enregistrement dans OBS"></p>
+Dans l’éditeur Sonora, saisissez au moins deux caractères. Touchez un résultat ou appuyez sur Entrée pour remplir le titre et l’artiste. Vous pouvez aussi enregistrer une requête libre. La recherche ne lance pas la lecture.
+
+[Liste des plugins sur mobile](https://remakelive.github.io/Next-Desk/fr/demo.html?scene=plugins) · [Filtrage des actions d’enregistrement dans OBS](https://remakelive.github.io/Next-Desk/fr/demo.html?scene=search)
 
 ## Modifier le panneau sur petit écran
 
@@ -54,7 +56,7 @@ Vous pouvez déplacer le bouton **Réglages**, qui reste toujours sur le panneau
 
 L’éditeur utilise le dossier actuel ou la page d’accueil. Dans **Configuration**, recherchez et sélectionnez une application ou une session audio. Dans **Apparence**, choisissez une couleur, saisissez un symbole, importez une image ou collez une URL HTTPS et appuyez sur la flèche d’importation. La galerie permet de réutiliser les icônes. Les formats PNG, JPEG et WebP sont acceptés jusqu’à 5 Mio. Si le site bloque le téléchargement, importez le fichier. La sauvegarde JSON inclut les icônes enregistrées.
 
-<p><img src="images/editor.png" width="260" alt="Éditeur avec options de page"><img src="images/theme.png" width="260" alt="Éditeur du thème Indigo"></p>
+[Éditeur avec options de page](https://remakelive.github.io/Next-Desk/fr/demo.html?scene=editor) · [Éditeur du thème Indigo](https://remakelive.github.io/Next-Desk/fr/demo.html?scene=theme)
 
 ## Personnalisation
 
@@ -64,7 +66,7 @@ Dans **Réglages → Thème**, choisissez Menthe, Indigo ou Graphite, ou ajustez
 
 Dans le modèle initial, **Médias** regroupe les commandes de lecture et de volume. **Sonora**, **Serein** et **Moniteur** ouvrent leurs écrans depuis la grille. **Retour** remonte d’un niveau. Les commandes de navigation du navigateur fonctionnent également. Si vous rechargez la page, le dossier ou l’écran reste ouvert.
 
-![Dossier Médias avec commandes de lecture, volume et accès aux plugins](images/media.png)
+[Dossier Médias avec commandes de lecture, volume et accès aux plugins](https://remakelive.github.io/Next-Desk/fr/demo.html?scene=media)
 
 Sur l’ordinateur, passez en mode édition avec Ctrl+E, via **Réglages → Panneau → Modifier le panneau** ou par un clic droit sur un bouton.
 
@@ -94,7 +96,7 @@ Sur l’ordinateur, ouvrez **Réglages → Plugins** pour rechercher, activer, d
 
 **Les téléphones associés peuvent déclencher tous les boutons enregistrés**, y compris les raccourcis et l’ouverture d’applis. L’écran complet du mixeur affiche les sessions audio et permet de les modifier. Si vous avez seulement besoin d’un niveau fixe, enregistrez l’action individuelle et retirez l’écran du mixeur. Vérifiez les actions des panneaux importés avant de les enregistrer. Pour donner accès à toute la page de Sonora, enregistrez un bouton avec l’action **Ouvrir le lecteur**. Pour limiter l’accès aux paramètres prévus, choisissez une commande individuelle.
 
-![Mixeur avec des sessions simulées](images/mixer.png)
+[Mixeur avec des sessions simulées](https://remakelive.github.io/Next-Desk/fr/demo.html?scene=mixer)
 
 ## Compatibilité
 

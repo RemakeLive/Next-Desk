@@ -11,7 +11,7 @@
 | [监控](../../plugins/monitor/) | CPU 历史记录、内存、磁盘、累计流量和运行时间。 | 在内部一次读取汇总指标，不含进程名或路径。 |
 | [OBS Studio](../../plugins/obs/) | 14 个命令及场景和热键专用字段。 | [OBS 客户端](../../server/obs.rs)连接到本机回环接口。只接受已保存按钮对应的命令。 |
 
-![显示模拟播放队列的 Sonora 页面](images/sonora.png)
+[显示模拟播放队列的 Sonora 页面](https://remakelive.github.io/Next-Desk/zh-CN/demo.html?scene=sonora)
 
 ## 从浏览器安装
 
@@ -81,6 +81,8 @@ const props = defineProps(['config'])
 
 插件面板会收到 `theme` 属性和 CSS 变量 `--accent`、`--surface`、`--background`、`--radius`、`--gap`。请为默认主题提供备用值，例如 `color: var(--accent, #c0f388)`。
 
+Sonora 使用 `"suggestions": "sonora.search"`。Rust 仅允许同一插件内的只读搜索。编辑器发送 `text` 和可选的 `filter`，保存查询词而不保存临时令牌。
+
 使用 `"widget": "search"` 为字符串字段启用听写。在清单中加入 `"voiceSearch": true` 可显示宿主的麦克风按钮。监听 `props.dictation?.value` 获取 `{ text }`，收到 `{ focus: true }` 时将焦点移到输入框。iframe 不接收音频。为横向控件添加 `data-no-swipe` 可排除返回手势。
 
 ## 编译与权限
@@ -95,6 +97,6 @@ Sonora 适配器来自 [TikTools 示例](https://github.com/RemakeLive/plugins-e
 
 ### Serein
 
-![显示模拟通话数据的 Serein 界面](images/serein.png)
+[显示模拟通话数据的 Serein 界面](https://remakelive.github.io/Next-Desk/zh-CN/demo.html?scene=serein)
 
 [Serein 菜单](https://github.com/ViceVerse-cz/Serein/blob/cba7149f9544499ae88182176337b048e37767ec/crates/platform/src/tray.rs)将两个语音复选框和断开连接操作放在两条分隔线之间。Linux 适配器识别 `serein` 托盘图标，并在使用复选框前检查菜单结构。适配器根据断开连接操作是否可用来判断通话状态，不会请求账户名或频道名。它仅允许切换麦克风、切换收听状态和显示窗口。如果托盘不可用或格式不兼容，系统音量控制区仍会保留。

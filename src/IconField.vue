@@ -38,6 +38,7 @@ function edit(event: Event) {
 async function fromURL() {
   const url = new URL(text.value.trim())
   if (url.protocol !== 'https:' || url.username || url.password) throw Error()
+  if (import.meta.env.MODE === 'showcase') throw Error(tr('Imagen no válida.', 'Invalid image.'))
   const response = await fetch(url, {
     credentials: 'omit',
     referrerPolicy: 'no-referrer',

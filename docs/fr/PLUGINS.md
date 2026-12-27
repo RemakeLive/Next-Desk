@@ -11,7 +11,7 @@ Un plugin peut enregistrer des commandes pour les boutons, une page qui remplace
 | [Moniteur](../../plugins/monitor/) | Historique du CPU, mémoire, disque, trafic cumulé et temps de fonctionnement. | Lecture interne de mesures agrégées, sans noms de processus ni chemins. |
 | [OBS Studio](../../plugins/obs/) | Quatorze commandes et des champs propres à la scène et au raccourci. | [Client OBS](../../server/obs.rs) connecté à l’interface de bouclage locale. Seules les commandes des boutons enregistrés sont acceptées. |
 
-![Page de Sonora avec une file simulée](images/sonora.png)
+[Page de Sonora avec une file simulée](https://remakelive.github.io/Next-Desk/fr/demo.html?scene=sonora)
 
 ## Installation depuis le navigateur
 
@@ -81,6 +81,8 @@ Le champ `widget` permet de choisir une commande compacte. Utilisez `shortcut` p
 
 Les panneaux reçoivent `theme` et les variables CSS `--accent`, `--surface`, `--background`, `--radius` et `--gap`. Prévoyez des valeurs de repli pour le thème d’origine. Par exemple, utilisez `color: var(--accent, #c0f388)`.
 
+Sonora utilise `"suggestions": "sonora.search"`. Rust exige une recherche interne en lecture seule du même plugin. L’éditeur envoie `text` et éventuellement `filter`, puis conserve la requête sans le jeton temporaire.
+
 Utilisez `"widget": "search"` pour un champ de texte avec dictée. Ajoutez `"voiceSearch": true` au manifeste pour afficher le micro de l’hôte. Observez `props.dictation?.value` pour recevoir `{ text }` ou `{ focus: true }` pour activer la saisie manuelle. L’iframe ne reçoit aucun son. Excluez les commandes horizontales du geste de retour avec `data-no-swipe`.
 
 ## Compilation et autorisations
@@ -95,6 +97,6 @@ L’adaptateur de Sonora provient de l’[exemple de TikTools](https://github.co
 
 ### Serein
 
-![Écran de Serein avec des données d’appel simulées](images/serein.png)
+[Écran de Serein avec des données d’appel simulées](https://remakelive.github.io/Next-Desk/fr/demo.html?scene=serein)
 
 Le [menu de Serein](https://github.com/ViceVerse-cz/Serein/blob/cba7149f9544499ae88182176337b048e37767ec/crates/platform/src/tray.rs) regroupe entre deux séparateurs deux cases à cocher pour la voix et la commande de déconnexion. L’adaptateur Linux identifie l’icône `serein` de la zone de notification et vérifie la structure avant d’utiliser les cases. Il déduit l’état de l’appel de la disponibilité de la commande de déconnexion. Il ne demande aucun nom de compte ou de canal. Il permet uniquement de régler le micro et l’écoute et d’afficher la fenêtre. Si l’icône est absente ou le format incompatible, la section de volume général reste disponible.

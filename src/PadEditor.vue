@@ -25,6 +25,7 @@ import IconField from './IconField.vue'
 import PadFace from './PadFace.vue'
 const props = defineProps<{
   api: <T>(route: string, body?: unknown) => Promise<T>
+  revision: number
   icons?: Record<string, string>
   pads: Pad[]
   index: number
@@ -299,6 +300,9 @@ function apply(duplicate = false) {
           :key="selected + key"
           :api="api"
           :field="field"
+          :plugin="def.plugin"
+          :filter="model.kind"
+          :revision="revision"
           v-model="model[key]"
           @suggest="suggest"
         />

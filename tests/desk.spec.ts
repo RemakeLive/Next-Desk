@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { readFile, mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { test, expect, type Page } from '@playwright/test'
 test.beforeEach(async ({ request }) => {
@@ -223,7 +225,7 @@ test('reorder, create a page with a schema action and save its plugin shortcut',
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('combobox', { name: 'Buscar acciones' }).fill('sonora anadir')
   await dialog.getByRole('option', { name: /Añadir a la cola/ }).click()
-  await dialog.getByRole('textbox', { name: /Búsqueda/ }).fill('Solicitud de prueba')
+  await dialog.getByRole('combobox', { name: /Búsqueda/ }).fill('Solicitud de prueba')
   await expect(dialog.locator('.base-schema-form')).toContainText('Canción')
   await expect(dialog.getByRole('spinbutton')).toHaveCount(0)
   await dialog.getByRole('checkbox').check()
@@ -243,7 +245,9 @@ test('reorder, create a page with a schema action and save its plugin shortcut',
   await settings(page)
   await button('Editar panel').click()
   await button('Editar Añadir a la cola').click()
-  await expect(dialog.getByRole('textbox', { name: /Búsqueda/ })).toHaveValue('Solicitud de prueba')
+  await expect(dialog.getByRole('combobox', { name: /Búsqueda/ })).toHaveValue(
+    'Solicitud de prueba',
+  )
   await page.keyboard.press('Escape')
   await button('Cancelar').click()
   await page.keyboard.press('Escape')
@@ -478,7 +482,7 @@ test('saved searches pass typed parameters into a plugin page without starting p
     .getByRole('dialog')
     .getByRole('option', { name: /Abrir búsqueda guardada/ })
     .click()
-  await page.getByRole('textbox', { name: /Búsqueda/ }).fill('Nueva consulta')
+  await page.getByRole('combobox', { name: /Búsqueda/ }).fill('Nueva consulta')
   await button('Aplicar').click()
   await button('Guardar').click()
   await button('Abrir búsqueda guardada').click()
@@ -1315,7 +1319,7 @@ test('position map moves the existing pad and speech fills search fields only on
   await dialog.getByRole('combobox').fill('@sonora "Buscar y reproducir"')
   await dialog.getByRole('option').first().click()
   await btn('Dictar búsqueda').click()
-  await expect(dialog.getByRole('textbox', { name: 'Búsqueda' })).toHaveValue('Piano jazz')
+  await expect(dialog.getByRole('combobox', { name: 'Búsqueda' })).toHaveValue('Piano jazz')
   await page.screenshot({ path: info.outputPath('voice.png'), animations: 'disabled' })
   expect(calls.every((c) => ['sonora.queue', 'sonora.search'].includes(c))).toBe(true)
 })
@@ -1351,4 +1355,76 @@ test('Sonora recovers from a failed read and ignores a stale snapshot after tran
   release()
   await page.waitForLoadState('networkidle')
   await expect(f.getByText('Dos')).toBeVisible()
+})
+
+test('agent CLI validates, updates and invokes a temporary board and rejects stale changes', async ({
+  baseURL,
+}, info) => {
+  const cli = async (...args: string[]) =>
+    JSON.parse(
+      (
+        await promisify(execFile)(process.execPath, ['scripts/desk.mjs', ...args], {
+          env: { ...process.env, NEXT_DESK_PORT: new URL(baseURL!).port },
+        })
+      ).stdout,
+    )
+  const current = await cli('export')
+  const path = info.outputPath('snapshot.json')
+  current.board.title = 'Edited'
+  await writeFile(path, JSON.stringify(current))
+  expect((await cli('apply', path, '--dry-run')).saved).toBe(false)
+  expect((await cli('export')).board.title).not.toBe('Edited')
+  await cli('apply', path)
+  expect((await cli('export')).board.title).toBe('Edited')
+  await expect(cli('apply', path)).rejects.toThrow('Stale snapshot')
+  expect((await cli('run', 'counter')).value).toBe(1)
+  current.revision++
+  current.board.columns = 100
+  await writeFile(path, JSON.stringify(current))
+  await expect(cli('apply', path, '--dry-run')).rejects.toThrow('HTTP 400')
+})
+test('search-play editor queries Sonora, ignores stale replies and stores a phrase without playing', async ({
+  page,
+}, info) => {
+  const calls: string[] = []
+  await page.route('**/api/plugin', async (route) => {
+    const body = route.request().postDataJSON()
+    calls.push(body.command)
+    expect(body.args.filter).toBe('song')
+    if (body.args.text === 'slow') await new Promise((resolve) => setTimeout(resolve, 1000))
+    await route.fulfill({
+      json: [
+        {
+          title: body.args.text === 'slow' ? 'Old' : 'Ender Ember',
+          artist: 'MYTH & ROID',
+          kind: 'song',
+          ticket: 'expiring',
+        },
+      ],
+    })
+  })
+  await page.goto('/')
+  await settings(page)
+  await page.getByRole('button', { name: 'Añadir botón' }).click()
+  const d = page.getByRole('dialog')
+  await d.getByRole('combobox').fill('@sonora "Buscar y reproducir"')
+  await d.getByRole('option').first().click()
+  const input = d.getByRole('combobox', { name: 'Búsqueda' })
+  await input.fill('slow')
+  await expect.poll(() => calls.length).toBe(1)
+  await input.fill('myth & roid')
+  await expect(d.getByRole('option', { name: /Ender Ember/ })).toBeVisible()
+  await page.waitForTimeout(800)
+  await expect(d.getByRole('option', { name: /Old/ })).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('suggestions.png') })
+  await input.press('Enter')
+  await expect(input).toHaveValue('Ender Ember MYTH & ROID')
+  await d.getByRole('button', { name: 'Aplicar' }).click()
+  const persist = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/desk'))
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  expect((await persist).postDataJSON().board.pads.at(-1).config).toEqual({
+    kind: 'song',
+    text: 'Ender Ember MYTH & ROID',
+  })
+  expect(calls).toEqual(['sonora.search', 'sonora.search'])
 })

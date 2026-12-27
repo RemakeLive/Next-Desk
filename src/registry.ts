@@ -6,6 +6,7 @@ export { tr, localize, language, languages, type Text, type Language } from './i
 export type Action = string
 export type Config = Record<string, string | number>
 export type Field = {
+  suggestions?: string
   widget?: 'application' | 'session' | 'percent' | 'search' | 'shortcut'
   type: string
   title: Text

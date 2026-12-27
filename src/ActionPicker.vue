@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { preferences, scene, showcase } from './preferences.ts'
 import { computed, ref, watch, nextTick, onMounted } from 'vue'
 import { Star, ChevronRight, ArrowLeft, History, SearchX } from '@lucide/vue'
 import { plugins, catalog, language, localize, tr, type Definition } from './registry.ts'
@@ -10,7 +11,7 @@ import { Tabs } from '@remakelive/ui/advanced'
 import Dialog from './Dialog.vue'
 const props = defineProps<{ selected?: string; board?: Board }>()
 const emit = defineEmits<{ select: [id: string]; close: [] }>()
-const query = ref(''),
+const query = ref(scene === 'search' ? '@obs' : ''),
   tab = ref('all'),
   group = ref(''),
   index = ref(0),
@@ -55,7 +56,7 @@ const prompt = props.board
   : tr('Buscar acciones', 'Search actions')
 function read(key: string): string[] {
   try {
-    const data = JSON.parse(localStorage.getItem(key) ?? '[]')
+    const data = JSON.parse(preferences.getItem(key) ?? '[]')
     return Array.isArray(data) ? data.filter((x) => typeof x === 'string') : []
   } catch {
     return []
@@ -103,7 +104,7 @@ function navigate(value: string, plugin = '') {
   tab.value = value
   group.value = plugin
   index.value = 0
-  if (!matchMedia('(pointer:coarse)').matches) input.value?.focus()
+  if (!showcase && !matchMedia('(pointer:coarse)').matches) input.value?.focus()
 }
 function pick() {
   const item = results.value[index.value]
@@ -121,7 +122,7 @@ function reset() {
 }
 function choose(id?: string) {
   if (!id) return
-  localStorage.setItem(
+  preferences.setItem(
     key + '-recent',
     JSON.stringify([id, ...recent.filter((x) => x !== id)].slice(0, 8)),
   )
@@ -131,7 +132,7 @@ function star(id: string) {
   favorites.value = favorites.value.includes(id)
     ? favorites.value.filter((x) => x !== id)
     : [id, ...favorites.value]
-  localStorage.setItem(key + '-stars', JSON.stringify(favorites.value))
+  preferences.setItem(key + '-stars', JSON.stringify(favorites.value))
 }
 function detail(a: Definition) {
   return (
@@ -152,7 +153,7 @@ watch(results, () => {
   if (list.value) list.value.scrollTop = 0
 })
 onMounted(() => {
-  if (!matchMedia('(pointer:coarse)').matches) input.value?.focus()
+  if (!showcase && !matchMedia('(pointer:coarse)').matches) input.value?.focus()
   if (props.selected) go(results.value.findIndex((a) => a.id === props.selected))
 })
 </script>

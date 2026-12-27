@@ -195,7 +195,8 @@ async fn exchange<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
 }
 pub async fn execute(body: Value) -> Result<Value, &'static str> {
     if body["queue"] != "snapshot" {
-        return query(body, 20).await;
+        let seconds = if body.get("search").is_some() { 8 } else { 20 };
+        return query(body, seconds).await;
     }
     // The queue alone carries no playback state. Keep it usable on older players.
     let mut snapshot = query(body, 4).await?;

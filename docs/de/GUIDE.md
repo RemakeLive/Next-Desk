@@ -8,11 +8,11 @@
 
 Starte Next Desk auf deinem Computer und öffne [das lokale Board](http://127.0.0.1:5178/). Falls du das Programm noch nicht hast, lade das Paket für dein System aus einem [erfolgreichen Build](https://github.com/RemakeLive/Next-Desk/actions/workflows/ci.yml) herunter. Entpacke beide Archive und lass den Ordner `plugins` neben der ausführbaren Datei liegen.
 
-![Startansicht mit Audiosteuerung, Ordnern und Werkzeugen](images/board.png)
+[Startansicht mit Audiosteuerung, Ordnern und Werkzeugen](https://remakelive.github.io/Next-Desk/de/demo.html?scene=board)
 
 Öffne **Einstellungen → Board → Sprache**. Zur Auswahl stehen Spanisch, Englisch, Deutsch, Französisch, Italienisch, brasilianisches Portugiesisch, Japanisch und vereinfachtes Chinesisch. Der Browser speichert deine Auswahl. Die Beschriftungen der Vorlage wechseln die Sprache, deine eigenen Namen bleiben erhalten. Du kannst auf dem Handy und am Computer unterschiedliche Sprachen verwenden.
 
-<img src="images/settings.png" width="280" alt="Sprache und Einstellungen des Boards">
+[Sprache und Einstellungen des Boards](https://remakelive.github.io/Next-Desk/de/demo.html?scene=settings)
 
 Tippe zum Ausprobieren auf **Zähler**. Dabei geht kein Befehl an den Computer. Der kreisförmige Pfeil setzt den Zähler auf null zurück. Öffne **Medien**, um den Inhalt eines Ordners zu sehen. Kleine diagonale Pfeile kennzeichnen ganzseitige Ansichten. Mit **Zurück** gelangst du wieder zum Board.
 
@@ -38,7 +38,9 @@ Das Suchfeld ist ein Kombinationsfeld. Mit den Pfeiltasten gehst du die Treffer 
 
 Tippe zum Diktieren einer Suche auf das Mikrofon. Sonora zeigt Treffer ohne Wiedergabestart. Im Editor füllt das Diktat das Suchfeld aus. Der Browser kann einen Online-Sprachdienst nutzen. Im LAN über HTTP oder ohne Spracherkennung kannst du das Tastaturmikrofon nutzen oder tippen.
 
-<p><img src="images/plugins.png" width="260" alt="Plugin-Verzeichnis auf dem Handy"><img src="images/search.png" width="260" alt="Filter für Aufnahmeaktionen in OBS"></p>
+Gib im Sonora-Editor mindestens zwei Zeichen ein. Wähle einen Treffer mit Enter oder per Fingertipp aus, um Titel und Interpret zu übernehmen. Du kannst auch einen freien Suchtext speichern. Die Suche startet keine Wiedergabe.
+
+[Plugin-Verzeichnis auf dem Handy](https://remakelive.github.io/Next-Desk/de/demo.html?scene=plugins) · [Filter für Aufnahmeaktionen in OBS](https://remakelive.github.io/Next-Desk/de/demo.html?scene=search)
 
 ## Bearbeiten auf kleinen Bildschirmen
 
@@ -54,7 +56,7 @@ Du kannst die Taste **Einstellungen** verschieben. Sie bleibt immer erhalten. We
 
 Der Editor verwendet den aktuellen Ordner oder die Startseite. Suche unter **Konfiguration** eine App oder Audiositzung und wähle einen Treffer aus. Unter **Aussehen** kannst du eine Farbe wählen, ein Symbol eingeben, ein Bild hochladen oder eine HTTPS-URL einfügen und auf den Importpfeil klicken. Die Galerie enthält wiederverwendbare Symbole. PNG, JPEG und WebP bis 5 MiB sind möglich. Blockiert eine Website den Download, lade die Datei selbst hoch. Die JSON-Sicherung enthält die gespeicherten Symbole.
 
-<p><img src="images/editor.png" width="260" alt="Editor mit Seitenoptionen"><img src="images/theme.png" width="260" alt="Editor für das Design Indigo"></p>
+[Editor mit Seitenoptionen](https://remakelive.github.io/Next-Desk/de/demo.html?scene=editor) · [Editor für das Design Indigo](https://remakelive.github.io/Next-Desk/de/demo.html?scene=theme)
 
 ## Design anpassen
 
@@ -64,7 +66,7 @@ Wähle unter **Einstellungen → Design** Minze, Indigo oder Grafit oder passe H
 
 In der Startvorlage enthält **Medien** die Tasten für Wiedergabe und Lautstärke. **Sonora**, **Serein** und **Monitor** öffnen ihre Ansichten direkt aus dem Raster. Mit **Zurück** gelangst du eine Ebene nach oben. Auch die Navigationstasten des Browsers funktionieren. Beim Neuladen bleibt der aktuelle Ordner oder die aktuelle Ansicht geöffnet.
 
-![Ordner Medien mit Wiedergabe, Lautstärke und Zugriff auf Plugins](images/media.png)
+[Ordner Medien mit Wiedergabe, Lautstärke und Zugriff auf Plugins](https://remakelive.github.io/Next-Desk/de/demo.html?scene=media)
 
 Wechsle am Computer mit Strg+E, über **Einstellungen → Board → Board bearbeiten** oder per Rechtsklick auf eine Taste in den Bearbeitungsmodus.
 
@@ -94,7 +96,7 @@ Wähle unter **Als Entwurf importieren** eine JSON-Datei mit `schema_version: 2`
 
 **Gekoppelte Handys können alle gespeicherten Tasten auslösen**, auch Tastenkürzel und App-Starts. Die vollständige Mixer-Ansicht zeigt alle Audiositzungen und erlaubt Änderungen. Wenn du nur einen festen Pegel brauchst, speichere die Einzelaktion und entferne die Mixer-Ansicht. Prüfe vor dem Speichern die Aktionen importierter Boards. Speichere eine Sonora-Taste mit der Aktion **Player öffnen**, um die ganze Seite freizugeben. Wähle einen einzelnen Befehl, um den Zugriff auf die gespeicherte Konfiguration zu beschränken.
 
-![Mixer mit simulierten Audiositzungen](images/mixer.png)
+[Mixer mit simulierten Audiositzungen](https://remakelive.github.io/Next-Desk/de/demo.html?scene=mixer)
 
 ## Kompatibilität
 

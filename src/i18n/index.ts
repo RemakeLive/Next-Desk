@@ -1,3 +1,4 @@
+import { preferences } from '../preferences.ts'
 import { ref, watchEffect } from 'vue'
 import de from './de.json'
 import fr from './fr.json'
@@ -27,13 +28,13 @@ const dictionaries: Record<Exclude<Language, 'es' | 'en'>, Record<string, string
   'zh-CN': zh,
 }
 
-const stored = localStorage.getItem('language')
+const stored = preferences.getItem('language')
 export const language = ref<Language>(
   stored && Object.hasOwn(languages, stored) ? (stored as Language) : 'es',
 )
 watchEffect(() => {
   document.documentElement.lang = language.value
-  localStorage.setItem('language', language.value)
+  preferences.setItem('language', language.value)
 })
 export function tr(es: string, en: string) {
   const key = language.value

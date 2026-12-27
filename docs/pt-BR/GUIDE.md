@@ -8,11 +8,11 @@
 
 Abra o Next Desk no computador e acesse [o painel local](http://127.0.0.1:5178/). Se ainda não tiver o programa, baixe o pacote do seu sistema em uma [execução da CI concluída com sucesso](https://github.com/RemakeLive/Next-Desk/actions/workflows/ci.yml). Descompacte os dois arquivos e mantenha a pasta `plugins` ao lado do executável.
 
-![Painel inicial com controles de áudio, pastas e ferramentas](images/board.png)
+[Painel inicial com controles de áudio, pastas e ferramentas](https://remakelive.github.io/Next-Desk/pt-BR/demo.html?scene=board)
 
 Acesse **Ajustes → Painel → Idioma**. Você pode escolher espanhol, inglês, alemão, francês, italiano, português do Brasil, japonês ou chinês simplificado. O navegador salva sua escolha. Os títulos do modelo mudam de idioma e os nomes personalizados permanecem como foram escritos. Você pode usar um idioma no celular e outro no computador.
 
-<img src="images/settings.png" width="280" alt="Idioma e preferências do painel">
+[Idioma e preferências do painel](https://remakelive.github.io/Next-Desk/pt-BR/demo.html?scene=settings)
 
 Para praticar sem enviar comandos ao computador, toque em **Contador**. A seta circular zera a contagem. Entre em **Multimídia** para ver o conteúdo de uma pasta. As setas diagonais pequenas indicam telas que ocupam todo o painel. Toque em **Voltar** para retornar ao painel.
 
@@ -38,7 +38,9 @@ O campo de busca inclui uma lista de opções. Use as setas para percorrer os re
 
 Toque no microfone para ditar uma pesquisa. O Sonora mostra resultados sem iniciar a reprodução. No editor, o ditado preenche o campo de pesquisa. O navegador pode usar um serviço de voz online. Na rede local por HTTP ou sem reconhecimento de voz, use o microfone do teclado ou digite.
 
-<p><img src="images/plugins.png" width="260" alt="Lista de plugins no celular"><img src="images/search.png" width="260" alt="Filtro de ações de gravação no OBS"></p>
+No editor do Sonora, digite pelo menos dois caracteres. Toque em um resultado ou pressione Enter para preencher título e artista. Você também pode salvar um texto livre. A busca não inicia a reprodução.
+
+[Lista de plugins no celular](https://remakelive.github.io/Next-Desk/pt-BR/demo.html?scene=plugins) · [Filtro de ações de gravação no OBS](https://remakelive.github.io/Next-Desk/pt-BR/demo.html?scene=search)
 
 ## Editar em telas pequenas
 
@@ -54,7 +56,7 @@ Você pode mover o botão **Ajustes**, que sempre permanece no painel. Se ativar
 
 O editor usa a pasta atual ou a página inicial. Em **Configuração**, procure e selecione um aplicativo ou uma sessão de áudio. Em **Aparência**, escolha uma cor, digite um símbolo, envie uma imagem ou cole um URL HTTPS e pressione a seta de importação. A galeria permite reutilizar ícones. São aceitos arquivos PNG, JPEG e WebP de até 5 MiB. Se o site bloquear o download, envie o arquivo. O backup JSON inclui os ícones salvos.
 
-<p><img src="images/editor.png" width="260" alt="Editor com opções da página"><img src="images/theme.png" width="260" alt="Editor do tema Índigo"></p>
+[Editor com opções da página](https://remakelive.github.io/Next-Desk/pt-BR/demo.html?scene=editor) · [Editor do tema Índigo](https://remakelive.github.io/Next-Desk/pt-BR/demo.html?scene=theme)
 
 ## Personalização
 
@@ -64,7 +66,7 @@ Em **Ajustes → Tema**, escolha Menta, Índigo ou Grafite, ou ajuste o fundo, o
 
 No modelo inicial, **Multimídia** reúne os controles de reprodução e volume. **Sonora**, **Serein** e **Monitor** abrem as respectivas telas a partir da grade. **Voltar** retorna ao nível anterior. Os controles de navegação do navegador também funcionam. Ao recarregar, a pasta ou tela permanece aberta.
 
-![Pasta Multimídia com controles de reprodução, volume e acesso a plugins](images/media.png)
+[Pasta Multimídia com controles de reprodução, volume e acesso a plugins](https://remakelive.github.io/Next-Desk/pt-BR/demo.html?scene=media)
 
 No computador, entre no modo de edição com Ctrl+E, em **Ajustes → Painel → Editar painel** ou com um clique do botão direito em uma tecla do painel.
 
@@ -94,7 +96,7 @@ No computador, abra **Ajustes → Plugins** para buscar, ativar, desativar, inst
 
 **Os celulares pareados podem acionar todos os botões salvos**, inclusive os atalhos e a abertura de apps. A tela completa do mixer exibe as sessões de áudio e permite alterá-las. Se precisar apenas de um nível fixo, salve a ação individual e remova a tela do mixer. Confira as ações dos painéis importados antes de salvá-los. Salve um botão do Sonora com a ação **Abrir player** para dar acesso à página inteira ou escolha um único comando para limitar o acesso aos parâmetros configurados.
 
-![Mixer com sessões simuladas](images/mixer.png)
+[Mixer com sessões simuladas](https://remakelive.github.io/Next-Desk/pt-BR/demo.html?scene=mixer)
 
 ## Compatibilidade
 

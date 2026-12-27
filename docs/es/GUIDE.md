@@ -8,11 +8,11 @@
 
 Abre Next Desk en tu ordenador y visita [el panel local](http://127.0.0.1:5178/). Si aún no tienes el programa, descarga el paquete de tu sistema desde una [ejecución correcta](https://github.com/RemakeLive/Next-Desk/actions/workflows/ci.yml). Extrae ambos archivos comprimidos y conserva la carpeta `plugins` junto al ejecutable.
 
-![Tablero inicial con controles de audio, carpetas y herramientas](../demo/board.png)
+[Tablero inicial con controles de audio, carpetas y herramientas](https://remakelive.github.io/Next-Desk/es/demo.html?scene=board)
 
 Pulsa **Ajustes → Panel → Idioma**. Puedes usar español, inglés, alemán, francés, italiano, portugués de Brasil, japonés y chino simplificado. El navegador guarda tu elección. Los títulos de la plantilla cambian de idioma y los nombres personalizados se conservan. Puedes tener el móvil en un idioma y el ordenador en otro.
 
-<img src="../demo/settings.png" width="280" alt="Idioma y preferencias del panel">
+[Idioma y preferencias del panel](https://remakelive.github.io/Next-Desk/es/demo.html?scene=settings)
 
 Para practicar sin enviar órdenes al equipo, pulsa **Contador**. La flecha circular lo devuelve a cero. Entra en **Multimedia** para ver el contenido de una carpeta. Las pequeñas flechas diagonales identifican pantallas completas. **Atrás** te devuelve al panel.
 
@@ -36,9 +36,11 @@ El campo de búsqueda funciona como un cuadro combinado. Las flechas recorren lo
 | `@keyboard "atajo de teclado"` | Una frase concreta dentro del plugin de teclado. |
 | `@mixer volumen` | Controles individuales de las aplicaciones de audio. |
 
+En **Buscar y reproducir** de Sonora, escribe al menos dos caracteres. Pulsa un resultado o elige con Enter para completar el título y el artista. También puedes guardar una búsqueda libre. El botón guarda la consulta y el resultado puede variar. El editor no inicia la reproducción.
+
 Pulsa el micrófono para dictar una búsqueda. Sonora muestra resultados sin iniciar la reproducción. En el editor, el dictado rellena el campo de búsqueda. El navegador puede usar un servicio de voz en línea. En LAN por HTTP o si el reconocimiento no está disponible, usa el micrófono del teclado o escribe.
 
-<p><img src="../demo/plugins.png" width="260" alt="Directorio móvil de plugins"><img src="../demo/search.png" width="260" alt="Filtro de acciones de grabación en OBS"></p>
+[Directorio móvil de plugins](https://remakelive.github.io/Next-Desk/es/demo.html?scene=plugins) · [Filtro de acciones de grabación en OBS](https://remakelive.github.io/Next-Desk/es/demo.html?scene=search)
 
 ## Editar en el móvil
 
@@ -54,7 +56,7 @@ El botón **Ajustes** puede cambiar de posición y siempre se conserva. Las tecl
 
 El editor usa la carpeta actual o la portada. En **Configuración**, busca una aplicación o sesión de audio y elige un resultado. En **Apariencia**, elige el color, escribe un símbolo, sube una imagen o pega una URL HTTPS y pulsa la flecha para importarla. La galería permite reutilizar iconos. Se admiten PNG, JPEG y WebP de hasta 5 MiB. Si el sitio bloquea la descarga, sube el archivo. La copia JSON incluye los iconos guardados.
 
-<p><img src="../demo/editor.png" width="260" alt="Editor con opciones de página"><img src="../demo/theme.png" width="260" alt="Editor del tema Índigo"></p>
+[Editor con opciones de página](https://remakelive.github.io/Next-Desk/es/demo.html?scene=editor) · [Editor del tema Índigo](https://remakelive.github.io/Next-Desk/es/demo.html?scene=theme)
 
 ## Personalización
 
@@ -64,7 +66,7 @@ En **Ajustes → Tema** elige Menta, Índigo o Grafito, o ajusta fondo, botones,
 
 En la plantilla inicial, **Multimedia** agrupa las teclas de reproducción y volumen. **Sonora**, **Serein** y **Monitor** abren sus pantallas desde la cuadrícula. La tecla **Atrás** vuelve al nivel anterior. También sirven los controles de navegación del navegador. Recargar conserva la carpeta o pantalla abierta.
 
-![Carpeta Multimedia con controles de reproducción, volumen y acceso a plugins](../demo/media.png)
+[Carpeta Multimedia con controles de reproducción, volumen y acceso a plugins](https://remakelive.github.io/Next-Desk/es/demo.html?scene=media)
 
 En el ordenador, entra en edición con Ctrl+E, con **Ajustes → Panel → Editar panel** o con el botón derecho sobre una tecla.
 
@@ -94,7 +96,7 @@ Desde el equipo, abre **Ajustes → Plugins** para buscar, activar, desactivar, 
 
 **Los móviles vinculados pueden ejecutar todos los botones guardados**, incluidos los atajos y la apertura de aplicaciones. La pantalla completa del mezclador expone las sesiones de audio y permite cambiarlas. Si solo necesitas un nivel fijo, guarda la acción individual y quita la pantalla del mezclador. Revisa las acciones de los paneles que importes antes de guardarlos. Guarda un botón de Sonora con la acción **Abrir reproductor** para dar acceso a toda la página o elige un único comando para limitarlo a lo configurado.
 
-![Mezclador con sesiones simuladas](../demo/mixer.png)
+[Mezclador con sesiones simuladas](https://remakelive.github.io/Next-Desk/es/demo.html?scene=mixer)
 
 ## Compatibilidad
 

@@ -29,6 +29,7 @@ import PluginManager from './PluginManager.vue'
 const upload = ref<HTMLInputElement>()
 const preview = ref<ReturnType<typeof importWebDeck>>()
 const props = defineProps<{
+  initialTab?: string
   board: Board
   host: boolean
   devices: number
@@ -56,7 +57,7 @@ const emit = defineEmits<{
   find: []
   pair: []
 }>()
-const tab = ref('panel')
+const tab = ref(props.initialTab ?? 'panel')
 const sections = computed(() => [
   { value: 'panel', label: tr('Panel', 'Board') },
   { value: 'theme', label: tr('Tema', 'Theme') },

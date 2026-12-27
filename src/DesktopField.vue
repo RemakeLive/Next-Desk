@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PluginSearch from './PluginSearch.vue'
 import VoiceButton from './VoiceButton.vue'
 import SearchBox from './SearchBox.vue'
 import { ref, computed, onMounted, watch, nextTick, useId } from 'vue'
@@ -10,7 +11,10 @@ type Choice = { id: string; name: string; level?: number }
 const props = defineProps<{
   field: Field
   modelValue: unknown
-  api: <T>(route: string) => Promise<T>
+  revision: number
+  plugin: string
+  filter?: unknown
+  api: <T>(route: string, body?: unknown) => Promise<T>
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: string | number]
@@ -118,6 +122,19 @@ function choose(c: Choice) {
         @input="emit('update:modelValue', Number(($event.target as HTMLInputElement).value))"
       />
     </label>
+    <PluginSearch
+      v-else-if="field.suggestions"
+      :label="label"
+      :command="field.suggestions"
+      :plugin="plugin"
+      :api="api"
+      :revision="revision"
+      :filter="filter"
+      :limit="field.maxLength"
+      :value="String(modelValue ?? '')"
+      @change="emit('update:modelValue', $event)"
+      @suggest="emit('suggest', $event)"
+    />
     <div v-else-if="field.widget === 'search'" class="dictation-field">
       <span>{{ label }}</span>
       <div class="flex items-center gap-2">

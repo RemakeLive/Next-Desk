@@ -235,6 +235,7 @@
     "text": {
       "type": "string",
       "widget": "search",
+      "suggestions": "sonora.search",
       "title": {
         "es": "Búsqueda",
         "en": "Search",

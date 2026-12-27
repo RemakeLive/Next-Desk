@@ -1,53 +1,35 @@
-# Record the demo with Playwright
+# Interactive demo
 
-[Watch the video](demo/next-desk.mp4) · [Automation script](../scripts/demo.mjs) · [Presentation layout](../scripts/demo.html)
+[Open the demo](https://remakelive.github.io/Next-Desk/demo.html) · [Try the mixer](https://remakelive.github.io/Next-Desk/demo.html?scene=mixer) · [Search actions](https://remakelive.github.io/Next-Desk/demo.html?scene=search)
 
-The seven-scene walkthrough has Spanish captions. Playwright drives Chromium, records the production interface and takes screenshots for the Spanish guide. FFmpeg converts the WebM recording into a silent 1440 × 900 H.264 MP4. Duration varies by machine.
+The landing page, demo and both guides mount the same Vue board, controls and plugin components as Next Desk. Each example runs in a separate frame with in-memory preferences and a simulated host. Try the counter, open Media, edit a button or switch themes. Select Reset to start again. Changes are discarded when the example reloads.
 
-## First recording
+The demo uses sample tracks and simulated mixer, monitor and call data. Search for **Daybreak** in Sonora. Desktop commands, audio output, dictation, pairing and plugin installation require the desktop app.
 
-Install the [build tools](DEVELOPMENT.md) and FFmpeg with `libx264` support. Run these commands from the repository root.
+## Run locally
+
+Use Node.js 24 or later from the repository root.
 
 ```sh
 npm ci
+npm ci --prefix handbook
+npm run build --prefix handbook
+npm run preview --prefix handbook -- --host 127.0.0.1 --port 4180
+```
+
+Open [the local demo](http://127.0.0.1:4180/demo.html). Run `node scripts/check-guides.mjs http://127.0.0.1:4180/` in another terminal after installing Chromium with Playwright.
+
+## Record a silent walkthrough
+
+Install FFmpeg with libx264 support, then run these commands.
+
+```sh
 npx playwright install chromium
-ffmpeg -version
 npm run demo
 ```
 
-On Linux, `npx playwright install --with-deps chromium` can install missing browser libraries. It may require administrator privileges. The recording command builds the production app, starts Rust on an available local port and closes the process when finished. You can leave your usual board running.
+The [recorder](../scripts/demo.mjs) builds the site, serves it on a temporary loopback port and uses Chromium to operate the live examples. It writes `demo-output/next-desk.mp4`. Set `DEMO_LANG` to one of the eight locale IDs to change the language. To reuse a built site run `node scripts/demo.mjs`. The public site works without a recording.
 
-If the app is already built and you changed only the script or captions, run `node scripts/demo.mjs`. After changing Vue, Rust or styles, run `npm run demo` again.
+## Add an example
 
-## Scenes
-
-| Scene | Interaction | Guide screenshot |
-| --- | --- | --- |
-| 1. Your board | Open the Media folder. | [Board](demo/board.png) and [folder](demo/media.png) |
-| 2. Per-app audio | Raise one output by five points and mute another. | [Mixer](demo/mixer.png) |
-| 3. Mobile search | Open Plugins, select OBS Studio and type “grabacion”. | [Plugins](demo/plugins.png) and [search](demo/search.png) |
-| 4. Save favorites | Star an action, open it from Favorites and discard the draft. | Video only |
-| 5. Choose a language | Switch to Japanese, French and Spanish without reloading. | [Settings](demo/settings.png) |
-| 6. Customize the theme | Select Indigo in the temporary browser. | [Theme](demo/theme.png) |
-| 7. Organize pages | Change pages and expand the layout controls. | [Editor](demo/editor.png) |
-
-The script uses a temporary board, a fresh Chromium profile and simulated audio sessions. It intercepts mixer commands, allows local queries needed by the interface and blocks other APIs and external traffic. It avoids connecting to OBS or exposing personal applications and pairing codes.
-
-## Adapt the walkthrough
-
-- Edit the text in each `chapter` call. Its last argument switches between the 820 × 600 desktop board and a phone-sized 356 × 768 Chromium viewport.
-- Locate controls by role and accessible name. The `click` helper moves the pointer, clicks and leaves time to see the change. Use the `panel` locator for the second iframe to interact inside a plugin.
-- Call `shot` after verifying the target state. Add any new filename to the list copied to `docs/demo/`. If the scene count changes, update both the progress maximum and the caption total.
-- Conversion replaces the screenshots and MP4. Review `git status --short docs/demo` before publishing.
-
-Export filters out white startup frames and gray flashes from Chromium screenshots. If you change the presentation from dark to light, adjust the `blackframe` filter and `metadata` threshold in the FFmpeg step.
-
-## Verify the result
-
-Open the [MP4](demo/next-desk.mp4). Check text readability, pointer movement at each click and the final scene. Inspect the format and duration with this command.
-
-```sh
-ffprobe -v error -show_entries stream=codec_name,width,height:format=duration,size docs/demo/next-desk.mp4
-```
-
-If Chromium is missing, reinstall it with the project’s Playwright version. For `Unknown encoder 'libx264'`, choose an FFmpeg build that includes that encoder. If a control was renamed, check the last scene title in the log and update its locator. After building, run `npm run e2e -- -g "mobile editor"` to check the layout.
+Add a scene to [the scene list](../handbook/.vizepress/theme/copy.mjs) and its labels in every locale. Use [LiveExample.vue](../handbook/.vizepress/theme/LiveExample.vue) for navigation and [simulate.ts](../src/simulate.ts) for deterministic host replies. Add a link to the scene in the Markdown guides. GitHub renders the link and VizePress replaces it with the embedded component. [build-panels.mjs](../scripts/build-panels.mjs) compiles bundled Vue panels with the same Vize and WindRust compiler used by the desktop worker.

@@ -11,7 +11,7 @@ Ein Plugin kann Befehle für die Tasten registrieren, das Raster durch eine eige
 | [Monitor](../../plugins/monitor/) | CPU-Verlauf, Arbeitsspeicher, Laufwerk, gesamter Datenverkehr und Laufzeit. | Eine interne Abfrage zusammengefasster Messwerte ohne Prozessnamen oder Pfade. |
 | [OBS Studio](../../plugins/obs/) | Vierzehn Befehle und eigene Felder für Szene und Tastenkürzel. | Der [OBS-Client](../../server/obs.rs) verbindet sich über die lokale Loopback-Schnittstelle. Er akzeptiert nur Befehle gespeicherter Tasten. |
 
-![Sonora-Seite mit simulierter Warteschlange](images/sonora.png)
+[Sonora-Seite mit simulierter Warteschlange](https://remakelive.github.io/Next-Desk/de/demo.html?scene=sonora)
 
 ## Installation über den Browser
 
@@ -81,6 +81,8 @@ Mit dem Feld `widget` wählst du ein kompaktes Steuerelement. Verwende `shortcut
 
 Die Ansichten erhalten `theme` und die CSS-Variablen `--accent`, `--surface`, `--background`, `--radius` und `--gap`. Gib für das Standarddesign Ersatzwerte an, etwa `color: var(--accent, #c0f388)`.
 
+Sonora verwendet `"suggestions": "sonora.search"`. Rust lässt nur die interne, schreibgeschützte Suche desselben Plugins zu. Der Editor sendet `text` und optional `filter` und speichert nur den Suchtext.
+
 Verwende `"widget": "search"` für ein Textfeld mit Diktierfunktion. Mit `"voiceSearch": true` im Manifest erscheint die Mikrofontaste des Hosts. Beobachte `props.dictation?.value` für `{ text }` oder `{ focus: true }` zum Fokussieren der manuellen Eingabe. Das iframe erhält kein Audio. Nimm horizontale Bedienelemente mit `data-no-swipe` von der Zurück-Geste aus.
 
 ## Kompilierung und Berechtigungen
@@ -95,6 +97,6 @@ Der Sonora-Adapter stammt aus dem [TikTools-Beispiel](https://github.com/RemakeL
 
 ### Serein
 
-![Serein-Ansicht mit simulierten Anrufdaten](images/serein.png)
+[Serein-Ansicht mit simulierten Anrufdaten](https://remakelive.github.io/Next-Desk/de/demo.html?scene=serein)
 
 Das [Serein-Menü](https://github.com/ViceVerse-cz/Serein/blob/cba7149f9544499ae88182176337b048e37767ec/crates/platform/src/tray.rs) gruppiert zwei Kontrollkästchen für Sprachfunktionen und den Befehl zum Trennen der Verbindung zwischen zwei Trennlinien. Der Linux-Adapter erkennt das Symbol `serein` im Infobereich und prüft die Menüstruktur, bevor er auf die Kontrollkästchen zugreift. Ob ein Gespräch läuft, erkennt er daran, ob die Verbindung getrennt werden kann. Er fragt keine Konto- oder Kanalnamen ab. Er kann nur Mikrofon und Tonausgabe umschalten und das Fenster anzeigen. Fehlt das Symbol oder ist das Format inkompatibel, bleibt der Bereich für die Systemlautstärke verfügbar.

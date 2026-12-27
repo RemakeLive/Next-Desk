@@ -1,3 +1,4 @@
+import { preferences } from './preferences.ts'
 import { tr } from './i18n/index.ts'
 import { ref, watch } from 'vue'
 // Pick the higher contrast ink for a plugin's solid key, including custom colors.
@@ -78,7 +79,7 @@ export function parseTheme(data: Theme): Theme {
 const key = 'next-desk-theme-v1'
 function load() {
   try {
-    return parseTheme(JSON.parse(localStorage.getItem(key) ?? 'null'))
+    return parseTheme(JSON.parse(preferences.getItem(key) ?? 'null'))
   } catch {
     return null
   }
@@ -142,14 +143,14 @@ watch(
     root.classList.toggle('still', !!t && !t.motion)
     root.classList.toggle('uniform', !!t?.uniform)
     if (!t) {
-      localStorage.removeItem(key)
+      preferences.removeItem(key)
       root.style.removeProperty('--accent-ink')
       delete root.dataset.theme
       apply({})
       return
     }
     const settings = parseTheme(t)
-    localStorage.setItem(key, JSON.stringify(settings))
+    preferences.setItem(key, JSON.stringify(settings))
     root.style.setProperty('--accent-ink', ink(t.accent))
     root.dataset.theme = 'local'
     apply({

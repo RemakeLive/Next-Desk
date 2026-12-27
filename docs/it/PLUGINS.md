@@ -11,7 +11,7 @@ Un plugin può registrare comandi per i pulsanti, aggiungere una pagina che sost
 | [Monitor](../../plugins/monitor/) | Cronologia della CPU, memoria, disco, traffico totale e tempo di attività. | Una lettura interna delle metriche aggregate, senza nomi di processi né percorsi. |
 | [OBS Studio](../../plugins/obs/) | Quattordici comandi e campi specifici per scena e scorciatoia. | [Client OBS](../../server/obs.rs) collegato all’interfaccia di loopback locale. Sono ammessi solo i comandi dei pulsanti salvati. |
 
-![Pagina di Sonora con una coda simulata](images/sonora.png)
+[Pagina di Sonora con una coda simulata](https://remakelive.github.io/Next-Desk/it/demo.html?scene=sonora)
 
 ## Installazione dal browser
 
@@ -81,6 +81,8 @@ Il campo `widget` permette di scegliere un controllo compatto. Usa `shortcut` pe
 
 I pannelli ricevono `theme` e le variabili CSS `--accent`, `--surface`, `--background`, `--radius` e `--gap`. Fornisci valori di riserva per il tema predefinito. Puoi usare, per esempio, `color: var(--accent, #c0f388)`.
 
+Sonora usa `"suggestions": "sonora.search"`. Rust richiede una ricerca interna in sola lettura dello stesso plugin. L’editor invia `text` e il parametro facoltativo `filter` e salva la ricerca senza il token temporaneo.
+
 Usa `"widget": "search"` per un campo di testo con dettatura. Aggiungi `"voiceSearch": true` al manifesto per mostrare il microfono dell’host. Osserva `props.dictation?.value` per ricevere `{ text }` o `{ focus: true }` per attivare l’inserimento manuale. L’iframe non riceve audio. Escludi i controlli orizzontali dal gesto Indietro con `data-no-swipe`.
 
 ## Compilazione e autorizzazioni
@@ -95,6 +97,6 @@ L’adattatore di Sonora proviene dall’[esempio di TikTools](https://github.co
 
 ### Serein
 
-![Schermata di Serein con dati di chiamata simulati](images/serein.png)
+[Schermata di Serein con dati di chiamata simulati](https://remakelive.github.io/Next-Desk/it/demo.html?scene=serein)
 
 Il [menu di Serein](https://github.com/ViceVerse-cz/Serein/blob/cba7149f9544499ae88182176337b048e37767ec/crates/platform/src/tray.rs) raggruppa tra due separatori le due caselle di controllo per la voce e il comando di disconnessione. L’adattatore Linux individua l’icona `serein` nell’area di notifica e verifica la struttura del menu prima di usare le caselle. Determina lo stato della chiamata in base alla disponibilità del comando di disconnessione. Non richiede i nomi dell’account o del canale. Consente solo di attivare o disattivare il microfono e l’ascolto e di mostrare la finestra. Se l’icona manca o il formato non è compatibile, rimane disponibile la sezione del volume generale.

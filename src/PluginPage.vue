@@ -16,6 +16,7 @@ const props = defineProps<{
   invoke: (command: string, args: unknown) => Promise<unknown>
 }>()
 const emit = defineEmits<{ back: [] }>()
+const panelUrl = './plugin.html'
 const frame = ref<HTMLIFrameElement>()
 const ready = ref(false)
 const failure = ref('')
@@ -118,7 +119,7 @@ onUnmounted(() => {
     <iframe
       ref="frame"
       sandbox="allow-scripts"
-      src="/plugin.html"
+      :src="panelUrl"
       :title="plugin"
       @load="frameLoaded"
     />

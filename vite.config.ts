@@ -72,13 +72,18 @@ function frame(): Plugin {
   }
   return {
     name: 'sandboxed-plugin-frame',
+    config(_, env) {
+      if (env.mode === 'showcase')
+        return { resolve: { alias: { './stage/host.ts': resolve('src/stage/precompiled.ts') } } }
+    },
     generateBundle(_, bundle) {
-      // Keep the content-hashed URL. The embedded server returns Content-Encoding.
-      for (const asset of Object.values(bundle)) {
-        if (asset.type === 'asset' && asset.fileName.endsWith('.wasm'))
-          asset.source = gzipSync(asset.source)
+      if (this.environment.config.mode !== 'showcase') {
+        // Keep the content-hashed URL. The embedded server returns Content-Encoding.
+        for (const asset of Object.values(bundle)) {
+          if (asset.type === 'asset' && asset.fileName.endsWith('.wasm'))
+            asset.source = gzipSync(asset.source)
+        }
       }
-
       this.emitFile({ type: 'asset', fileName: 'plugin.html', source: html() })
     },
     configureServer(server) {

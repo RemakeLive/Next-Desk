@@ -18,7 +18,10 @@ const browser = window as Window & {
   SpeechRecognition?: Constructor
   webkitSpeechRecognition?: Constructor
 }
-const Engine = browser.SpeechRecognition ?? browser.webkitSpeechRecognition
+const Engine =
+  import.meta.env.MODE === 'showcase'
+    ? undefined
+    : (browser.SpeechRecognition ?? browser.webkitSpeechRecognition)
 const emit = defineEmits<{ text: [value: string]; fallback: [] }>()
 const listening = ref(false)
 const message = ref('')

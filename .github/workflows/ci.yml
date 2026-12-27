@@ -66,9 +66,9 @@ jobs:
       - run: npx playwright install --only-shell chromium
       - run: npm run e2e
       - if: runner.os != 'Windows'
-        run: tar -czf next-desk.tar.gz -C target/release next-desk plugins
+        run: tar -czf next-desk.tar.gz -C target/release next-desk plugins desk.mjs
       - if: runner.os == 'Windows'
-        run: Compress-Archive -Path target/release/next-desk.exe,target/release/plugins -DestinationPath next-desk.zip
+        run: Compress-Archive -Path target/release/next-desk.exe,target/release/plugins,target/release/desk.mjs -DestinationPath next-desk.zip
       - uses: actions/upload-artifact@v6
         with:
           name: next-desk-${{ runner.os }}-${{ runner.arch }}
@@ -98,6 +98,7 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: handbook/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm ci --prefix handbook --ignore-scripts --no-audit --no-fund
       - run: npm run build --prefix handbook
       - uses: actions/upload-artifact@v6

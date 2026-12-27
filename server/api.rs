@@ -117,10 +117,13 @@ impl Desk {
             "platform":std::env::consts::OS}),
         )
     }
-    fn save(&mut self, mut body: Value) -> Result<(), Failure> {
+    fn validate_board(&self, mut body: Value) -> Result<Board, Failure> {
         let next: Board = serde_json::from_value(body["board"].take())
             .map_err(|_| invalid("Formato de panel inválido."))?;
-        let next = next.validate(&self.catalog).map_err(invalid)?;
+        next.validate(&self.catalog).map_err(invalid)
+    }
+    fn save(&mut self, body: Value) -> Result<(), Failure> {
+        let next = self.validate_board(body)?;
         next.save(&self.file).map_err(|_| {
             fail(
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -361,12 +364,20 @@ pub async fn handle(
             desk.invite = None;
             desk.phones.clear();
         }
-        (Method::PUT, "desk") if owner => {
-            if body["revision"] != desk.revision {
+        (Method::PUT, "desk" | "validate") if owner => {
+            if body["revision"] != desk.revision
+                || body
+                    .get("catalogVersion")
+                    .is_some_and(|v| v != &desk.catalog_version)
+            {
                 return Err(fail(
                     StatusCode::CONFLICT,
                     "El panel cambió. Cancela la edición y vuelve a abrirla.",
                 ));
+            }
+            if route == "validate" {
+                desk.validate_board(body)?;
+                return Ok(Json(json!({"revision":desk.revision})));
             }
             desk.save(body)?;
         }

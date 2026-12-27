@@ -11,7 +11,7 @@
 | [モニター](../../plugins/monitor/) | CPUの履歴、メモリ、ディスク、累計通信量、稼働時間。 | 集計した測定値を内部で一括取得します。プロセス名やパスは含みません。 |
 | [OBS Studio](../../plugins/obs/) | 14種類のコマンドと、シーンやホットキー専用の項目。 | [OBSクライアント](../../server/obs.rs)がローカルのループバックインターフェースに接続します。保存済みのボタンのコマンドのみ受け付けます。 |
 
-![サンプルの再生キューを表示したSonoraのページ](images/sonora.png)
+[サンプルの再生キューを表示したSonoraのページ](https://remakelive.github.io/Next-Desk/ja/demo.html?scene=sonora)
 
 ## ブラウザーからインストールする
 
@@ -81,6 +81,8 @@ Next Deskを再コンパイルせずにページを追加し、登録済みの�
 
 パネルには `theme` とCSS変数 `--accent`、`--surface`、`--background`、`--radius`、`--gap` が渡されます。標準テーマ用に代替値を用意してください。例えば `color: var(--accent, #c0f388)` と指定します。
 
+Sonora は `"suggestions": "sonora.search"` を使います。Rust は同じプラグイン内の読み取り専用検索のみを許可します。編集画面は `text` と任意の `filter` を送り、一時トークンを除いた検索語を保存します。
+
 音声入力付きの文字列には `"widget": "search"` を使います。マニフェストに `"voiceSearch": true` を追加するとホストのマイクボタンが表示されます。`props.dictation?.value` を監視し、`{ text }` を受け取るか、`{ focus: true }` で入力欄にフォーカスを移します。iframe に音声は渡りません。横方向の操作を戻るジェスチャーから除外するには `data-no-swipe` を指定します。
 
 ## コンパイルと権限
@@ -95,6 +97,6 @@ Sonoraアダプターは[TikToolsのサンプル](https://github.com/RemakeLive/
 
 ### Serein
 
-![サンプルの通話データを表示したSereinの画面](images/serein.png)
+[サンプルの通話データを表示したSereinの画面](https://remakelive.github.io/Next-Desk/ja/demo.html?scene=serein)
 
 [Sereinのメニュー](https://github.com/ViceVerse-cz/Serein/blob/cba7149f9544499ae88182176337b048e37767ec/crates/platform/src/tray.rs)では、音声用のチェックボックス2つと切断操作が区切り線の間にまとめられています。Linuxアダプターは `serein` のトレイアイコンを識別し、チェックボックスを使う前にメニュー構造を確認します。切断操作が可能かどうかで通話状態を判定します。アカウント名やチャンネル名は要求しません。許可される操作はマイクと受信音声の切り替え、ウィンドウの表示だけです。トレイがない場合や形式に互換性がない場合でも、システム全体の音量調整は利用できます。

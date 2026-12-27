@@ -8,11 +8,11 @@
 
 在电脑上启动 Next Desk，打开[本机面板](http://127.0.0.1:5178/)。如果尚未安装，请从[成功的 CI 运行记录](https://github.com/RemakeLive/Next-Desk/actions/workflows/ci.yml)中下载适合你操作系统的软件包。依次解压外层和内层压缩包，确保 `plugins` 文件夹与可执行文件位于同一目录。
 
-![带有音频控件、文件夹和工具的初始面板](images/board.png)
+[带有音频控件、文件夹和工具的初始面板](https://remakelive.github.io/Next-Desk/zh-CN/demo.html?scene=board)
 
 打开 **设置 → 面板 → 语言**。可选语言包括西班牙语、英语、德语、法语、意大利语、葡萄牙语（巴西）、日语和简体中文。浏览器会记住你的选择。模板中的标题会随语言切换，自定义名称保持不变。手机和电脑可以分别使用不同语言。
 
-<img src="images/settings.png" width="280" alt="面板语言和偏好设置">
+[面板语言和偏好设置](https://remakelive.github.io/Next-Desk/zh-CN/demo.html?scene=settings)
 
 想在不向电脑发送指令的情况下练习操作，可以点按 **计数器**。点按环形箭头即可归零。打开 **多媒体** 查看文件夹内容。带有小斜箭头的按钮会打开全屏界面。点按 **返回** 回到面板。
 
@@ -38,7 +38,9 @@
 
 点击麦克风即可语音搜索。Sonora 会显示搜索结果，不会自动播放。在编辑器中，听写会填入搜索框。浏览器可能会使用在线语音服务。通过 HTTP 连接局域网或无法使用语音识别时，请使用键盘麦克风或手动输入。
 
-<p><img src="images/plugins.png" width="260" alt="手机上的插件目录"><img src="images/search.png" width="260" alt="筛选 OBS 录制操作"></p>
+在 Sonora 编辑器中输入至少两个字符。点按结果或按 Enter 填入歌曲和艺人名称。也可保存自定义搜索词。搜索时不会开始播放。
+
+[手机上的插件目录](https://remakelive.github.io/Next-Desk/zh-CN/demo.html?scene=plugins) · [筛选 OBS 录制操作](https://remakelive.github.io/Next-Desk/zh-CN/demo.html?scene=search)
 
 ## 在手机尺寸的界面中编辑
 
@@ -54,7 +56,7 @@
 
 编辑器使用当前文件夹或主页。在**配置**中搜索并选择应用或音频会话。在**外观**中选择颜色、输入符号、上传图片，或粘贴 HTTPS 网址并点击箭头导入图片。可以从图库重复使用图标。支持最大 5 MiB 的 PNG、JPEG 和 WebP 文件。如果网站阻止下载，请直接上传文件。JSON 备份包含已保存的图标。
 
-<p><img src="images/editor.png" width="260" alt="显示页面选项的编辑器"><img src="images/theme.png" width="260" alt="靛蓝主题编辑器"></p>
+[显示页面选项的编辑器](https://remakelive.github.io/Next-Desk/zh-CN/demo.html?scene=editor) · [靛蓝主题编辑器](https://remakelive.github.io/Next-Desk/zh-CN/demo.html?scene=theme)
 
 ## 个性化设置
 
@@ -64,7 +66,7 @@
 
 初始模板的 **多媒体** 文件夹集中放置了播放和音量按钮。点按网格中的 **Sonora**、**Serein** 或 **监控** 可打开对应界面。点按 **返回** 回到上一层，也可使用浏览器的导航控件。刷新后仍会保留已打开的文件夹或界面。
 
-![多媒体文件夹中的播放、音量控件和插件入口](images/media.png)
+[多媒体文件夹中的播放、音量控件和插件入口](https://remakelive.github.io/Next-Desk/zh-CN/demo.html?scene=media)
 
 在电脑上按 Ctrl+E、打开 **设置 → 面板 → 编辑面板** 或右键单击按钮，即可进入编辑模式。
 
@@ -94,7 +96,7 @@
 
 **已配对的手机可以执行所有已保存的按钮操作**，包括发送快捷键和打开应用。混音器的全屏界面允许查看和更改音频会话。如果只需设定固定音量，请保存单项操作并移除混音器界面。保存导入的面板前，请先检查其中的操作。保存 Sonora 的 **打开播放器** 按钮即可允许访问整个页面。若仅允许执行已配置的操作，请选择单个命令。
 
-![显示模拟音频会话的混音器](images/mixer.png)
+[显示模拟音频会话的混音器](https://remakelive.github.io/Next-Desk/zh-CN/demo.html?scene=mixer)
 
 ## 兼容性
 

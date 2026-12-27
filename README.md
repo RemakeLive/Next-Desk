@@ -2,9 +2,7 @@
 
 Control apps, audio and OBS from a browser or a paired phone. Next Desk runs on your computer. Each folder can group buttons or open a full-screen Vue interface.
 
-**[User guide](https://remakelive.github.io/Next-Desk/)** · **[Create plugins](https://remakelive.github.io/Next-Desk/plugins.html)** · [Watch the demo (Spanish, MP4)](https://github.com/RemakeLive/Next-Desk/raw/refs/heads/main/docs/demo/next-desk.mp4) · [Record with Playwright](docs/DEMO.md)
-
-![Starter board with buttons and folders](docs/images/board.png)
+**[Try Next Desk](https://remakelive.github.io/Next-Desk/)** · [Interactive demo](https://remakelive.github.io/Next-Desk/demo.html) · [User guide](https://remakelive.github.io/Next-Desk/guide.html) · [Create plugins](https://remakelive.github.io/Next-Desk/plugins.html) · [Agent CLI](docs/CLI.md)
 
 ## Open your board
 
@@ -27,11 +25,11 @@ To build from source, see [Development](docs/DEVELOPMENT.md).
 | Customize your phone | Adjust the palette and spacing under **Settings → Theme**. Each browser keeps its own preferences. |
 | Install a screen | Download [Focus](https://github.com/RemakeLive/Next-Desk/raw/refs/heads/main/examples/focus.ndplugin), select **Settings → Plugins → Install file** and confirm. Add **Focus session** to the board. |
 
-<p>
-  <img src="docs/images/plugins.png" width="30%" alt="Browse plugins on a phone">
-  <img src="docs/images/search.png" width="30%" alt="Search OBS recording actions">
-  <img src="docs/images/theme.png" width="30%" alt="Customize colors and buttons">
-</p>
+[Explore the mixer](https://remakelive.github.io/Next-Desk/demo.html?scene=mixer) · [Try Sonora](https://remakelive.github.io/Next-Desk/demo.html?scene=sonora) · [Edit a theme](https://remakelive.github.io/Next-Desk/demo.html?scene=theme) · [Record the demo](docs/DEMO.md)
+
+## Automate a local board
+
+With the desktop app running and Node 24 installed, run `node desk.mjs status` from the extracted package. The [CLI guide](docs/CLI.md) covers exporting the board, validating and applying edits, searching Sonora and running saved controls. Use `node scripts/desk.mjs` from a source checkout.
 
 ## Before pairing a phone
 

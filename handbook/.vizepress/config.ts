@@ -12,7 +12,8 @@ for (const [lang, t] of Object.entries(languages)) {
     description: 'Next Desk · ' + t.guide + ' · ' + t.plugins,
     themeConfig: {
       nav: [
-        { text: t.guide, link: root },
+        { text: 'Demo', link: root + 'demo' },
+        { text: t.guide, link: root + 'guide' },
         { text: t.plugins, link: root + 'plugins' },
       ],
       outline: { level: [2, 3], label: t.outline },

@@ -33,23 +33,13 @@ npm run e2e
 
 Playwright opens the real server in Chromium. It covers editing, saving, shortcuts, a QR code with a simulated invitation and layout at eight viewport sizes. It also tests lazy WASM loading, iframe isolation, a simulated Sonora queue, the mixer, search tabs, installation of the sample plugin, real system monitoring, button order, import and language switching.
 
-## Screenshots and video
+## Documentation and demo
 
-Follow [Record the demo](DEMO.md) to regenerate the Spanish MP4 and screenshots. After `npm run package` and `npx playwright install chromium`, run `node scripts/guide-images.mjs` to refresh the other seven sets of screenshots. Pass a language ID such as `ja` to refresh just one. The script uses a temporary board and simulated mixer, Sonora and Serein responses. Regression tests do not need a video recording.
+Follow [the demo guide](DEMO.md) to build the landing page, interactive demo and both guides in eight languages. The static build requires the root and handbook dependencies. The [local CLI](CLI.md) also works on temporary server instances.
 
-## Documentation site
+Edit the English [user guide](GUIDE.md) and [plugin guide](PLUGINS.md) under `docs/`. Translations use the same filenames in `docs/<locale>/`. [VizePress](https://github.com/RemakeLive/vizepress) generates the site from [the guide sources](../handbook/prepare.mjs) and [Vue components](../handbook/.vizepress/theme/). The check covers 32 localized routes. The documentation workflow rebuilds when app components or plugin sources change.
 
-The [site](https://remakelive.github.io/Next-Desk/) uses [VizePress](https://github.com/RemakeLive/vizepress), pinned to an alpha release in `handbook/package-lock.json`. To build and preview it independently with Node 24, run these commands from the repository root.
-
-```sh
-npm ci --prefix handbook
-npm run build --prefix handbook
-npm run preview --prefix handbook -- --host 127.0.0.1 --port 4180
-```
-
-Edit the English [user guide](GUIDE.md) and [plugin guide](PLUGINS.md) under `docs/`. Translations use the same filenames in `docs/<locale>/`. Keep English first in GitHub navigation. [Language settings](../handbook/languages.mjs) define the labels and paths. The [preparation script](../handbook/prepare.mjs) rebuilds `handbook/source/` from these two guides per language and copies only linked screenshots and the site icon. Development, parity and recording notes stay on GitHub.
-
-The static output is in `handbook/.vizepress/dist/`. To reproduce the GitHub Pages paths, set `VIZEPRESS_BASE=/Next-Desk/` for both build and preview. From another terminal with the root dependencies and Chromium installed, run `node scripts/check-guides.mjs http://127.0.0.1:4180/Next-Desk/`. For a root preview, omit `Next-Desk/`. The [documentation workflow](../.github/workflows/pages.yml) checks all 16 pages and deploys guide changes from `main`. You can also run it manually.
+The static output is in `handbook/.vizepress/dist/`. To reproduce the GitHub Pages paths, set `VIZEPRESS_BASE=/Next-Desk/` for both build and preview. From another terminal with the root dependencies and Chromium installed, run `node scripts/check-guides.mjs http://127.0.0.1:4180/Next-Desk/`. For a root preview, omit `Next-Desk/`. The [documentation workflow](../.github/workflows/pages.yml) checks all 32 pages and deploys guide changes from `main`. You can also run it manually.
 
 ## Opportunities for shared components
 

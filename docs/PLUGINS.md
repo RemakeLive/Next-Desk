@@ -11,7 +11,7 @@ A plugin can register button commands, supply a page that takes over the grid, o
 | [Monitor](../plugins/monitor/) | CPU history, memory, disk, cumulative traffic and uptime. | An internal read of aggregate metrics that excludes process names and file paths. |
 | [OBS Studio](../plugins/obs/) | Fourteen commands with fields for scenes and hotkeys. | The [OBS client](../server/obs.rs) connects over loopback and accepts commands from saved buttons only. |
 
-![Sonora with a simulated queue](images/sonora.png)
+[Sonora with a simulated queue](https://remakelive.github.io/Next-Desk/demo.html?scene=sonora)
 
 ## Install from a browser
 
@@ -73,6 +73,8 @@ Each title, description, notice and message includes `en` and `es`. You can add 
 
 For starter buttons, register a `pad.<button ID>` key in `messages`. Translation applies only when the saved Spanish label matches. To emphasize direct controls such as audio buttons, add `"keyStyle": "solid"` to the action. A custom theme takes precedence.
 
+Sonora’s search field declares `"widget": "search"` and `"suggestions": "sonora.search"`. Rust requires an internal read-only Sonora lookup on the same panel. The editor passes `text` and an optional `filter` and stores a reusable phrase. Tickets expire and stay out of the saved configuration. A search widget without a provider accepts typed or dictated text.
+
 Each entry in `fields` defines a localized title and a type. Actions list the field keys they use. Strings support length limits or an enumeration. Integers support nonnegative minimum and maximum values. Use `required` for mandatory fields and `default` for the initial value. The [Sonora manifest](../plugins/sonora/manifest.json) demonstrates all three variants. Translate enumeration keys through `messages` to preserve their stored values.
 
 The action registry supplies the picker groups. The editor turns each definition into a Remake UI `SchemaForm` schema and validates it before saving. Rust checks keys, types and bounds again against the same manifest. Custom labels stay as written. Some host diagnostics still appear in Spanish.
@@ -95,6 +97,6 @@ The Sonora adapter comes from the [TikTools example](https://github.com/RemakeLi
 
 ### Serein
 
-![Serein with simulated call status](images/serein.png)
+[Serein with simulated call status](https://remakelive.github.io/Next-Desk/demo.html?scene=serein)
 
 The [Serein menu](https://github.com/ViceVerse-cz/Serein/blob/cba7149f9544499ae88182176337b048e37767ec/crates/platform/src/tray.rs) groups two voice checkboxes and a disconnect action between separators. The Linux adapter identifies the `serein` tray and verifies this structure before using the checkboxes. It infers call status from whether disconnect is available. It never requests account or channel labels. The adapter can only toggle the microphone and listening or show the window. If the tray is missing or incompatible, system volume stays available.

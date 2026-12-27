@@ -8,11 +8,11 @@
 
 Run Next Desk on your computer and open the [local board](http://127.0.0.1:5178/). If you need the app, download the package for your operating system from a [successful build](https://github.com/RemakeLive/Next-Desk/actions/workflows/ci.yml). Extract both the downloaded archive and the archive inside it. Keep the `plugins` directory next to the executable.
 
-![The starter board with audio controls, a folder and tools](images/board.png)
+[The starter board with audio controls, a folder and tools](https://remakelive.github.io/Next-Desk/demo.html?scene=board)
 
 Open **Settings → Board → Language**. If the app starts in Spanish, choose **Ajustes → Panel → Idioma → English**. Each browser remembers its own language. You can choose English, Spanish, German, French, Italian, Brazilian Portuguese, Japanese or Simplified Chinese. The starter labels follow your selection. Names you enter yourself stay as written.
 
-<img src="images/settings.png" width="280" alt="Language and board preferences">
+[Language and board preferences](https://remakelive.github.io/Next-Desk/demo.html?scene=settings)
 
 Try **Counter** to practice without sending a command to your computer. The circular arrow resets it. Open **Media** to explore a folder. Small diagonal arrows mark full-screen plugin views. Use **Back** to return.
 
@@ -36,9 +36,11 @@ Use the arrow keys to move through suggestions. Page Up and Page Down jump six r
 | `@keyboard "keyboard shortcut"` | An exact phrase within the keyboard plugin. |
 | `@mixer volume` | Volume controls for individual apps. |
 
+In Sonora’s **Search and play** editor, type at least two characters. Choose a match with Enter or tap it to fill the title and artist. You can also save a free-form query. Results may change because the button stores a search phrase. The editor never starts playback.
+
 Tap the microphone to dictate a search. Sonora shows matches without starting playback. In the editor, dictation fills the search field. The browser may use an online speech service. On an HTTP LAN connection or if recognition is unavailable, use the keyboard microphone or type.
 
-<p><img src="images/plugins.png" width="260" alt="Plugin directory on a narrow screen"><img src="images/search.png" width="260" alt="Recording actions in OBS Studio"></p>
+[Plugin directory on a narrow screen](https://remakelive.github.io/Next-Desk/demo.html?scene=plugins) · [Recording actions in OBS Studio](https://remakelive.github.io/Next-Desk/demo.html?scene=search)
 
 ## Edit on a small screen
 
@@ -54,7 +56,7 @@ You can move **Settings** and it always stays on the board. Enable local keyboar
 
 The editor uses the current folder or home page. In **Configuration**, search for an app or audio session and select a result. In **Appearance**, choose a color, type a symbol, upload an image or paste an HTTPS URL and press the import arrow. The gallery lets you reuse icons. PNG, JPEG and WebP files up to 5 MiB are supported. If a site blocks the download, upload the file instead. Saved icons travel with JSON backups.
 
-<p><img src="images/editor.png" width="260" alt="Page layout controls"><img src="images/theme.png" width="260" alt="Indigo theme settings"></p>
+[Page layout controls](https://remakelive.github.io/Next-Desk/demo.html?scene=editor) · [Indigo theme settings](https://remakelive.github.io/Next-Desk/demo.html?scene=theme)
 
 ## Customize the board
 
@@ -64,7 +66,7 @@ In **Settings → Theme**, choose Mint, Indigo or Graphite. You can change the b
 
 On the starter board, **Media** groups playback and volume controls. **Sonora**, **Serein** and **Monitor** open directly from the grid. Use **Back** or browser navigation to return. Reloading keeps the current folder or plugin screen open.
 
-![Media folder with playback, volume and plugin controls](images/media.png)
+[Media folder with playback, volume and plugin controls](https://remakelive.github.io/Next-Desk/demo.html?scene=media)
 
 On the host, press Ctrl+E, choose **Settings → Board → Edit board** or right-click a button.
 
@@ -95,7 +97,7 @@ On the host, open **Settings → Plugins** to search, enable, disable, install o
 
 **Paired phones can run every saved button**, including shortcuts and app launches. The full mixer exposes audio sessions and lets phones change them. For a fixed level, save an individual action and remove the mixer screen. Review imported actions before saving. In Sonora, **Open player** grants access to the entire screen. A single command limits access to its stored parameters.
 
-![Mixer with simulated sessions](images/mixer.png)
+[Mixer with simulated sessions](https://remakelive.github.io/Next-Desk/demo.html?scene=mixer)
 
 ## Compatibility
 

@@ -104,6 +104,13 @@ impl Registry {
         for (key, f) in fields {
             if !text(&f["title"])
                 || (f["widget"] == "search" && (f["type"] != "string" || f.get("enum").is_some()))
+                // Typing must never execute a transport or other mutating command.
+                || f.get("suggestions").is_some_and(|command| {
+                    f["widget"] != "search" || m["panel"] != true ||
+                    !m["actions"].as_array().is_some_and(|actions| actions.iter().any(|a|
+                        command.is_string() && a["id"] == *command && a["internal"] == true
+                        && a["handler"] == "sonora.search"))
+                })
                 || f.get("widget").is_some_and(|w| {
                     !matches!(
                         w.as_str(),
@@ -470,4 +477,23 @@ fn rejects_ambiguous_action_ids_and_unknown_fields() {
     manifest["actions"][1]["fields"] = json!(["missing"]);
     write(&manifest);
     assert!(Registry::load(root.path()).is_err());
+}
+
+#[test]
+fn editor_suggestions_cannot_trigger_playback() {
+    let mut manifest: Value =
+        serde_json::from_str(include_str!("../plugins/sonora/manifest.json")).unwrap();
+    assert!(
+        Registry::default()
+            .register(manifest.clone(), Some(String::new()))
+            .is_ok()
+    );
+    for id in ["sonora.play", "sonora.search-play", "unknown"] {
+        manifest["fields"]["text"]["suggestions"] = json!(id);
+        assert!(
+            Registry::default()
+                .register(manifest.clone(), Some(String::new()))
+                .is_err()
+        );
+    }
 }
