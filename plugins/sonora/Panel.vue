@@ -9,13 +9,41 @@ const query = ref(props.config?.text ?? ''),
   queue = ref(null),
   hits = ref([]),
   queueQuery = ref(''),
-  limit = ref(8)
+  limits = ref({})
 const searching = ref(false),
   busy = ref(false),
   status = ref(t.loading),
   error = ref(''),
   searchError = ref('')
 const searchMode = computed(() => Boolean(query.value.trim()))
+const homeMode = ref(false)
+const shelves = ref([])
+const homeLoading = ref(false)
+const homeError = ref('')
+const groups = computed(() =>
+  searchMode.value ? [{ title: t.results, items: hits.value }] : shelves.value,
+)
+function showQueue() {
+  query.value = ''
+  homeMode.value = false
+}
+async function loadHome() {
+  if (homeLoading.value) return
+  query.value = ''
+  homeMode.value = true
+  homeLoading.value = true
+  homeError.value = ''
+  shelves.value = []
+  limits.value = {}
+  try {
+    shelves.value = await props.invoke('sonora.home', {})
+  } catch (e) {
+    homeError.value =
+      e.message === 'Esta versión de Sonora no ofrece Inicio.' ? t.homeUnsupported : explain(e)
+  } finally {
+    homeLoading.value = false
+  }
+}
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 const upcoming = computed(() =>
   (queue.value?.upcoming ?? [])
@@ -122,7 +150,7 @@ function find(now = false) {
   clearTimeout(delay)
   const id = ++version
   const text = query.value.trim()
-  limit.value = 8
+  limits.value = {}
   hits.value = []
   searchError.value = ''
   searching.value = false
@@ -270,42 +298,56 @@ onUnmounted(() => {
       <p v-if="error" class="error" role="alert">
         {{ error }} <button @click="error = ''">×</button>
       </p>
-      <template v-if="searchMode">
-        <div class="queue flex items-center justify-between gap-2">
-          <h2>{{ t.results }} · {{ hits.length }}</h2>
-          <button @click="query = ''">{{ t.queue }} · {{ queue?.upcoming.length || 0 }}</button>
-        </div>
-        <p v-if="query.trim().length < 2">{{ t.short }}</p>
-        <p v-else-if="searching" aria-live="polite">{{ t.searching }}</p>
-        <p v-else-if="searchError" class="error" role="alert">
-          {{ searchError }} <button @click="find(true)">{{ t.retry }}</button>
-        </p>
-        <p v-else-if="!hits.length">{{ t.nothing }}</p>
-        <ol v-else class="results">
-          <li v-for="(hit, i) in hits.slice(0, limit)" :key="hit.ticket || i">
-            <div class="result">
-              <small>{{ t[hit.kind] }} {{ seconds(hit.duration) }}</small>
-              <strong>{{ hit.title }}</strong>
-              <span>{{ hit.artist }}</span>
-            </div>
-            <div v-if="hit.ticket" class="choices flex gap-2">
-              <button
-                v-for="(symbol, op) in { 'play-hit': '▶', 'next-hit': '↳', 'add-hit': '＋' }"
-                :key="op"
-                :title="t['sonora.' + op]"
-                :aria-label="t['sonora.' + op] + ' · ' + hit.title + ' · ' + hit.artist"
-                :disabled="busy"
-                @click="send(op, hit)"
-              >
-                {{ symbol }}
+      <div class="types views flex gap-2">
+        <button :aria-pressed="!searchMode && !homeMode" @click="showQueue">
+          {{ t.queue }} · {{ queue?.upcoming.length || 0 }}
+        </button>
+        <button :aria-pressed="!searchMode && homeMode" :disabled="homeLoading" @click="loadHome">
+          {{ t['sonora.home'] }} ↻
+        </button>
+      </div>
+      <template v-if="searchMode || homeMode">
+        <template v-if="searchMode">
+          <p v-if="query.trim().length < 2">{{ t.short }}</p>
+          <p v-else-if="searching" aria-live="polite">{{ t.searching }}</p>
+          <p v-else-if="searchError" class="error" role="alert">
+            {{ searchError }} <button @click="find(true)">{{ t.retry }}</button>
+          </p>
+          <p v-else-if="!hits.length">{{ t.nothing }}</p>
+        </template>
+        <p v-else-if="homeLoading" aria-live="polite">{{ t.loading }}</p>
+        <p v-else-if="homeError" class="error" role="alert">{{ homeError }}</p>
+        <p v-else-if="!shelves.length">{{ t.homeEmpty }}</p>
+        <template v-for="(group, index) in groups" :key="index">
+          <h2 v-if="group.items.length">{{ group.title }} · {{ group.items.length }}</h2>
+          <ol v-if="group.items.length" class="results">
+            <li v-for="(hit, i) in group.items.slice(0, limits[index] || 8)" :key="hit.ticket || i">
+              <div class="result">
+                <small>{{ t[hit.kind] }} {{ seconds(hit.duration) }}</small>
+                <strong>{{ hit.title }}</strong>
+                <span>{{ hit.artist }}</span>
+              </div>
+              <div v-if="hit.ticket" class="choices flex gap-2">
+                <button
+                  v-for="(symbol, op) in { 'play-hit': '▶', 'next-hit': '↳', 'add-hit': '＋' }"
+                  :key="op"
+                  :title="t['sonora.' + op]"
+                  :aria-label="t['sonora.' + op] + ' · ' + hit.title + ' · ' + hit.artist"
+                  :disabled="busy"
+                  @click="send(op, hit)"
+                >
+                  {{ symbol }}
+                </button>
+              </div>
+              <span v-else>{{ t.unavailable }}</span>
+            </li>
+            <li v-if="group.items.length > (limits[index] || 8)">
+              <button @click="limits[index] = (limits[index] || 8) + 8">
+                {{ t.more }} · {{ group.items.length - (limits[index] || 8) }}
               </button>
-            </div>
-            <span v-else>{{ t.unavailable }}</span>
-          </li>
-          <li v-if="hits.length > limit">
-            <button @click="limit += 8">{{ t.more }} · {{ hits.length - limit }}</button>
-          </li>
-        </ol>
+            </li>
+          </ol>
+        </template>
       </template>
       <template v-else>
         <div class="queue flex items-center justify-between gap-2">
@@ -654,7 +696,7 @@ strong {
   .details form button {
     padding: 6px 9px;
   }
-  .details .types,
+  .details .types:not(.views),
   .details .primary span,
   .player > div:first-child {
     display: none;

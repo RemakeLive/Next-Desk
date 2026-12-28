@@ -83,6 +83,8 @@ function plugin(command: string, args: Record<string, string>) {
         upload: 2e6,
         uptime: 17800,
       }
+    case 'sonora.home':
+      return [{ title: 'Sonora', items: tracks }]
     case 'sonora.search':
       return tracks
         .filter((t) => (t.title + ' ' + t.artist).toLowerCase().includes(args.text.toLowerCase()))

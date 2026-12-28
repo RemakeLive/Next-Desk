@@ -147,6 +147,16 @@ test('a lazy WASM plugin renders a queue in isolation and routes only its comman
   await page.route('**/api/plugin', (route) => {
     const body = route.request().postDataJSON()
     calls.push(body)
+    if (body.command === 'sonora.home')
+      return route.fulfill({
+        json: [
+          {
+            title: 'Recomendaciones',
+            items: [{ title: 'Bahía', artist: 'Demo', kind: 'song', ticket: 'home1' }],
+          },
+          { title: 'Novedades', items: [{ title: 'Islas', artist: 'Demo', kind: 'album' }] },
+        ],
+      })
     if (body.command === 'sonora.search')
       return route.fulfill({
         json: [
@@ -189,6 +199,18 @@ test('a lazy WASM plugin renders a queue in isolation and routes only its comman
   await page.screenshot({ path: info.outputPath('sonora.png') })
   await frame.getByRole('textbox', { name: 'Filtrar cola' }).fill('costa')
   await expect(frame.getByText('Horizonte')).toHaveCount(0)
+  expect(calls.some((c) => (c as { command: string }).command === 'sonora.home')).toBe(false)
+  await frame.getByRole('button', { name: /Inicio/ }).click()
+  await expect(frame.getByText('Recomendaciones · 1')).toBeVisible()
+  await expect(frame.getByText('Islas')).toBeVisible()
+  await frame.getByRole('button', { name: /Reproducir ahora · Bahía/ }).click()
+  await expect
+    .poll(() => calls)
+    .toContainEqual(
+      expect.objectContaining({ command: 'sonora.play-hit', args: { ticket: 'home1' } }),
+    )
+  await frame.getByRole('button', { name: /A continuación/ }).click()
+  await expect(frame.getByText('Costa norte')).toBeVisible()
   await frame.getByRole('button', { name: 'Canción', exact: true }).click()
   await frame.getByRole('textbox', { name: 'Canción, artista o álbum' }).fill('Horizonte')
   await expect(frame.getByText('Prueba B')).toBeVisible()

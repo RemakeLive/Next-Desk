@@ -158,6 +158,21 @@
       "keywords": "música canción pista music player canción"
     },
     {
+      "id": "sonora.home",
+      "title": {
+        "es": "Inicio",
+        "en": "Home",
+        "de": "Startseite",
+        "fr": "Accueil",
+        "it": "Home",
+        "ja": "ホーム",
+        "pt-BR": "Início",
+        "zh-CN": "首页"
+      },
+      "internal": true,
+      "handler": "sonora.home"
+    },
+    {
       "id": "sonora.search",
       "title": {
         "es": "Buscar",
@@ -321,6 +336,26 @@
     }
   },
   "messages": {
+    "homeEmpty": {
+      "es": "Abre Inicio en Sonora y vuelve a intentarlo.",
+      "en": "Open Home in Sonora and try again.",
+      "de": "Öffne die Startseite in Sonora und versuche es erneut.",
+      "fr": "Ouvrez l’accueil de Sonora et réessayez.",
+      "it": "Apri Home in Sonora e riprova.",
+      "ja": "Sonora でホームを開き、もう一度お試しください。",
+      "pt-BR": "Abra o Início no Sonora e tente novamente.",
+      "zh-CN": "请在 Sonora 中打开首页后重试。"
+    },
+    "homeUnsupported": {
+      "es": "Esta versión de Sonora no ofrece Inicio.",
+      "en": "This version of Sonora does not support Home.",
+      "de": "Diese Sonora-Version unterstützt die Startseite nicht.",
+      "fr": "Cette version de Sonora ne prend pas en charge l’accueil.",
+      "it": "Questa versione di Sonora non supporta Home.",
+      "ja": "このバージョンの Sonora はホームに対応していません。",
+      "pt-BR": "Esta versão do Sonora não oferece Início.",
+      "zh-CN": "此版本的 Sonora 不支持首页。"
+    },
     "queue": {
       "es": "A continuación",
       "en": "Up next",
