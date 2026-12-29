@@ -199,5 +199,6 @@
   "Permissions": "Autorisations",
   "Refresh": "Actualiser",
   "Generate a new code to apply changes. The previous code stays valid until replaced or expired.": "Générez un nouveau code pour appliquer les modifications. Le code précédent reste valide jusqu’à son remplacement ou son expiration.",
-  "Permissions saved.": "Autorisations enregistrées."
+  "Permissions saved.": "Autorisations enregistrées.",
+  "Permissions changed. Check the result before trying again.": "Les autorisations ont changé. Vérifiez le résultat avant de réessayer."
 }

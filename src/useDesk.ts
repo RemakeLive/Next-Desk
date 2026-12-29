@@ -202,20 +202,27 @@ export function useDesk() {
     const screen = view.value
     if (!screen) return
     const grant = grantVersion.value
-    function assertCurrent(route: 'panel' | 'plugin') {
+    function assertCurrent(route: 'panel' | 'plugin', received = false) {
       if (
         screen !== view.value ||
         !desk.value ||
         (route === 'plugin' && grant !== grantVersion.value)
-      )
-        throw Object.assign(Error(tr('Acción no autorizada', 'Action not authorized')), {
-          status: 403,
-        })
+      ) {
+        // Suppress stale data even after a successful call. A completed write may
+        // already have taken effect, so do not describe it as a preflight denial.
+        const message = received
+          ? tr(
+              'Los permisos cambiaron. Comprueba el resultado antes de volver a intentarlo.',
+              'Permissions changed. Check the result before trying again.',
+            )
+          : tr('Acción no autorizada', 'Action not authorized')
+        throw Object.assign(Error(message), { status: 403, uncertain: received })
+      }
     }
     async function send<T>(route: 'panel' | 'plugin', body: unknown) {
       assertCurrent(route)
       const value = await api<T>(route, body)
-      assertCurrent(route)
+      assertCurrent(route, true)
       return value
     }
     return {

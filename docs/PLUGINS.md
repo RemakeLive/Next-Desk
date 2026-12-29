@@ -97,7 +97,7 @@ The Sonora adapter comes from the [TikTools example](https://github.com/RemakeLi
 
 ### Bundled native panels
 
-The [OBS manifest](../plugins/obs/manifest.json) uses the same `panel: true` screen key as Sonora. The frame calls `invoke('obs.control', { op: 'inventory' })` through an internal action. Arguments and results are JSON. Rejected commands expose a message and an optional HTTP status. Use ordinary buttons and local validity checks because the sandbox blocks form submission. Escape closes an open native dialog before leaving the screen.
+The [OBS manifest](../plugins/obs/manifest.json) uses the same `panel: true` screen key as Sonora. The frame calls `invoke('obs.control', { op: 'inventory' })` through an internal action. Arguments and results are JSON. Rejected commands expose a message and an optional HTTP status. If an error has `uncertain: true`, verify the result before retrying. This includes a reply withheld after a device permission change. Use ordinary buttons and local validity checks because the sandbox blocks form submission. Escape closes an open native dialog before leaving the screen.
 
 Only host-verified packages can use `precompile` and `deviceScopes`. Vize bundles local Vue components and icons at build time. WindRust includes their utility classes. The host selects an embedded artifact by ID after checking the bundled manifest and entry component. User uploads cannot supply an artifact or access the host session. Pairing renders the verified scope labels outside the frame. The native adapter owns the allowlist, device checks, limits and revocation.
 

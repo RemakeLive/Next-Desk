@@ -199,5 +199,6 @@
   "Permissions": "権限",
   "Refresh": "更新",
   "Generate a new code to apply changes. The previous code stays valid until replaced or expired.": "変更を適用するには新しいコードを生成してください。以前のコードは、置き換えられるか期限が切れるまで有効です。",
-  "Permissions saved.": "権限を保存しました。"
+  "Permissions saved.": "権限を保存しました。",
+  "Permissions changed. Check the result before trying again.": "権限が変更されました。もう一度試す前に結果を確認してください。"
 }

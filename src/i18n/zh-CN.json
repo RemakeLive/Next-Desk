@@ -199,5 +199,6 @@
   "Permissions": "权限",
   "Refresh": "刷新",
   "Generate a new code to apply changes. The previous code stays valid until replaced or expired.": "请生成新代码以应用更改。旧代码在被替换或过期之前仍然有效。",
-  "Permissions saved.": "权限已保存。"
+  "Permissions saved.": "权限已保存。",
+  "Permissions changed. Check the result before trying again.": "权限已更改。请先检查操作结果，再决定是否重试。"
 }

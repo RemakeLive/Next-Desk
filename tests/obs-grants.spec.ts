@@ -151,3 +151,69 @@ test('an open plugin refreshes grant changes and drops cached data when read is 
   await expect(main).not.toContainText(scene)
   await expect(main).not.toContainText('Recent events')
 })
+
+test('a grant revision crossing a successful write hides the reply and warns before retry', async ({
+  page,
+}) => {
+  let revision = 1
+  let writes = 0
+  await page.addInitScript(() => {
+    if (window === top) localStorage.setItem('language', 'en')
+  })
+  await page.route('**/api/desk', async (route) => {
+    const snapshot = await (await route.fetch()).json()
+    await route.fulfill({
+      json: {
+        ...snapshot,
+        board: { title: 'Paired ' + revision, columns: 4, pads: [], pages: [] },
+        host: false,
+        panelShortcuts: ['obs'],
+        pluginGrantVersion: revision,
+      },
+    })
+  })
+  await page.route('**/api/plugin', async (route) => {
+    const { args } = route.request().postDataJSON()
+    if (args.op === 'inventory')
+      return route.fulfill({
+        json: {
+          configured: true,
+          connected: true,
+          grantRevision: 2,
+          operations: [
+            {
+              name: 'StartRecord',
+              category: 'record',
+              scope: 'record',
+              input: [],
+              permitted: true,
+              available: true,
+            },
+          ],
+          events: [],
+          imageFormats: [],
+        },
+      })
+    expect(args).toMatchObject({ op: 'call', operation: 'StartRecord' })
+    writes++
+    // The plugin already saw grant 2. The board catches up while the reply is in flight.
+    revision = 2
+    await expect(page.locator('.plugin-location')).toContainText('Paired 2')
+    await route.fulfill({ json: { data: { marker: 'stale success payload' } } })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'OBS Studio', exact: true }).click()
+  const frame = page.frameLocator('iframe[title="obs"]')
+  const button = (name: string) => frame.getByRole('button', { name, exact: true })
+  await button('Outputs').click()
+  await frame
+    .getByRole('group', { name: 'Recording' })
+    .getByRole('button', { name: 'Start' })
+    .click()
+  await button('Run').click()
+  await expect(frame.getByRole('alert')).toContainText(
+    'Permissions changed. Check the result before trying again.',
+  )
+  await expect(frame.getByRole('main')).not.toContainText('stale success payload')
+  expect(writes).toBe(1)
+})

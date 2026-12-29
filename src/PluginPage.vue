@@ -50,8 +50,13 @@ function mount() {
       const value = await props.invoke(data.command, data.args)
       port?.postMessage({ id, value })
     } catch (e) {
-      const error = e as Error & { status?: number }
-      port?.postMessage({ id, error: error.message, status: error.status })
+      const error = e as Error & { status?: number; uncertain?: boolean }
+      port?.postMessage({
+        id,
+        error: error.message,
+        status: error.status,
+        uncertain: error.uncertain,
+      })
     }
   }
   const config = JSON.parse(JSON.stringify(props.config ?? {}))

@@ -33,7 +33,7 @@ window.addEventListener('message',function start(event){
     return new Promise((resolve,reject)=>{
       // Vue may wrap nested arguments in proxies. The SDK wire format is JSON.
       const payload=JSON.parse(JSON.stringify(args))
-      pending.set(id,result=>result.error?reject(Object.assign(Error(result.error),{status:result.status})):resolve(result.value))
+      pending.set(id,result=>result.error?reject(Object.assign(Error(result.error),{status:result.status,uncertain:result.uncertain})):resolve(result.value))
       port.postMessage({command,args:payload,id})
     })
   }
