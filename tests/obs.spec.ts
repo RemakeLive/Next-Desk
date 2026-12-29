@@ -16,6 +16,7 @@ const dummyStreamKey = 'synthetic-obs-secret-never-export'
 
 async function obsFixture() {
   let program = 'Desk A'
+  let slides = 'Synthetic slides'
   let counts = 0
   let closing = false
   const transportErrors: Error[] = []
@@ -63,6 +64,7 @@ async function obsFixture() {
       'GetInputVolume',
       'SetInputVolume',
       'GetSceneItemList',
+      'SetSceneItemTransform',
       'GetRecordStatus',
       'GetStreamStatus',
       'GetStreamServiceSettings',
@@ -111,8 +113,7 @@ async function obsFixture() {
           responseData = {
             sceneItems: [
               {
-                sourceName:
-                  requestData?.sceneName === 'B: Slides' ? 'Synthetic slides' : 'Synthetic tone',
+                sourceName: requestData?.sceneName === 'B: Slides' ? slides : 'Synthetic tone',
                 sceneItemId: 1,
                 sceneItemEnabled: true,
               },
@@ -215,6 +216,10 @@ async function obsFixture() {
   return {
     port: address.port,
     connections: () => counts,
+    restart: () => {
+      slides = 'Replacement slides'
+      for (const client of clients) client.destroy()
+    },
     operations,
     transitions,
     volumes,
@@ -233,10 +238,9 @@ async function obsFixture() {
   }
 }
 
-test('OBS panel and CLI use the same host session and permission policy', async ({
-  page,
-}, info) => {
-  test.setTimeout(60000)
+async function withObsHost(
+  run: (fixture: Awaited<ReturnType<typeof obsFixture>>, port: string) => Promise<void>,
+) {
   const fixture = await obsFixture()
   const temp = await mkdtemp('test-results/obs-fixture-')
   const binary = join(
@@ -262,7 +266,23 @@ test('OBS panel and CLI use the same host session and permission policy', async 
   try {
     const [output] = await once(dispatch.stdout, 'data')
     const port = /http:\/\/127\.0\.0\.1:(\d+)/.exec(String(output))?.[1]
-    expect(port).toBeDefined()
+    if (!port) throw Error('Expected Next Desk host port')
+    await run(fixture, port)
+  } finally {
+    await fixture.stop()
+    dispatch.kill()
+    await exit
+    await rm(temp, { recursive: true, force: true })
+  }
+  expect(fixture.transportErrors).toEqual([])
+  expect(Buffer.concat(logs).toString()).not.toContain(dummyStreamKey)
+}
+
+test('OBS panel and CLI use the same host session and permission policy', async ({
+  page,
+}, info) => {
+  test.setTimeout(60000)
+  await withObsHost(async (fixture, port) => {
     const url = 'http://127.0.0.1:' + port
     await page.addInitScript(() => {
       if (window === top) localStorage.setItem('language', 'en')
@@ -492,14 +512,66 @@ test('OBS panel and CLI use the same host session and permission policy', async 
     await expect(obs).toBeFocused()
     expect(unexpected).toEqual([])
     expect(compilers).toEqual([])
-  } finally {
-    await fixture.stop()
-    dispatch.kill()
-    await exit
-    await rm(temp, { recursive: true, force: true })
-  }
-  expect(fixture.transportErrors).toEqual([])
-  expect(Buffer.concat(logs).toString()).not.toContain(dummyStreamKey)
+  })
+})
+
+test('restarting OBS invalidates staged edits and snapshots even if scene and item IDs repeat', async ({
+  page,
+}) => {
+  await withObsHost(async (fixture, port) => {
+    await page.addInitScript(() => {
+      if (window === top) localStorage.setItem('language', 'en')
+    })
+    const calls: number[] = []
+    const batches: number[] = []
+    page.on('request', (request) => {
+      if (!request.url().endsWith('/api/plugin')) return
+      const { args } = request.postDataJSON()
+      if (args.op === 'call') calls.push(args.collectionEpoch)
+      if (args.op === 'batch') batches.push(args.collectionEpoch)
+    })
+    await page.goto('http://127.0.0.1:' + port)
+    await page.getByRole('button', { name: 'OBS Studio', exact: true }).click()
+    const frame = page.frameLocator('iframe[title="obs"]')
+    const button = (name: string) => frame.getByRole('button', { name, exact: true })
+    const program = frame.getByRole('combobox', { name: 'Program', exact: true })
+    await program.selectOption('B: Slides')
+    const shot = frame.getByRole('img', { name: 'B: Slides' })
+    const capture = frame
+      .getByRole('group', { name: 'Program', exact: true })
+      .getByRole('button', { name: 'Snapshot' })
+    await expect(capture).toHaveAttribute('title', 'Snapshot · B: Slides')
+    await capture.click()
+    await expect(shot).toBeVisible()
+    await frame.locator('.sources select').selectOption('B: Slides')
+    await frame
+      .getByRole('group', { name: 'Synthetic slides' })
+      .getByRole('button', { name: 'Transform' })
+      .click()
+    const itemId = frame.getByRole('spinbutton', { name: /scene Item Id/ })
+    await expect(itemId).toHaveValue('1')
+    await frame.locator('textarea').fill('{"positionX":42}')
+    await button('Add to batch').click()
+    await expect(button('Run batch')).toBeEnabled()
+
+    // No collection-change event. The new server uses the same scene and item 1.
+    fixture.restart()
+    await expect.poll(fixture.connections, { timeout: 10000 }).toBe(2)
+    await expect(button('Run batch')).toHaveCount(0)
+    await expect(itemId).toHaveValue('')
+    await expect(frame.locator('textarea')).toHaveValue('')
+    await button('Scenes').click()
+    await expect(program).toHaveValue('B: Slides')
+    await expect(frame.getByText('Replacement slides', { exact: true })).toBeVisible()
+    await expect(shot).toHaveCount(0)
+    expect(fixture.operations).not.toContain('SetSceneItemTransform')
+    await capture.click()
+    await expect(shot).toBeVisible()
+    expect(calls[0]).toBe(0)
+    expect(batches[0]).toBe(0)
+    expect(calls.at(-1)).toBeGreaterThan(calls[0])
+    expect(batches.at(-1)).toBe(calls.at(-1))
+  })
 })
 
 test('synthetic browser preview receives both tracks and revokes playback', async ({ page }) => {

@@ -226,7 +226,7 @@ fn prevents_unbounded_arguments_unsafe_outputs_and_invalid_adapters() {
     assert!(owner_events.contains("private default text"));
 }
 
-type Fake = WebSocketStream<TcpStream>;
+pub(crate) type Fake = WebSocketStream<TcpStream>;
 
 #[test]
 fn pairing_offers_only_the_scope_ids_enforced_by_the_host() {
@@ -249,7 +249,7 @@ async fn push(socket: &mut Fake, op: u8, data: Value) {
         .unwrap();
 }
 
-async fn pull(socket: &mut Fake) -> (u64, Value) {
+pub(crate) async fn pull(socket: &mut Fake) -> (u64, Value) {
     envelope(socket.next().await).unwrap()
 }
 
@@ -267,7 +267,7 @@ async fn handshake(listener: &TcpListener) -> Fake {
     .await
 }
 
-async fn handshake_with(listener: &TcpListener, operations: &[&str]) -> Fake {
+pub(crate) async fn handshake_with(listener: &TcpListener, operations: &[&str]) -> Fake {
     let mut socket = identify_fixture(listener).await;
     answer_capabilities(&mut socket, operations).await;
     socket
@@ -314,7 +314,7 @@ async fn answer_capabilities(socket: &mut Fake, operations: &[&str]) {
     .await;
 }
 
-async fn answer(socket: &mut Fake, request: &Value, data: Value) {
+pub(crate) async fn answer(socket: &mut Fake, request: &Value, data: Value) {
     push(
         socket,
         7,
@@ -378,6 +378,7 @@ async fn uses_one_authenticated_session_for_calls_events_and_batches() {
         .command(
             reader.clone(),
             Command::Call {
+                collection_epoch: None,
                 operation: "GetStreamStatus".into(),
                 args: empty(),
             },
@@ -394,6 +395,7 @@ async fn uses_one_authenticated_session_for_calls_events_and_batches() {
         .command(
             Access::Owner,
             Command::Batch {
+                collection_epoch: None,
                 calls: vec![
                     Call {
                         operation: "SetCurrentProgramScene".into(),
@@ -439,6 +441,7 @@ async fn uncertain_write_is_not_replayed_when_a_read_reconnects() {
         .command(
             Access::Owner,
             Command::Call {
+                collection_epoch: None,
                 operation: "SetCurrentProgramScene".into(),
                 args: json!({"sceneName":"Synthetic"}),
             },
@@ -450,6 +453,7 @@ async fn uncertain_write_is_not_replayed_when_a_read_reconnects() {
         .command(
             Access::Owner,
             Command::Call {
+                collection_epoch: None,
                 operation: "GetSceneList".into(),
                 args: empty(),
             },
@@ -474,6 +478,7 @@ async fn revoked_grant_cannot_dispatch_and_batch_is_checked_up_front() {
             .command(
                 access.clone(),
                 Command::Batch {
+                    collection_epoch: None,
                     calls: vec![
                         Call {
                             operation: "GetSceneList".into(),
@@ -494,6 +499,7 @@ async fn revoked_grant_cannot_dispatch_and_batch_is_checked_up_front() {
             .command(
                 access.clone(),
                 Command::Batch {
+                    collection_epoch: None,
                     calls: (0..17)
                         .map(|_| Call {
                             operation: "GetSceneList".into(),
@@ -557,6 +563,7 @@ async fn cancel_pending_writes(disable_plugin: bool) {
                 .command(
                     access,
                     Command::Call {
+                        collection_epoch: None,
                         operation: "SetCurrentProgramScene".into(),
                         args: json!({"sceneName":name}),
                     },
@@ -573,7 +580,7 @@ async fn cancel_pending_writes(disable_plugin: bool) {
     } else {
         revoke.send(true).unwrap();
     }
-    assert!(matches!(active.await.unwrap(), Err(Error::Restricted)));
+    assert!(matches!(active.await.unwrap(), Err(Error::RevokedWrite)));
     assert!(matches!(queued.await.unwrap(), Err(Error::Restricted)));
     fixture.await.unwrap();
 }
@@ -626,7 +633,13 @@ async fn every_available_operation_dispatches_in_order_against_a_synthetic_peer(
             })
             .collect();
         let reply = client
-            .command(Access::Owner, Command::Batch { calls })
+            .command(
+                Access::Owner,
+                Command::Batch {
+                    collection_epoch: None,
+                    calls,
+                },
+            )
             .await
             .unwrap();
         let rows = reply["results"].as_array().unwrap();
@@ -702,6 +715,7 @@ async fn pauses_dispatch_and_refreshes_capabilities_after_collection_change() {
                 .command(
                     Access::Owner,
                     Command::Call {
+                        collection_epoch: None,
                         operation: op.into(),
                         args
                     }
@@ -715,6 +729,7 @@ async fn pauses_dispatch_and_refreshes_capabilities_after_collection_change() {
             .command(
                 Access::Owner,
                 Command::Batch {
+                    collection_epoch: None,
                     calls: vec![Call {
                         operation: "GetStats".into(),
                         args: empty(),
@@ -743,6 +758,7 @@ async fn pauses_dispatch_and_refreshes_capabilities_after_collection_change() {
             .command(
                 Access::Owner,
                 Command::Call {
+                    collection_epoch: None,
                     operation: "GetSceneList".into(),
                     args: empty()
                 }
@@ -754,6 +770,7 @@ async fn pauses_dispatch_and_refreshes_capabilities_after_collection_change() {
         .command(
             Access::Owner,
             Command::Call {
+                collection_epoch: None,
                 operation: "GetStats".into(),
                 args: empty(),
             },
@@ -791,6 +808,7 @@ async fn reconnect_during_collection_change_uses_only_identify_and_never_replays
         .command(
             Access::Owner,
             Command::Call {
+                collection_epoch: None,
                 operation: "SetCurrentProgramScene".into(),
                 args: json!({"sceneName":"Synthetic"}),
             },
@@ -804,11 +822,13 @@ async fn reconnect_during_collection_change_uses_only_identify_and_never_replays
     assert_eq!(resumed_transport["connected"], true);
     assert_eq!(resumed_transport["transitioning"], true);
     release.send(()).unwrap();
-    wait_for_collection(&client, 2).await;
+    // Changing, the dropped connection and Changed each invalidate the epoch.
+    wait_for_collection(&client, 3).await;
     let reply = client
         .command(
             Access::Owner,
             Command::Call {
+                collection_epoch: None,
                 operation: "GetStats".into(),
                 args: empty(),
             },
@@ -817,4 +837,67 @@ async fn reconnect_during_collection_change_uses_only_identify_and_never_replays
         .unwrap();
     assert_eq!(reply["data"]["activeFps"], 60);
     fake.await.unwrap();
+}
+
+#[tokio::test]
+async fn dropped_session_invalidates_queued_item_writes_even_when_ids_are_reused() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (received, in_flight) = oneshot::channel();
+    let (drop_socket, release) = oneshot::channel();
+    let fixture = tokio::spawn(async move {
+        async fn items(socket: &mut Fake, source: &str) {
+            let (_, list) = pull(socket).await;
+            assert_eq!(list["requestType"], "GetSceneItemList");
+            assert_eq!(list["requestData"]["sceneName"], "Studio");
+            answer(
+                socket,
+                &list,
+                json!({"sceneItems":[{"sceneItemId":7,"sourceName":source}]}),
+            )
+            .await;
+        }
+        let requests = ["GetStats", "GetSceneItemList", "SetSceneItemEnabled"];
+        let mut socket = handshake_with(&listener, &requests).await;
+        items(&mut socket, "Original").await;
+        let (_, read) = pull(&mut socket).await;
+        assert_eq!(read["requestType"], "GetStats");
+        received.send(()).unwrap();
+        release.await.unwrap();
+        socket.close(None).await.unwrap();
+        let mut socket = handshake_with(&listener, &requests).await;
+        items(&mut socket, "Replacement").await;
+    });
+    let client = Client::new(Some(port), Some("example".into()));
+    let send = |v| client.command(Access::Owner, serde_json::from_value(v).unwrap());
+    let list = json!({"op":"call","operation":"GetSceneItemList","args":{"sceneName":"Studio"}});
+    let first = send(list.clone()).await.unwrap();
+    assert_eq!(first["data"]["sceneItems"][0]["sourceName"], "Original");
+    let epoch = client.state.lock().unwrap().collection_epoch;
+    let mut read = std::pin::pin!(send(json!({"op":"call","operation":"GetStats"})));
+    assert!(futures_util::poll!(&mut read).is_pending());
+    in_flight.await.unwrap();
+    // Poll both futures into the worker queue while the first socket is still open.
+    let edit = json!({"operation":"SetSceneItemEnabled","args":{"sceneName":"Studio","sceneItemId":7,"sceneItemEnabled":false}});
+    let mut call = edit.clone();
+    call["op"] = json!("call");
+    let batch = json!({"op":"batch","calls":[edit]});
+    let mut stale = std::pin::pin!(send(call.clone()));
+    let mut stale_batch = std::pin::pin!(send(batch.clone()));
+    assert!(futures_util::poll!(&mut stale).is_pending());
+    assert!(futures_util::poll!(&mut stale_batch).is_pending());
+    drop_socket.send(()).unwrap();
+    assert!(matches!(read.await, Err(Error::Offline)));
+    assert!(matches!(stale.await, Err(Error::StaleCollection)));
+    assert!(matches!(stale_batch.await, Err(Error::StaleCollection)));
+    let next = send(json!({"op":"inventory"})).await.unwrap();
+    assert_eq!(next["collectionEpoch"], epoch + 1);
+    // A stale screen may submit after the worker has already reconnected.
+    for mut staged in [call, batch] {
+        staged["collectionEpoch"] = json!(epoch);
+        assert!(matches!(send(staged).await, Err(Error::StaleCollection)));
+    }
+    let second = send(list).await.unwrap();
+    assert_eq!(second["data"]["sceneItems"][0]["sourceName"], "Replacement");
+    fixture.await.unwrap();
 }

@@ -56,6 +56,7 @@ const props = defineProps<{
 const t = props.messages
 const inventory = ref<Inventory>()
 const error = ref('')
+const uncertain = ref('')
 const busy = ref(false)
 const section = ref<'scenes' | 'audio' | 'outputs' | 'catalog'>('scenes')
 const tabs = [
@@ -218,21 +219,50 @@ function message(failure: unknown) {
   return failure instanceof Error ? failure.message : String(failure)
 }
 
+function clearNotice() {
+  error.value = ''
+  uncertain.value = ''
+}
+
 // A phone may keep a write grant after losing access to status and meters.
 // Drop cached data and ignore replies from the previous access or collection.
 let generation = 0
-async function request<T>(body: Data) {
+type Command =
+  | { op: 'inventory' }
+  | { op: 'events'; after: number }
+  | ({ op: 'call' } & Call)
+  | { op: 'batch'; calls: Call[] }
+
+async function request<T>(body: Command) {
   const sent = generation
+  // OBS getters are read-only. The generic plugin bridge cannot distinguish
+  // a discarded polling response from a discarded mutation result.
+  const mutating =
+    (body.op === 'call' && !body.operation.startsWith('Get')) ||
+    (body.op === 'batch' && body.calls.some((call) => !call.operation.startsWith('Get')))
+  // Bind every dispatch, including delayed T-bar updates and read batches, to
+  // the inventory that populated the controls. OBS may restart before our next poll.
+  const payload =
+    body.op === 'call' || body.op === 'batch'
+      ? { ...body, collectionEpoch: inventory.value?.collectionEpoch }
+      : body
   try {
-    const reply = await props.invoke<T>('obs.control', body)
-    if (sent !== generation) throw Error(t.unavailable)
+    const reply = await props.invoke<T>('obs.control', payload)
+    if (sent !== generation) {
+      if (mutating) throw Object.assign(Error(t.uncertainWrite), { uncertain: true })
+      throw Error(t.unavailable)
+    }
     return reply
   } catch (failure) {
-    if (sent === generation && (failure as { status?: number })?.status === 403) {
+    const problem = failure as { status?: number; uncertain?: boolean }
+    // Polls and automatic permission refreshes must not erase an uncertain write.
+    if (mutating && problem?.uncertain) uncertain.value = message(failure)
+    if (sent === generation && problem?.status === 403) {
       resetCollection()
       inventory.value = undefined
       lastConnect = Date.now()
     }
+    if (!mutating && problem?.uncertain) throw Error(t.unavailable)
     throw failure
   }
 }
@@ -250,6 +280,7 @@ function resetCollection() {
   form.value = {}
   result.value = undefined
   pendingTBar = undefined
+  clearTimeout(tbarTimer)
 }
 
 async function connect() {
@@ -304,6 +335,7 @@ async function refresh() {
 
 async function refreshInput() {
   if (!selectedInput.value) return
+  const sent = generation
   const inputName = selectedInput.value
   const names = inputReads.filter(ready)
   await Promise.all(
@@ -316,7 +348,7 @@ async function refreshInput() {
         })
         if (selectedInput.value === inputName) data.value[operation] = reply.data
       } catch {
-        if (selectedInput.value === inputName) delete data.value[operation]
+        if (sent === generation && selectedInput.value === inputName) delete data.value[operation]
       }
     }),
   )
@@ -324,6 +356,7 @@ async function refreshInput() {
 
 async function refreshEvents(current: Inventory) {
   const reply = await request<Events>({ op: 'events', after: cursor })
+  if (current !== inventory.value) return
   if (reply.grantRevision !== current.grantRevision) {
     resetCollection()
     inventory.value = undefined
@@ -387,7 +420,7 @@ async function tick() {
 async function call(name: string, args: Data = {}, update = !name.startsWith('Get')) {
   if (!ready(name) || busy.value) return
   busy.value = true
-  error.value = ''
+  clearNotice()
   try {
     const submitted = section.value === 'catalog' && operation.value === name ? form.value : null
     if (submitted) result.value = undefined
@@ -488,7 +521,7 @@ async function sendBatch() {
   const calls = queued.value
   queued.value = []
   busy.value = true
-  error.value = ''
+  clearNotice()
   try {
     result.value = undefined
     result.value = await request<Data>({ op: 'batch', calls })
@@ -524,11 +557,12 @@ function scheduleTBar() {
     pendingTBar = undefined
     if (!args || stopped) return
     sendingTBar = true
+    const sent = generation
     lastTBar = Date.now()
     try {
       await request({ op: 'call', operation: 'SetTBarPosition', args })
     } catch (failure) {
-      pendingTBar = undefined
+      if (sent === generation) pendingTBar = undefined
       error.value = message(failure)
     } finally {
       sendingTBar = false
@@ -611,10 +645,10 @@ onUnmounted(() => {
       </div>
     </header>
 
-    <div v-if="error" class="notice flex items-center gap-2" role="alert">
+    <div v-if="uncertain || error" class="notice flex items-center gap-2" role="alert">
       <CircleAlert :size="17" aria-hidden="true" />
-      <p class="flex-1">{{ error }}</p>
-      <button type="button" class="tool" :aria-label="t.close" @click="error = ''">
+      <p class="flex-1">{{ uncertain || error }}</p>
+      <button type="button" class="tool" :aria-label="t.close" @click="clearNotice">
         <X :size="16" />
       </button>
     </div>
@@ -693,6 +727,7 @@ onUnmounted(() => {
           <label class="lever flex items-center gap-3"
             >T-bar
             <input
+              :key="inventory?.collectionEpoch"
               type="range"
               min="0"
               max="1"

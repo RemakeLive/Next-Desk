@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page, type Route } from '@playwright/test'
 
 test('an open plugin refreshes grant changes and drops cached data when read is revoked', async ({
   page,
@@ -152,11 +152,20 @@ test('an open plugin refreshes grant changes and drops cached data when read is 
   await expect(main).not.toContainText('Recent events')
 })
 
-test('a grant revision crossing a successful write hides the reply and warns before retry', async ({
-  page,
-}) => {
+async function revokedCommand(
+  page: Page,
+  race: 'root-write' | 'batch' | 'event-write' | 'root-read',
+) {
   let revision = 1
-  let writes = 0
+  let attempts = 0
+  let pendingPoll: Route | undefined
+  const batch = race === 'batch'
+  const read = race === 'root-read'
+  const viaEvent = race === 'event-write'
+  const operation = read ? 'GetStats' : batch ? 'ToggleRecord' : 'StartRecord'
+  const frame = page.frameLocator('iframe[title="obs"]')
+  const unavailable = frame.getByText('This operation is unavailable')
+  const warning = 'The operation may have completed. Check OBS before trying again.'
   await page.addInitScript(() => {
     if (window === top) localStorage.setItem('language', 'en')
   })
@@ -174,46 +183,108 @@ test('a grant revision crossing a successful write hides the reply and warns bef
   })
   await page.route('**/api/plugin', async (route) => {
     const { args } = route.request().postDataJSON()
+    const state = {
+      connected: true,
+      obsVersion: '32-fixture',
+      collectionEpoch: 7,
+      grantRevision: viaEvent && !attempts ? 1 : 2,
+      events: [],
+      cursor: 0,
+    }
     if (args.op === 'inventory')
       return route.fulfill({
         json: {
+          ...state,
           configured: true,
-          connected: true,
-          grantRevision: 2,
-          operations: [
-            {
-              name: 'StartRecord',
-              category: 'record',
-              scope: 'record',
-              input: [],
-              permitted: true,
-              available: true,
-            },
-          ],
-          events: [],
+          operations: (viaEvent ? [operation, 'GetStats'] : [operation]).map((name) => ({
+            name,
+            category: name === 'GetStats' ? 'general' : 'record',
+            scope: name === 'GetStats' ? 'read' : 'record',
+            input: [],
+            permitted: !attempts,
+            available: !attempts,
+          })),
           imageFormats: [],
         },
       })
-    expect(args).toMatchObject({ op: 'call', operation: 'StartRecord' })
-    writes++
-    // The plugin already saw grant 2. The board catches up while the reply is in flight.
-    revision = 2
-    await expect(page.locator('.plugin-location')).toContainText('Paired 2')
+    if (args.op === 'events') {
+      if (!viaEvent || attempts) return route.fulfill({ json: state })
+      pendingPoll = route
+      return
+    }
+    attempts++
+    if (batch) {
+      expect(args).toMatchObject({ op: 'batch', collectionEpoch: 7, calls: [{ operation }] })
+      return route.fulfill({ status: 403, json: { uncertain: true, error: warning } })
+    }
+    expect(args).toMatchObject({ op: 'call', collectionEpoch: 7, operation })
+    if (viaEvent) {
+      // Only the plugin learns about revocation before the successful reply.
+      await pendingPoll!.fulfill({ json: { ...state, grantRevision: 2 } })
+      await expect(unavailable).toBeVisible()
+      await expect(page.locator('.plugin-location')).toContainText('Paired 1')
+    } else {
+      // The plugin already saw grant 2. The board catches up while the reply is in flight.
+      revision = 2
+      await expect(page.locator('.plugin-location')).toContainText('Paired 2')
+    }
     await route.fulfill({ json: { data: { marker: 'stale success payload' } } })
   })
   await page.goto('/')
   await page.getByRole('button', { name: 'OBS Studio', exact: true }).click()
-  const frame = page.frameLocator('iframe[title="obs"]')
   const button = (name: string) => frame.getByRole('button', { name, exact: true })
-  await button('Outputs').click()
-  await frame
-    .getByRole('group', { name: 'Recording' })
-    .getByRole('button', { name: 'Start' })
-    .click()
-  await button('Run').click()
-  await expect(frame.getByRole('alert')).toContainText(
-    'Permissions changed. Check the result before trying again.',
-  )
+  if (batch || read) {
+    await button('Operations').click()
+    await frame.getByLabel('Operation', { exact: true }).selectOption(operation)
+    if (batch) await button('Add to batch').click()
+    await button(batch ? 'Run batch' : 'Run').click()
+  } else {
+    await button('Outputs').click()
+    await frame
+      .getByRole('group', { name: 'Recording' })
+      .getByRole('button', { name: 'Start' })
+      .click()
+    if (viaEvent) await expect.poll(() => !!pendingPoll).toBe(true)
+    await button('Run').click()
+  }
+  const notice =
+    race === 'root-write' ? 'Permissions changed. Check the result before trying again.' : warning
+  if (!read) await expect(frame.getByRole('alert')).toContainText(notice)
+  if (viaEvent) {
+    // The reset happened before the reply. The next refresh must retain the warning too.
+    await button('Refresh').click()
+    await expect(button('Refresh')).toBeEnabled()
+  }
+  // Wait for the replacement inventory, not just a disabled button during dispatch.
+  await expect(unavailable).toBeVisible({ timeout: 9000 })
+  await expect(button('Run')).toBeDisabled()
   await expect(frame.getByRole('main')).not.toContainText('stale success payload')
-  expect(writes).toBe(1)
+  if (read) await expect(frame.getByRole('main')).not.toContainText('before trying again')
+  else await expect(frame.getByRole('alert')).toContainText(notice)
+  await expect(button('Run batch')).toHaveCount(0)
+  expect(attempts).toBe(1)
+}
+
+test('a grant revision crossing a successful write hides the reply and warns before retry', async ({
+  page,
+}) => {
+  await revokedCommand(page, 'root-write')
+})
+
+test('an uncertain 403 on a ToggleRecord batch warns even after automatic inventory refresh', async ({
+  page,
+}) => {
+  await revokedCommand(page, 'batch')
+})
+
+test('event revocation before a delayed StartRecord success warns even before the board polls', async ({
+  page,
+}) => {
+  await revokedCommand(page, 'event-write')
+})
+
+test('a GetStats read crossing a board poll leaves no persistent retry warning', async ({
+  page,
+}) => {
+  await revokedCommand(page, 'root-read')
 })

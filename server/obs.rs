@@ -1,6 +1,6 @@
 mod schema;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use futures_util::{FutureExt, SinkExt, StreamExt};
@@ -10,7 +10,10 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
     collections::{HashSet, VecDeque},
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 use tokio::{
@@ -35,7 +38,9 @@ pub enum Error {
     Protocol,
     Unavailable,
     Transitioning,
+    StaleCollection,
     Restricted,
+    RevokedWrite,
     Invalid(String),
     Rejected(i64),
     Uncertain,
@@ -46,10 +51,12 @@ impl Error {
         use axum::http::StatusCode as Status;
         match self {
             Self::Invalid(_) => Status::BAD_REQUEST,
-            Self::Restricted => Status::FORBIDDEN,
+            Self::Restricted | Self::RevokedWrite => Status::FORBIDDEN,
             Self::Unavailable => Status::NOT_IMPLEMENTED,
             Self::Busy => Status::TOO_MANY_REQUESTS,
-            Self::Rejected(_) | Self::Uncertain | Self::Transitioning => Status::CONFLICT,
+            Self::Rejected(_) | Self::Uncertain | Self::Transitioning | Self::StaleCollection => {
+                Status::CONFLICT
+            }
             _ => Status::SERVICE_UNAVAILABLE,
         }
     }
@@ -63,10 +70,15 @@ impl Error {
             Self::Protocol => "OBS returned an invalid protocol message.",
             Self::Unavailable => "This operation is unavailable on the connected OBS version.",
             Self::Transitioning => "OBS is changing scene collections. Wait for it to finish.",
+            Self::StaleCollection => {
+                "The OBS connection or scene collection changed. Refresh the controls before trying again."
+            }
             Self::Restricted => "This OBS operation is restricted.",
             Self::Invalid(message) => message,
             Self::Rejected(_) => "OBS rejected the operation.",
-            Self::Uncertain => "The operation may have completed. Check OBS before trying again.",
+            Self::Uncertain | Self::RevokedWrite => {
+                "The operation may have completed. Check OBS before trying again."
+            }
         }
     }
 
@@ -74,7 +86,7 @@ impl Error {
         json!({
             "error": self.message(),
             "obsCode": match self { Self::Rejected(code) => Some(*code), _ => None },
-            "uncertain": matches!(self, Self::Uncertain),
+            "uncertain": matches!(self, Self::Uncertain | Self::RevokedWrite),
             "transitioning": matches!(self, Self::Transitioning),
         })
     }
@@ -168,11 +180,15 @@ fn empty() -> Value {
 pub enum Command {
     Inventory,
     Call {
+        #[serde(rename = "collectionEpoch")]
+        collection_epoch: Option<u64>,
         operation: String,
         #[serde(default = "empty")]
         args: Value,
     },
     Batch {
+        #[serde(rename = "collectionEpoch")]
+        collection_epoch: Option<u64>,
         calls: Vec<Call>,
     },
     Events {
@@ -235,7 +251,14 @@ struct State {
 
 impl State {
     fn clear(&mut self) {
+        // A collection switch or restart while offline is invisible to this
+        // socket. Invalidate exactly once, even if both read and job cleanup run.
+        if self.connected {
+            self.collection_epoch += 1;
+        }
         self.connected = false;
+        self.version.clear();
+        self.obs_version.clear();
         self.requests.clear();
         self.formats.clear();
         self.events.clear();
@@ -341,6 +364,7 @@ pub struct Client {
 struct Job {
     access: Access,
     command: JobType,
+    write_started: Arc<AtomicBool>,
     reply: oneshot::Sender<Result<Value, Error>>,
 }
 enum JobType {
@@ -401,14 +425,20 @@ impl Client {
         }
     }
 
-    async fn submit(&self, access: Access, command: JobType) -> Result<Value, Error> {
+    async fn submit(
+        &self,
+        access: &Access,
+        command: JobType,
+        write_started: &Arc<AtomicBool>,
+    ) -> Result<Value, Error> {
         let (reply, result) = oneshot::channel();
         self.jobs
             .as_ref()
             .ok_or(Error::Disabled)?
             .try_send(Job {
-                access,
+                access: access.clone(),
                 command,
+                write_started: write_started.clone(),
                 reply,
             })
             .map_err(|e| match e {
@@ -418,10 +448,12 @@ impl Client {
         result.await.map_err(|_| Error::Offline)?
     }
 
-    fn dispatch_epoch(&self) -> Result<u64, Error> {
+    fn dispatch_epoch(&self, observed: Option<u64>) -> Result<u64, Error> {
         let state = self.state.lock().unwrap();
         if state.transitioning {
             Err(Error::Transitioning)
+        } else if observed.is_some_and(|epoch| epoch != state.collection_epoch) {
+            Err(Error::StaleCollection)
         } else {
             Ok(state.collection_epoch)
         }
@@ -431,11 +463,14 @@ impl Client {
         if !self.active() || !access.active() {
             return Err(Error::Restricted);
         }
+        // Survives cancellation of the worker and a reply waiting in the
+        // oneshot. Only the worker can mark a write as possibly dispatched.
+        let write_started = Arc::<AtomicBool>::default();
         let result = match command {
             Command::Inventory => {
                 let has_scope = INVENTORY.scopes.iter().any(|scope| access.permits(scope));
                 let failure = if self.jobs.is_some() && has_scope {
-                    self.submit(access.clone(), JobType::Ensure)
+                    self.submit(&access, JobType::Ensure, &write_started)
                         .await
                         .err()
                         .map(|e| e.json())
@@ -458,15 +493,25 @@ impl Client {
                 }
                 Ok(self.state.lock().unwrap().poll(&access, after))
             }
-            Command::Call { operation, args } => {
+            Command::Call {
+                operation,
+                args,
+                collection_epoch,
+            } => {
+                let epoch = self.dispatch_epoch(collection_epoch)?;
                 let call = check(&access, Call { operation, args })?;
                 self.submit(
-                    access,
-                    JobType::Calls(vec![call], false, self.dispatch_epoch()?),
+                    &access,
+                    JobType::Calls(vec![call], false, epoch),
+                    &write_started,
                 )
                 .await
             }
-            Command::Batch { calls } => {
+            Command::Batch {
+                calls,
+                collection_epoch,
+            } => {
+                let epoch = self.dispatch_epoch(collection_epoch)?;
                 if calls.is_empty() || calls.len() > MAX_BATCH {
                     return Err(Error::Invalid(format!(
                         "Use between 1 and {MAX_BATCH} operations."
@@ -476,12 +521,16 @@ impl Client {
                     .into_iter()
                     .map(|call| check(&access, call))
                     .collect::<Result<Vec<_>, _>>()?;
-                self.submit(access, JobType::Calls(calls, true, self.dispatch_epoch()?))
+                self.submit(&access, JobType::Calls(calls, true, epoch), &write_started)
                     .await
             }
         };
-        if self.active() {
+        // Last authorization check after awaiting the reply. Never return a
+        // stale payload, even when OBS completed the request before revocation.
+        if self.active() && access.active() {
             result
+        } else if write_started.load(Ordering::Acquire) {
+            Err(Error::RevokedWrite)
         } else {
             Err(Error::Restricted)
         }
@@ -539,7 +588,7 @@ impl Worker {
                 biased;
                 _ = cancellation.invalidated() => Err(Error::Restricted),
                 _ = job.reply.closed() => Err(Error::Offline),
-                result = self.handle(job.access, job.command) => result,
+                result = self.handle(job.access, job.command, &job.write_started) => result,
             };
             if matches!(
                 result,
@@ -556,7 +605,12 @@ impl Worker {
         }
     }
 
-    async fn handle(&mut self, access: Access, command: JobType) -> Result<Value, Error> {
+    async fn handle(
+        &mut self,
+        access: Access,
+        command: JobType,
+        write_started: &AtomicBool,
+    ) -> Result<Value, Error> {
         if self.socket.is_none() {
             tokio::time::timeout(DEADLINE, self.connect())
                 .await
@@ -589,7 +643,7 @@ impl Worker {
         {
             let state = self.state.lock().unwrap();
             if epoch != state.collection_epoch {
-                return Err(Error::Transitioning);
+                return Err(Error::StaleCollection);
             }
             for command in &mut commands {
                 if !access.permits(&command.request.scope) {
@@ -633,6 +687,11 @@ impl Worker {
         self.check_access(&access)?;
         let socket = self.socket.as_mut().expect("connected session");
         let response = tokio::time::timeout(DEADLINE, async {
+            // The send can be cancelled after a partial flush. Never mark
+            // validation failures, queued jobs or capability probes as writes.
+            if mutating {
+                write_started.store(true, Ordering::Release);
+            }
             send(socket, send_op, data).await?;
             receive(socket, receive_op, Some(&id), &self.state).await
         })

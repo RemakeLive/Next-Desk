@@ -293,11 +293,9 @@ async fn dispatch_obs(
         command,
         obs::Command::Inventory | obs::Command::Events { .. }
     );
-    let result = client.command(access.clone(), command).await;
-    if !client.active() || !access.active() {
-        return Err(deny());
-    }
-    let mut result = result.map_err(obs_failure)?;
+    // The client checks the grant again after awaiting the worker, while it
+    // still knows whether a write could have reached OBS.
+    let mut result = client.command(access, command).await.map_err(obs_failure)?;
     if poll {
         result["grantRevision"] = json!(version);
     }

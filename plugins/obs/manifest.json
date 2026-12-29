@@ -383,6 +383,16 @@
       "zh-CN": "关闭",
       "de": "Aus"
     },
+    "uncertainWrite": {
+      "es": "Es posible que la operación se haya completado. Comprueba OBS antes de volver a intentarlo.",
+      "en": "The operation may have completed. Check OBS before trying again.",
+      "ja": "操作が完了している可能性があります。再試行する前に OBS を確認してください。",
+      "pt-BR": "A operação pode ter sido concluída. Confira o OBS antes de tentar novamente.",
+      "fr": "L’opération a peut-être abouti. Vérifiez OBS avant de réessayer.",
+      "it": "L’operazione potrebbe essere stata completata. Controlla OBS prima di riprovare.",
+      "zh-CN": "操作可能已完成。请先检查 OBS，再决定是否重试。",
+      "de": "Der Vorgang wurde möglicherweise abgeschlossen. Überprüfe OBS, bevor du es erneut versuchst."
+    },
     "unavailable": {
       "es": "No disponible",
       "en": "Unavailable",

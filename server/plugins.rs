@@ -346,6 +346,7 @@ impl Registry {
             h if h.starts_with("sonora.") => sonora::request(h, args).map(Request::Sonora),
             "obs.rpc" if scope.is_none() => Ok(Request::Obs {
                 command: crate::obs::Command::Call {
+                    collection_epoch: None,
                     operation: entry["rpc"].as_str().ok_or(INVALID)?.to_owned(),
                     args: args.clone(),
                 },
@@ -487,6 +488,7 @@ mod tests {
                     crate::obs::Command::Call {
                         operation,
                         args: saved_args,
+                        collection_epoch: None,
                     },
                 legacy: true,
             } = registry

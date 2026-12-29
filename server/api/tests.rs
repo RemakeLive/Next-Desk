@@ -613,6 +613,110 @@ async fn obs_permissions_require_explicit_grant_and_owner_manages_device() {
 }
 
 #[tokio::test]
+async fn obs_grant_change_after_toggle_dispatch_warns_before_retry() {
+    change_grant_after_dispatch(&["ToggleRecord"], false).await;
+}
+
+#[tokio::test]
+async fn obs_grant_change_after_mixed_batch_dispatch_warns_before_retry() {
+    change_grant_after_dispatch(&["GetRecordStatus", "ToggleRecord"], false).await;
+}
+
+#[tokio::test]
+async fn obs_grant_change_after_success_hides_reply_and_warns_before_retry() {
+    change_grant_after_dispatch(&["ToggleRecord"], true).await;
+}
+
+#[tokio::test]
+async fn obs_grant_change_after_read_dispatch_does_not_warn_about_writes() {
+    change_grant_after_dispatch(&["GetRecordStatus"], false).await;
+}
+
+async fn change_grant_after_dispatch(operations: &[&str], answered: bool) {
+    use obs::tests::{answer, handshake_with, pull};
+    let dir = tempfile::tempdir().unwrap();
+    let shared = Desk::load(dir.path().join("desk.json"), vec![LAN.parse().unwrap()]).unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    shared.lock().await.obs = Arc::new(obs::Client::new(
+        Some(listener.local_addr().unwrap().port()),
+        Some("example".into()),
+    ));
+    let host = |route, body| send(&shared, LOCAL, "POST", route, body, "");
+    let (_, invite) = host("invite", json!({"grants":{"obs":["read","record"]}})).await;
+    let code = invite["urls"][0]
+        .as_str()
+        .unwrap()
+        .rsplit_once('=')
+        .unwrap()
+        .1;
+    let (_, paired) = send(&shared, LAN, "POST", "pair", json!({"code":code}), "").await;
+    let token = paired["token"].as_str().unwrap();
+    let (_, devices) = send(&shared, LOCAL, "GET", "devices", Value::Null, "").await;
+    let device = &devices["devices"][0];
+    let panel = |args: Value| {
+        let body = json!({"revision":0,"id":"@panel:obs","plugin":"obs","command":"obs.control","args":args});
+        send(&shared, LAN, "POST", "plugin", body, token)
+    };
+    let (status, denied) = panel(json!({"op":"call","operation":"StartStream"})).await;
+    assert_eq!(status, 403);
+    assert_ne!(denied["uncertain"], true);
+
+    let args = if operations.len() == 1 {
+        json!({"op":"call","operation":operations[0]})
+    } else {
+        let calls: Vec<_> = operations
+            .iter()
+            .map(|op| json!({"operation":op}))
+            .collect();
+        json!({"op":"batch","calls":calls})
+    };
+    // Poll the phone request only until the peer observes the actual RPC.
+    let pending = panel(args);
+    tokio::pin!(pending);
+    let (mut socket, rpc) = tokio::select! {
+        result = &mut pending => panic!("request finished before dispatch: {result:?}"),
+        observed = async {
+            let mut socket = handshake_with(&listener, operations).await;
+            let (op, rpc) = pull(&mut socket).await;
+            if operations.len() == 1 {
+                assert_eq!(op, 6);
+                assert_eq!(rpc["requestType"], operations[0]);
+            } else {
+                assert_eq!(op, 8);
+                assert_eq!(rpc["requests"].as_array().unwrap().len(), operations.len());
+                for (i, name) in operations.iter().enumerate() {
+                    assert_eq!(rpc["requests"][i]["requestType"], *name);
+                }
+            }
+            (socket, rpc)
+        } => observed,
+    };
+    if answered {
+        answer(&mut socket, &rpc, json!({"outputActive":true})).await;
+        // The serial worker must have queued the reply before it can finish
+        // this inventory request. Keep the original HTTP handler paused.
+        let (_, inventory) = host("obs", json!({"op":"inventory"})).await;
+        assert_eq!(inventory["connected"], true);
+        assert!(inventory.get("connectionError").is_none());
+    }
+    // Retaining record still invalidates every request using the old grant.
+    let change = json!({"id":device["id"],"version":device["version"],"grants":{"obs":["record"]}});
+    assert_eq!(host("devices", change).await.0, 200);
+    let (status, body) = tokio::time::timeout(Duration::from_secs(2), pending)
+        .await
+        .unwrap();
+    assert_eq!(status, 403);
+    assert!(body.get("data").is_none() && body.get("results").is_none());
+    assert!(!body.to_string().contains("outputActive"));
+    if operations.contains(&"ToggleRecord") {
+        assert_eq!(body["uncertain"], true, "{body}");
+        assert!(body["error"].as_str().unwrap().contains("Check OBS before"));
+    } else {
+        assert_ne!(body["uncertain"], true);
+    }
+}
+
+#[tokio::test]
 async fn stale_grant_edits_and_invitations_cannot_restore_permissions() {
     let dir = tempfile::tempdir().unwrap();
     let shared = Desk::load(dir.path().join("desk.json"), vec![LAN.parse().unwrap()]).unwrap();
