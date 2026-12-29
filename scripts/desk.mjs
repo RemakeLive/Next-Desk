@@ -12,11 +12,11 @@ const usage = {
     'apply <snapshot.json|-> [--dry-run]',
     'run <saved-button-id>',
     'search <text> [song|album|artist|playlist]',
-    'queue',
     'obs inventory',
     'obs call <operation> [JSON|@file|-]',
     'obs batch <JSON|@file|->',
     'obs events [cursor]',
+    'queue',
   ],
   editing: 'Edit board in the exported snapshot. Keep revision and catalogVersion unchanged.',
 }

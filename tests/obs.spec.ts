@@ -16,6 +16,8 @@ type Payload = { requestType: string; requestId?: string; requestData?: Record<s
 async function obsFixture() {
   let program = 'Desk A'
   let counts = 0
+  let closing = false
+  const transportErrors: Error[] = []
   const operations: string[] = []
   const transitions: unknown[] = []
   const clients = new Set<Socket>()
@@ -24,6 +26,10 @@ async function obsFixture() {
     counts += 1
     clients.add(socket as Socket)
     socket.on('close', () => clients.delete(socket as Socket))
+    socket.on('error', (error) => {
+      if (!closing) transportErrors.push(error)
+      socket.destroy()
+    })
     const accept = createHash('sha1')
       .update(request.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11')
       .digest('base64')
@@ -174,9 +180,12 @@ async function obsFixture() {
     connections: () => counts,
     operations,
     transitions,
+    transportErrors,
     stop: () => {
+      closing = true
+      const stopped = new Promise<void>((resolve) => server.close(() => resolve()))
       for (const client of clients) client.destroy()
-      return new Promise<void>((resolve) => server.close(() => resolve()))
+      return stopped
     },
   }
 }
@@ -252,11 +261,12 @@ test('OBS panel and CLI use the same host session and permission policy', async 
     expect(fixture.operations).not.toContain('CallVendorRequest')
     expect(fixture.connections()).toBe(1)
   } finally {
+    await fixture.stop()
     dispatch.kill()
     await exit
-    await fixture.stop()
     await rm(temp, { recursive: true, force: true })
   }
+  expect(fixture.transportErrors).toEqual([])
 })
 
 test('synthetic browser preview receives both tracks and revokes playback', async ({ page }) => {
