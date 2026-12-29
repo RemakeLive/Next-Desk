@@ -31,8 +31,10 @@ window.addEventListener('message',function start(event){
   function invoke(command,args={}){
     const id=++sequence
     return new Promise((resolve,reject)=>{
-      pending.set(id,result=>result.error?reject(Error(result.error)):resolve(result.value))
-      port.postMessage({command,args,id})
+      // Vue may wrap nested arguments in proxies. The SDK wire format is JSON.
+      const payload=JSON.parse(JSON.stringify(args))
+      pending.set(id,result=>result.error?reject(Object.assign(Error(result.error),{status:result.status,uncertain:result.uncertain})):resolve(result.value))
+      port.postMessage({command,args:payload,id})
     })
   }
   const fail=e=>port.postMessage({failed:String(e)})
@@ -47,7 +49,7 @@ window.addEventListener('message',function start(event){
     const app=Vue.createApp(out.default,{invoke,messages,action,config,theme,dictation})
     app.config.errorHandler=fail
     app.mount('#app')
-    window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.repeat&&!e.isComposing&&!e.defaultPrevented)port.postMessage({back:true})})
+    window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.repeat&&!e.isComposing&&!e.defaultPrevented&&!document.querySelector('dialog[open]'))port.postMessage({back:true})})
   }catch(e){fail(e)}
 })
 </script>

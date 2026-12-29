@@ -5,7 +5,7 @@ const options = readdirSync('src/i18n')
   .filter((f) => f.endsWith('.json'))
   .map((f) => f.slice(0, -5))
 const host = new Set(['Mint', 'Indigo', 'Graphite', 'Blue', 'Coral', 'Amber', 'Violet', 'White'])
-for (const name of readdirSync('src')) {
+for (const name of readdirSync('src', { recursive: true })) {
   if (!/\.(vue|ts)$/.test(name)) continue
   for (const [, key] of read('src/' + name).matchAll(/\btr\(\s*'[^']*',\s*'([^']*)'/g))
     host.add(key)

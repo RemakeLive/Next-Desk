@@ -194,5 +194,11 @@
   "Previous page": "上一页",
   "Next page": "下一页",
   "Swipe navigation": "滑动导航",
-  "At home, swipe or use ← → to change pages. In folders and plugins, swipe or press Esc to go back.": "在主页上滑动或按 ← → 翻页。在文件夹和插件中，滑动或按 Esc 返回。"
+  "At home, swipe or use ← → to change pages. In folders and plugins, swipe or press Esc to go back.": "在主页上滑动或按 ← → 翻页。在文件夹和插件中，滑动或按 Esc 返回。",
+  "New device": "新设备",
+  "Permissions": "权限",
+  "Refresh": "刷新",
+  "Generate a new code to apply changes. The previous code stays valid until replaced or expired.": "请生成新代码以应用更改。旧代码在被替换或过期之前仍然有效。",
+  "Permissions saved.": "权限已保存。",
+  "Permissions changed. Check the result before trying again.": "权限已更改。请先检查操作结果，再决定是否重试。"
 }

@@ -1,5 +1,13 @@
 import { preferences, showcase, scene } from './preferences.ts'
-import { catalog, tr, handler, install, type RemoteCatalog } from './registry.ts'
+import {
+  catalog,
+  extensions,
+  localize,
+  tr,
+  handler,
+  install,
+  type RemoteCatalog,
+} from './registry.ts'
 import { computed, watch, onMounted, onUnmounted, ref } from 'vue'
 import {
   layout,
@@ -66,6 +74,36 @@ export function useDesk() {
     }
     return list
   })
+  function unavailable(pad: Pad) {
+    const action = catalog.get(pad.action)
+    return !!action && isScreen(pad) && !!desk.value?.unavailablePanels?.includes(action.plugin)
+  }
+  // A host shortcut is temporary. Keep it out of the board, the key order and exported data.
+  const panelShortcuts = computed<Pad[]>(() => {
+    const ids = desk.value?.panelShortcuts
+    const b = board.value
+    if (!ids?.length || !b) return []
+    const saved = new Set([b, ...b.pages].flatMap((p) => p.pads.map((item) => item.action)))
+    return [...new Set(ids)].flatMap((action) => {
+      const plugin = extensions.get(action)
+      if (!plugin || saved.has(action) || desk.value?.unavailablePanels?.includes(action)) return []
+      return [
+        {
+          id: '@panel:' + action,
+          action,
+          label: localize(plugin.shortcut ?? plugin.title),
+          color: '',
+          value: '',
+        },
+      ]
+    })
+  })
+  function findScreen(id: string | null) {
+    if (!id) return
+    const pad =
+      current.value?.pads.find((p) => p.id === id) ?? panelShortcuts.value.find((p) => p.id === id)
+    return pad && isScreen(pad) && !unavailable(pad) ? pad : undefined
+  }
   const view = ref<{ name: string; id: string; action: string; config?: Pad['config'] }>()
   function showScreen(pad: Pad) {
     view.value = {
@@ -90,7 +128,7 @@ export function useDesk() {
     const route = new URLSearchParams(location.hash.slice(1))
     const id = route.get('folder') ?? 'home'
     pageId.value = folder(board.value, id) ? id : 'home'
-    const screen = current.value?.pads.find((p) => p.id === route.get('screen') && isScreen(p))
+    const screen = findScreen(route.get('screen'))
     view.value = undefined
     if (screen) showScreen(screen)
     modal.value = null
@@ -136,30 +174,70 @@ export function useDesk() {
     else pageId.value = parentPage()
     writeRoute(true)
   }
+  function invalidateScreen() {
+    if (!view.value) return
+    if (board.value) back()
+    // Unmount immediately, even while browser history is returning to the board.
+    view.value = undefined
+  }
   watch(board, (b) => {
     if (!b?.pages.some((p) => p.id === pageId.value)) pageId.value = 'home'
-    const id = view.value?.id
+    const screen = view.value
+    if (!screen) return
+    const pad = b && findScreen(screen.id)
     if (
-      !b ||
-      (id &&
-        ![...b.pads, ...b.pages.flatMap((p) => p.pads)].some(
-          (p) =>
-            p.id === id &&
-            p.action === view.value?.action &&
-            JSON.stringify(p.config) === JSON.stringify(view.value?.config),
-        ))
+      !pad ||
+      pad.action !== screen.action ||
+      JSON.stringify(pad.config) !== JSON.stringify(screen.config)
     )
-      view.value = undefined
+      invalidateScreen()
   })
-  function invoke(command: string, args: unknown) {
-    return api('plugin', {
-      plugin: view.value?.name,
-      id: view.value?.id,
-      command,
-      args,
-      revision: desk.value?.revision,
-    })
-  }
+  // Bind both ends of a call to the screen that made it. A stale frame must
+  // never borrow a newly opened screen's identity or receive its results.
+  const grantVersion = computed(() => {
+    const plugin = view.value && extensions.get(view.value.name)
+    return plugin?.deviceScopes?.length ? (desk.value?.pluginGrantVersion ?? 0) : 0
+  })
+  const panel = computed(() => {
+    const screen = view.value
+    if (!screen) return
+    const grant = grantVersion.value
+    function assertCurrent(route: 'panel' | 'plugin', received = false) {
+      if (
+        screen !== view.value ||
+        !desk.value ||
+        (route === 'plugin' && grant !== grantVersion.value)
+      ) {
+        // Suppress stale data even after a successful call. A completed write may
+        // already have taken effect, so do not describe it as a preflight denial.
+        const message = received
+          ? tr(
+              'Los permisos cambiaron. Comprueba el resultado antes de volver a intentarlo.',
+              'Permissions changed. Check the result before trying again.',
+            )
+          : tr('Acción no autorizada', 'Action not authorized')
+        throw Object.assign(Error(message), { status: 403, uncertain: received })
+      }
+    }
+    async function send<T>(route: 'panel' | 'plugin', body: unknown) {
+      assertCurrent(route)
+      const value = await api<T>(route, body)
+      assertCurrent(route, true)
+      return value
+    }
+    return {
+      ...screen,
+      api: <T>() => send<T>('panel', { plugin: screen.name }),
+      invoke: (command: string, args: unknown) =>
+        send('plugin', {
+          plugin: screen.name,
+          id: screen.id,
+          command,
+          args,
+          revision: desk.value?.revision,
+        }),
+    }
+  })
   let token = showcase ? '' : (sessionStorage.getItem('next-key') ?? '')
   let generation = 0
   let polling = false
@@ -200,7 +278,11 @@ export function useDesk() {
       sessionStorage.removeItem('next-key')
       token = ''
     }
-    if (!response.ok) throw Error(data.error)
+    if (!response.ok)
+      throw Object.assign(Error(data.error), {
+        status: response.status,
+        uncertain: data.uncertain,
+      })
     // Reuse immutable, content-addressed icons on polls, actions and saves.
     if (data?.board && Array.isArray(data.board.pads)) {
       const b: Board = data.board
@@ -223,11 +305,10 @@ export function useDesk() {
   let catalogVersion = ''
   async function refreshCatalog(result: Desk) {
     if (result.catalogVersion !== catalogVersion) {
-      const data = await api<RemoteCatalog>('catalog')
-      if (data.version !== result.catalogVersion)
-        throw Error(tr('El catálogo cambió.', 'Catalog changed.'))
       if (catalogVersion) {
-        view.value = undefined
+        // Discard tickets and permission drafts before awaiting the new scope definitions.
+        if (modal.value === 'pair') modal.value = null
+        invalidateScreen()
         if (editing.value)
           throw Error(
             tr(
@@ -236,6 +317,9 @@ export function useDesk() {
             ),
           )
       }
+      const data = await api<RemoteCatalog>('catalog')
+      if (data.version !== result.catalogVersion)
+        throw Error(tr('El catálogo cambió.', 'Catalog changed.'))
       install(data)
       catalogVersion = data.version
     }
@@ -348,7 +432,16 @@ export function useDesk() {
     preferences.setItem('shortcuts', shortcuts.value ? 'on' : 'off')
   }
   async function run(pad: Pad, reset = false) {
-    if (!desk.value || working.value || editing.value || modal.value) return
+    if (
+      !desk.value ||
+      working.value ||
+      editing.value ||
+      modal.value ||
+      view.value ||
+      goingBack ||
+      unavailable(pad)
+    )
+      return
     error.value = ''
     feedback.value = ''
     if (pad.id === backId) return back()
@@ -427,6 +520,7 @@ export function useDesk() {
     }
   }
   function keydown(event: KeyboardEvent) {
+    if (goingBack || event.defaultPrevented || event.isComposing) return
     if (
       !event.repeat &&
       !modal.value &&
@@ -471,7 +565,7 @@ export function useDesk() {
       event.target instanceof HTMLSelectElement
     )
       return
-    if (paging.value && !event.shiftKey && !event.defaultPrevented && !event.isComposing) {
+    if (paging.value && !event.shiftKey) {
       if (
         event.target instanceof Element &&
         event.target.closest('textarea,[contenteditable],[role=slider]')
@@ -555,8 +649,9 @@ export function useDesk() {
     pageId,
     navigate,
     back,
-    view,
-    invoke,
+    view: panel,
+    panelShortcuts,
+    unavailable,
     reloadPlugins,
     network,
     tiles,

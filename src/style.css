@@ -1,12 +1,14 @@
 :root {
   font-family: Figtree, system-ui, sans-serif;
   font-synthesis: none;
-  color: #edf0f3;
+  color: #eef1f5;
   color-scheme: dark;
-  --accent: #c0f388;
-  --muted: #a6abb4;
-  --border: #363a41;
-  background: #101115;
+  --background: #101215;
+  --surface: #1b1e23;
+  --accent: #7de2c3;
+  --muted: #a1a9b6;
+  --border: #31363d;
+  background: var(--background);
 }
 * {
   box-sizing: border-box;
@@ -20,7 +22,7 @@ fieldset {
 }
 body {
   min-height: 100dvh;
-  background: #101115;
+  background: var(--background);
 }
 button,
 select,
@@ -55,18 +57,135 @@ svg {
 }
 
 .workspace {
-  --gutter: clamp(8px, 1.15vmin, 16px);
+  --gutter: clamp(6px, 1vmin, 12px);
+  --edge: clamp(6px, 1.45vmin, 16px);
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: max(var(--gutter), env(safe-area-inset-top))
-    max(var(--gutter), env(safe-area-inset-right)) max(var(--gutter), env(safe-area-inset-bottom))
-    max(var(--gutter), env(safe-area-inset-left));
+  padding: max(var(--edge), env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right))
+    max(var(--edge), env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
 }
+.desk-bar,
 .top {
-  min-height: clamp(56px, 7.6dvh, 76px);
+  min-height: 44px;
   flex: none;
-  padding: 0 4px;
+  padding: 0 2px;
+  margin-bottom: var(--gutter);
+}
+.desk-bar {
+  gap: 8px;
+}
+.desk-brand {
+  flex: none;
+  gap: 9px;
+  letter-spacing: -0.035em;
+  font-size: 17px;
+}
+.desk-mark {
+  display: block;
+  background: var(--accent);
+  mask: url('/icon.svg') center / contain no-repeat;
+  width: 21px;
+  height: 21px;
+}
+.desk-title {
+  font-size: 15px;
+  font-weight: 580;
+  letter-spacing: -0.02em;
+}
+.desk-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 42px;
+  min-height: 42px;
+  padding: 0 6px;
+  gap: 6px;
+  color: #c3cad3;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.desk-control:enabled:hover,
+.desk-control:focus-visible {
+  background: #252a31;
+  color: #fff;
+}
+.desk-control kbd,
+.pad kbd {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 18px;
+  padding: 1px 5px;
+  min-width: 22px;
+  color: #b9c2ce;
+  background: #0002;
+  border-radius: 5px;
+  border: 1px solid #ffffff20;
+}
+.desk-control.panel-shortcut {
+  margin-left: 4px;
+  padding: 0 12px;
+  max-width: min(24ch, 36vw);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--background));
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--background));
+}
+.desk-control.panel-shortcut:hover,
+.desk-control.panel-shortcut:focus-visible {
+  background: color-mix(in srgb, var(--accent) 20%, var(--background));
+  color: var(--accent);
+}
+.edit-label {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 640;
+  padding: 0 8px 0 4px;
+}
+@media (max-width: 740px) {
+  .desk-brand strong,
+  .desk-control .control-label,
+  .desk-control kbd,
+  .top .edit-label {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  .desk-control.panel-shortcut {
+    padding: 0 8px;
+  }
+}
+@media (max-width: 355px) {
+  .desk-bar .desk-brand {
+    display: none;
+  }
+  .desk-control {
+    min-width: 40px;
+    gap: 4px;
+  }
+}
+@media (min-width: 741px) {
+  .desk-title {
+    margin-left: 8px;
+    padding-left: 16px;
+    border-left: 1px solid var(--border);
+    color: #c3cad3;
+  }
+  .desk-tools {
+    gap: 4px;
+  }
+  .desk-control {
+    min-height: 38px;
+    padding: 0 10px;
+  }
+}
+@media (max-height: 395px) and (orientation: landscape) {
+  .desk-bar,
+  .desk-control {
+    min-height: 36px;
+  }
 }
 .title-input {
   flex: 1;
@@ -82,7 +201,7 @@ svg {
   align-items: center;
   justify-content: center;
   gap: 9px;
-  border-radius: 11px;
+  border-radius: 8px;
   min-height: 42px;
   padding: 0 16px;
   font-size: 14px;
@@ -98,7 +217,7 @@ svg {
   background: #31343b;
 }
 .primary {
-  color: var(--accent-ink, #19210f);
+  color: var(--accent-ink, #0c241d);
   background: var(--accent);
   box-shadow: inset 0 1px #ffffff50;
 }
@@ -175,14 +294,20 @@ svg {
   text-overflow: ellipsis;
 }
 .pads {
-  --share: 25%;
-  --min: 96px;
+  --min: 100px;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-auto-rows: minmax(var(--min), 1fr);
   gap: var(--gutter);
   flex: 1;
   min-height: 0;
   overflow: auto;
   padding: 2px;
-  align-content: stretch;
+  scrollbar-width: thin;
+}
+/* A new page with a single screen key should keep the usual deck proportions. */
+.pads:not(:has(> :nth-child(5))) {
+  grid-auto-rows: minmax(var(--min), min(100%, 31dvh, 370px));
+  align-content: start;
 }
 /* A horizontal fling must not consume the first tap on the new page. */
 .pads.swiping {
@@ -190,27 +315,21 @@ svg {
   overscroll-behavior-x: contain;
 }
 .pads > * {
-  flex: 1 0 calc(var(--share) - var(--gutter));
   min-width: 0;
-  min-height: var(--min);
+  min-height: 0;
 }
 .cell {
   display: flex;
-}
-.pad,
-.add {
-  width: 100%;
-  border-radius: clamp(15px, 2.6vmin, 28px);
-  position: relative;
+  container-type: size;
 }
 .pads .pad {
-  gap: clamp(6px, 1.3vmin, 18px);
+  gap: clamp(7px, 1.5vmin, 16px);
   padding: 8px;
 }
 .pads .symbol:not(.numeric),
 .pads .symbol:not(.numeric) svg {
-  height: clamp(35px, 6.5vmin, 84px);
-  width: clamp(35px, 6.5vmin, 84px);
+  height: clamp(30px, 5.7vmin, 64px);
+  width: clamp(30px, 5.7vmin, 64px);
 }
 .pads .caption {
   display: -webkit-box;
@@ -218,10 +337,10 @@ svg {
   -webkit-line-clamp: 2;
   overflow: hidden;
   text-align: center;
-  font-size: clamp(16px, 2.45vmin, 31px);
+  font-size: clamp(15px, 2.15vmin, 24px);
 }
 .pads .numeric {
-  font-size: clamp(24px, 4.7vmin, 60px);
+  font-size: clamp(23px, 4.4vmin, 50px);
   height: auto;
 }
 .pads .numeric svg {
@@ -229,42 +348,34 @@ svg {
   height: 0.85em;
 }
 .pad {
+  position: relative;
   display: flex;
+  width: 100%;
+  border-radius: 10px;
   align-items: center;
   justify-content: center;
   flex-direction: column;
   gap: 14px;
-  background: linear-gradient(168deg, #292c32, #202228 88%);
+  min-width: 0;
+  background: var(--surface);
   box-shadow:
-    inset 0 1px 0 #ffffff19,
-    inset 0 0 0 1px #ffffff08,
-    0 2px 2px #0004;
+    inset 0 1px 0 #ffffff08,
+    inset 0 0 0 1px var(--border),
+    0 2px 2px #0003;
   color: var(--tone);
-  isolation: isolate;
   padding: 26px 12px 20px;
   transition:
     transform 0.12s,
+    background-color 0.12s,
     box-shadow 0.12s;
-}
-.pad::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: linear-gradient(
-    160deg,
-    color-mix(in srgb, var(--tone) 5%, transparent),
-    transparent 80%
-  );
 }
 .pad .caption {
   font-size: clamp(15px, 1.3vw, 18px);
-  font-weight: 610;
-  letter-spacing: -0.015em;
+  font-weight: 560;
+  letter-spacing: -0.02em;
   line-height: 1.2;
   hyphens: auto;
-  color: #f1f2f5;
+  color: #eef1f5;
   overflow-wrap: anywhere;
   max-width: 100%;
 }
@@ -273,9 +384,9 @@ svg {
 }
 .numeric {
   font-size: 30px;
-  font-weight: 590;
+  font-weight: 560;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -1px;
+  letter-spacing: -0.045em;
 }
 .pad kbd,
 .edit-mark {
@@ -283,19 +394,9 @@ svg {
   top: 13px;
   left: 14px;
 }
-.pad kbd {
-  font:
-    550 12px/20px Figtree,
-    sans-serif;
-  min-width: 21px;
-  color: #b5bbc6;
-  background: #0002;
-  border-radius: 5px;
-  border: 1px solid #ffffff1c;
-}
 .pad.running {
   box-shadow:
-    inset 0 0 0 2px var(--tone),
+    inset 0 0 0 2px currentColor,
     0 4px 0 #111215;
 }
 .reset {
@@ -308,40 +409,19 @@ svg {
   border-color: transparent;
   color: #c9cdd7;
 }
-.add {
-  color: #adb3bc;
-  font-weight: 500;
-  font-size: 15px;
-  background: #191b1f;
-  border: 1px dashed #494e58;
-}
-.add svg {
-  border-radius: 50%;
-  background: #2b2e34;
-  padding: 6px;
-  width: 38px;
-  height: 38px;
-}
 @media (hover: hover) {
-  button.pad:hover {
-    transform: translateY(-2px);
-    box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--tone) 55%, transparent),
-      0 6px 0 1px #101115,
-      0 7px 9px #0005;
-  }
-  .add:hover {
-    color: var(--accent);
-    border-color: var(--accent);
+  button.pad:enabled:hover {
+    background-color: color-mix(in srgb, currentColor 6%, var(--surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, var(--border));
   }
 }
-button.pad:active,
+button.pad:enabled:active,
 .pad.active {
-  transform: translateY(3px);
+  transform: translateY(2px);
   box-shadow:
     inset 0 2px 8px #0003,
     0 1px 0 #101115;
-  background: color-mix(in srgb, var(--tone) 14%, #24262a);
+  background: color-mix(in srgb, currentColor 16%, var(--surface));
 }
 .edit-mark {
   color: currentColor;
@@ -398,7 +478,7 @@ button.pad:active,
 }
 .shortcut[aria-pressed='true'] .toggle::before {
   transform: translateX(12px);
-  background: #19210f;
+  background: var(--accent-ink, #0c241d);
 }
 .empty {
   max-width: 520px;
@@ -406,11 +486,11 @@ button.pad:active,
   padding: 24px;
 }
 dialog {
-  border-radius: 22px;
-  background: #191b20;
-  border: 1px solid #343740;
-  color: #f5f6fa;
-  padding: 24px;
+  border-radius: 12px;
+  background: #191c21;
+  border: 1px solid var(--border);
+  color: #eef1f5;
+  padding: 20px;
   width: min(440px, calc(100% - 28px));
   max-height: 92dvh;
   box-shadow: 0 20px 80px #0008;
@@ -420,12 +500,12 @@ dialog::backdrop {
   backdrop-filter: blur(6px);
 }
 h2 {
-  font-size: 22px;
-  letter-spacing: -0.02em;
+  font-size: 19px;
+  letter-spacing: -0.025em;
 }
 .editor,
 .pair {
-  margin-top: 20px;
+  margin-top: 14px;
 }
 .preview {
   width: 175px;
@@ -484,12 +564,10 @@ legend {
   padding: 0 4px;
 }
 .pair p,
-.pair span {
+.pair .invite > span,
+.pair [role='status'] {
   line-height: 1.5;
   color: #bec3cc;
-}
-.pair .primary span {
-  color: inherit;
 }
 .pair img {
   border-radius: 12px;
@@ -516,15 +594,14 @@ code {
 }
 @media (max-width: 640px) and (orientation: portrait) {
   .pads {
-    --share: 33.3333% !important;
-    --min: 82px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    --min: 96px;
   }
   .pads .pad {
     padding: 6px 3px;
   }
-  .pads .caption,
-  .add {
-    font-size: clamp(12px, 3.55vw, 17px);
+  .pads .caption {
+    font-size: clamp(12px, 3.5vw, 17px);
   }
   .pads .numeric {
     gap: 3px;
@@ -533,6 +610,7 @@ code {
   .pads .numeric svg {
     width: 0.75em;
   }
+  .pad kbd,
   .edit-mark {
     left: 7px;
     top: 7px;
@@ -552,15 +630,13 @@ code {
     min-height: 36px;
   }
   .pads {
-    --min: 64px;
+    --min: 60px;
   }
-  .pads .pad,
-  .pads .add {
+  .pads .pad {
     gap: 4px;
     padding: 4px;
   }
-  .pads .caption,
-  .pads .add {
+  .pads .caption {
     font-size: 13px;
   }
   .pads .symbol:not(.numeric),
@@ -571,13 +647,12 @@ code {
   .pads .numeric {
     font-size: 20px;
   }
-  .add svg {
-    width: 26px;
-    height: 26px;
-    padding: 3px;
-  }
-  .reset,
+  .pad kbd,
   .edit-mark {
+    left: 6px;
+    top: 6px;
+  }
+  .reset {
     top: 1px;
     right: 1px;
   }
@@ -655,6 +730,9 @@ code {
   padding: 0 4px 7px;
   flex: none;
   flex-wrap: wrap;
+}
+.pagebar .new-key {
+  color: var(--accent);
 }
 .pagebar .page-tabs,
 .pagebar .page-jump {
@@ -759,6 +837,31 @@ code {
 .base-tabs__indicator {
   display: none;
 }
+:is(.preferences, .pair, .key-editor) .base-tabs__list {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+:is(.preferences, .pair, .key-editor) .base-tabs__tab {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  padding: 4px 2px;
+  min-height: 42px;
+  border-radius: 0;
+  color: var(--muted);
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:is(.preferences, .pair, .key-editor) .base-tabs__tab:hover {
+  background: #ffffff06;
+}
+:is(.preferences, .pair, .key-editor) .base-tabs__tab[aria-selected='true'] {
+  color: var(--accent);
+  box-shadow: inset 0 -2px var(--accent);
+}
 .columns select {
   width: auto;
   margin: 0;
@@ -772,7 +875,7 @@ code {
 }
 .editing .cell.drag {
   z-index: 8;
-  border-radius: var(--radius, 18px);
+  border-radius: var(--radius, 10px);
   background: color-mix(in srgb, var(--accent) 6%, transparent);
   box-shadow: inset 0 0 0 2px #ffffff16;
 }
@@ -973,25 +1076,14 @@ code {
 [hidden] {
   display: none !important;
 }
-:root[data-theme],
-:root[data-theme] body {
-  background: var(--background);
-}
 [data-theme] .workspace {
   --gutter: var(--gap);
 }
-[data-theme] .pad,
-[data-theme] .add {
-  border-radius: var(--radius);
-}
 [data-theme] .pad {
-  background: linear-gradient(#ffffff08, transparent), var(--surface);
+  border-radius: var(--radius);
 }
 .uniform .pad:not(.preview) {
   color: var(--accent);
-}
-[data-theme] .pad:hover {
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .editor.grid {
   gap: 12px;
@@ -1004,10 +1096,6 @@ code {
 @media (max-width: 490px) {
   dialog:has(.preferences) {
     padding: 14px;
-  }
-  .preferences [role='tab'] {
-    padding: 0 1px;
-    font-size: 13px;
   }
 }
 @keyframes appear {
@@ -1047,7 +1135,6 @@ dialog[open]::backdrop {
   animation: pane-in 0.18s ease-out;
 }
 .plugin-page,
-.pads:not(.editing) .cell,
 .theme-editor,
 .manager {
   animation: appear 0.18s ease-out;
@@ -1091,33 +1178,33 @@ dialog[open]::backdrop {
   }
 }
 
-/* Let the manifest distinguish instant controls from navigation and readouts. */
-:root:not([data-theme]) .pad.solid {
-  background: var(--tone);
-  color: var(--ink);
-  box-shadow:
-    inset 0 1px #ffffff54,
-    inset 0 -3px #0002;
+/* Lift only low-luminance glyphs on the default dark surface. Keep the original
+   tone for the key tint, color picker, custom themes and saved board. */
+:where(:root:not([data-theme])) .pad.darkTone {
+  color: color-mix(in srgb, var(--tone) 50%, white);
+  --folder-ink: #101215;
 }
-:root:not([data-theme]) .solid :is(.caption, kbd) {
-  color: inherit;
+/* Emphasize instant actions with a solid key light. Themes take precedence. */
+:where(:root:not([data-theme])) .pad.solid {
+  background-color: color-mix(in srgb, var(--tone) 6%, var(--surface));
 }
-:root:not([data-theme]) .solid kbd {
-  background: #ffffff20;
-  border-color: currentColor;
+:where(:root:not([data-theme])) .pad.solid::before {
+  content: '';
+  position: absolute;
+  top: clamp(6px, 1.4vmin, 16px);
+  width: clamp(20px, 14%, 46px);
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
 }
-:root:not([data-theme]) .pad.solid:active,
-:root:not([data-theme]) .pad.solid.active {
-  box-shadow: inset 0 0 0 100vmax #0002;
+:where(:root:not([data-theme])) .pad.settingsKey {
+  color: #b6c0ce;
 }
-:root:not([data-theme]) .pad.settingsKey {
-  background: #252c23;
-}
-:root:not([data-theme]) .pad.screenKey {
-  background: color-mix(in srgb, var(--tone) 10%, #191c22);
+:where(:root:not([data-theme])) .pad.screenKey {
+  background: color-mix(in srgb, var(--tone) 3%, var(--surface));
 }
 .pad.screenKey .screen-mark {
-  width: clamp(16px, 2.6vmin, 32px);
+  width: clamp(16px, 2.2vmin, 24px);
   height: auto;
 }
 .pad .directory-icon {
@@ -1145,7 +1232,7 @@ dialog[open]::backdrop {
 .pads .pad .symbol .directory-icon svg {
   width: 25%;
   height: 55%;
-  color: var(--ink);
+  color: var(--folder-ink, var(--ink));
 }
 .pad .countdown {
   position: absolute;
@@ -1165,9 +1252,6 @@ dialog[open]::backdrop {
 .pads .pad:focus-visible {
   outline-offset: -4px;
 }
-:root:not([data-theme]) .pads .solid:focus-visible {
-  outline-color: var(--ink);
-}
 .pads .pad .numeric {
   max-width: 100%;
   line-height: 1.1;
@@ -1179,9 +1263,6 @@ dialog[open]::backdrop {
 @media (max-width: 640px) and (orientation: portrait) {
   .pads .pad {
     gap: 10px;
-  }
-  .pads .caption {
-    font-size: clamp(13px, 3.55vw, 17px);
   }
   .pads .caption:lang(de),
   .pads .caption:lang(it) {
@@ -1195,6 +1276,46 @@ dialog[open]::backdrop {
   .pad .countdown {
     bottom: 4px;
     height: 2px;
+  }
+}
+
+/* Keep readouts and shortcut labels separate on dense, user-configured layouts. */
+@container (max-height: 100px) {
+  .pad kbd {
+    top: 4px;
+    left: 4px;
+    min-width: 16px;
+    font-size: 10px;
+    line-height: 14px;
+    padding: 0 2px;
+  }
+  .pads .pad .numeric {
+    gap: 3px;
+    font-size: 18px;
+  }
+  .pads .symbol:not(.numeric),
+  .pads .symbol:not(.numeric) svg {
+    width: 22px;
+    height: 22px;
+  }
+  .pads .pad {
+    gap: 3px;
+    padding: 6px 4px 3px;
+  }
+  .pads .caption {
+    font-size: 12px;
+  }
+  :where(:root:not([data-theme])) .pad.solid::before {
+    top: 4px;
+    height: 2px;
+  }
+}
+@container (max-width: 100px) {
+  .pads .pad .numeric {
+    font-size: clamp(13px, 21cqw, 19px);
+  }
+  .pads .numeric svg {
+    display: none;
   }
 }
 

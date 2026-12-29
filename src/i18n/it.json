@@ -194,5 +194,11 @@
   "Previous page": "Pagina precedente",
   "Next page": "Pagina successiva",
   "Swipe navigation": "Navigazione a scorrimento",
-  "At home, swipe or use ← → to change pages. In folders and plugins, swipe or press Esc to go back.": "Nella schermata iniziale, scorri o usa ← → per cambiare pagina. Nelle cartelle e nei plugin, scorri o premi Esc per tornare indietro."
+  "At home, swipe or use ← → to change pages. In folders and plugins, swipe or press Esc to go back.": "Nella schermata iniziale, scorri o usa ← → per cambiare pagina. Nelle cartelle e nei plugin, scorri o premi Esc per tornare indietro.",
+  "New device": "Nuovo dispositivo",
+  "Permissions": "Autorizzazioni",
+  "Refresh": "Aggiorna",
+  "Generate a new code to apply changes. The previous code stays valid until replaced or expired.": "Genera un nuovo codice per applicare le modifiche. Il codice precedente rimane valido fino alla sostituzione o alla scadenza.",
+  "Permissions saved.": "Autorizzazioni salvate.",
+  "Permissions changed. Check the result before trying again.": "Le autorizzazioni sono cambiate. Controlla il risultato prima di riprovare."
 }

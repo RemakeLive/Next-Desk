@@ -194,5 +194,11 @@
   "Previous page": "Vorherige Seite",
   "Next page": "Nächste Seite",
   "Swipe navigation": "Wischgesten",
-  "At home, swipe or use ← → to change pages. In folders and plugins, swipe or press Esc to go back.": "Auf der Startseite wechselst du mit Wischen oder ← → die Seite. In Ordnern und Plugins kommst du mit Wischen oder Esc zurück."
+  "At home, swipe or use ← → to change pages. In folders and plugins, swipe or press Esc to go back.": "Auf der Startseite wechselst du mit Wischen oder ← → die Seite. In Ordnern und Plugins kommst du mit Wischen oder Esc zurück.",
+  "New device": "Neues Gerät",
+  "Permissions": "Berechtigungen",
+  "Refresh": "Aktualisieren",
+  "Generate a new code to apply changes. The previous code stays valid until replaced or expired.": "Erzeuge einen neuen Code, um Änderungen zu übernehmen. Der bisherige Code bleibt gültig, bis er ersetzt wird oder abläuft.",
+  "Permissions saved.": "Berechtigungen gespeichert.",
+  "Permissions changed. Check the result before trying again.": "Die Berechtigungen haben sich geändert. Prüfe das Ergebnis, bevor du es erneut versuchst."
 }

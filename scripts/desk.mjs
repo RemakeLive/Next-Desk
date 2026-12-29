@@ -12,6 +12,10 @@ const usage = {
     'apply <snapshot.json|-> [--dry-run]',
     'run <saved-button-id>',
     'search <text> [song|album|artist|playlist]',
+    'obs inventory',
+    'obs call <operation> [JSON|@file|-]',
+    'obs batch <JSON|@file|->',
+    'obs events [cursor]',
     'queue',
   ],
   editing: 'Edit board in the exported snapshot. Keep revision and catalogVersion unchanged.',
@@ -27,14 +31,44 @@ async function request(route, body, method = body ? 'POST' : 'GET') {
     signal: AbortSignal.timeout(55000),
   })
   const value = await res.json()
-  if (!res.ok) throw Error(`HTTP ${res.status} · ${value.error}`)
+  if (!res.ok)
+    throw Object.assign(Error(`HTTP ${res.status} · ${value.error}`), {
+      obsCode: value.obsCode ?? undefined,
+      uncertain: value.uncertain || undefined,
+    })
   return value
+}
+async function obsData(source) {
+  if (!source) return {}
+  if (source.startsWith('@')) return JSON.parse(await readFile(source.slice(1), 'utf8'))
+  if (source !== '-') return JSON.parse(source)
+  process.stdin.setEncoding('utf8')
+  let text = ''
+  for await (const part of process.stdin) text += part
+  return JSON.parse(text)
+}
+async function obs(args) {
+  const [op, first, second] = args
+  if (op === 'inventory' && !first) return request('obs', { op })
+  if (op === 'call' && first && args.length <= 3)
+    return request('obs', { op, operation: first, args: await obsData(second) })
+  if (op === 'batch' && first && !second) {
+    const result = await request('obs', { op, calls: await obsData(first) })
+    if (result.results.some((row) => !row.ok)) process.exitCode = 1
+    return result
+  }
+  if (op === 'events' && !second) {
+    const after = Number(first ?? 0)
+    if (Number.isSafeInteger(after) && after >= 0) return request('obs', { op, after })
+  }
+  throw Error('Expected obs inventory, call, batch or events. Run help.')
 }
 async function main() {
   if (!command || ['--help', 'help', '-h'].includes(command)) return usage
   if (!usage.commands.some((c) => c.split(' ')[0] === command))
     throw Error('Unknown command. Run help.')
   if (command === 'catalog') return request('catalog')
+  if (command === 'obs') return obs(args)
   const { revision, board, values, host, catalogVersion, lan, devices } = await request('desk')
   if (!host) throw Error('Local host required')
   const pages = [{ ...board, id: 'home' }, ...board.pages]
@@ -105,6 +139,13 @@ async function main() {
 try {
   console.log(JSON.stringify(await main(), null, 2))
 } catch (error) {
-  console.error(JSON.stringify({ error: error.message, detail: error.cause?.code }))
+  console.error(
+    JSON.stringify({
+      error: error.message,
+      detail: error.cause?.code,
+      obsCode: error.obsCode,
+      uncertain: error.uncertain,
+    }),
+  )
   process.exitCode = 1
 }

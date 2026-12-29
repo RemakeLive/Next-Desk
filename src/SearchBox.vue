@@ -86,17 +86,17 @@ defineExpose({ focus: () => field.value?.focus({ preventScroll: true }) })
 </template>
 <style>
 .desk-search {
-  background: #111316;
-  border: 1px solid #424750;
-  border-radius: 12px;
+  background: #101215;
+  border: 1px solid #3f454f;
+  border-radius: 8px;
   padding: 0 4px 0 13px;
-  color: #b2bac6;
+  color: var(--muted);
   min-width: 0;
   flex: 1;
 }
 .desk-search:focus-within {
   border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--accent);
 }
 .desk-search input:focus-visible {
@@ -125,6 +125,9 @@ defineExpose({ focus: () => field.value?.focus({ preventScroll: true }) })
   height: 36px;
   display: grid;
   place-items: center;
-  border-radius: 50%;
+  border-radius: 6px;
+}
+.desk-search button:hover {
+  background: #ffffff12;
 }
 </style>

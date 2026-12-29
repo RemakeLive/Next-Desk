@@ -38,6 +38,7 @@ for (const [lang, t] of Object.entries(languages)) {
       .replace(/^\[English\]\(.*$/m, '')
       .replaceAll('](PLUGINS.md)', '](./plugins.md)')
       .replaceAll('](GUIDE.md)', '](./guide.md)')
+      .replaceAll('](OBS.md)', '](' + repo + 'blob/main/docs/OBS.md)')
       .replace(/^.*demo\.html\?scene=.*$/gm, (line) => {
         const scenes = Array.from(line.matchAll(/scene=([a-z]+)/g), (match) => match[1])
         return '<LiveExample lang="' + lang + '" scenes="' + scenes.join(',') + '" />'

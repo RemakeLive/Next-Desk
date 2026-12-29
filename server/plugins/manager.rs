@@ -74,7 +74,10 @@ impl Store {
             if all.manifests.iter().any(|old| old["id"] == *id) {
                 return Err(DUPLICATE);
             }
-            if m["id"] != *id
+            if id == "obs"
+                || m.get("precompile").is_some()
+                || m.get("deviceScopes").is_some()
+                || m["id"] != *id
                 || m["panel"] != p.panel.is_some()
                 || p.panel
                     .as_ref()

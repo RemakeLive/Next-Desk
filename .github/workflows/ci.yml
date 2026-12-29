@@ -65,6 +65,12 @@ jobs:
         run: npx playwright install-deps chromium
       - run: npx playwright install --only-shell chromium
       - run: npm run e2e
+      - if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: next-desk-obs-panel
+          path: test-results/obs-*/obs-*.png
+          if-no-files-found: ignore
       - if: runner.os != 'Windows'
         run: tar -czf next-desk.tar.gz -C target/release next-desk plugins desk.mjs
       - if: runner.os == 'Windows'

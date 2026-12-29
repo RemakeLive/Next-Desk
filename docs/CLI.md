@@ -38,3 +38,17 @@ node desk.mjs run counter
 The starter counter increments immediately. Other saved controls may start playback, launch applications or send keystrokes. An agent should inspect the action and have authorization before invoking it. Browser navigation, plugin screens and clipboard operations require the UI.
 
 Successful commands write JSON to stdout. Failures write JSON to stderr and return a nonzero exit code. A timeout on a control leaves its outcome uncertain. Inspect state before trying again.
+
+## Control OBS
+
+`obs inventory` lists the pinned operations and events, their access rules and what the connected OBS supports. Calls and batches use the same validators as the [OBS panel](OBS.md).
+
+```sh
+node desk.mjs obs inventory
+node desk.mjs obs call GetSceneList
+node desk.mjs obs call SetCurrentProgramScene '{"sceneName":"Studio"}'
+node desk.mjs obs batch '[{"operation":"GetRecordStatus"},{"operation":"GetStreamStatus"}]'
+node desk.mjs obs events 0
+```
+
+Pass `@file.json` or `-` to read arguments or a batch from disk or standard input. Use the returned cursor with `obs events` to poll incrementally. Each batch accepts up to 16 operations. Read-only batches continue after a rejected request. A batch containing a write stops at the first rejection and reports skipped operations. The CLI prints batch rows to stdout and exits nonzero if a row fails or is skipped. It prints OBS status codes when available and flags uncertain writes after a transport failure.

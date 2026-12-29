@@ -14,10 +14,26 @@ Find the executable with the embedded interface and the plugins directory in `ta
 ## Architecture
 
 - Vue 3, TypeScript and Vize power the interface. [Remake UI](https://github.com/RemakeLive/remake-ui) supplies buttons, text fields, tabs and dynamic forms.
-- [WindRust](https://github.com/RemakeLive/windrust) generates CSS from literal classes in Vue templates at build time. Plugin pages compile on demand in the browser with Vize and WindRust WASM using code from [Stage Engine](https://github.com/RemakeLive/stage-engine).
 - [RemakeLive Host](https://github.com/RemakeLive/host-runtime) serves the local board through Axum. Each LAN address gets a separate server with limited permissions. All servers share Rust state.
 - `server/board.rs` validates the board before saving through a temporary file. `server/controls/` implements allowed operations per platform. The server resolves buttons by ID and validates plugin commands against their manifests.
 - Next Desk serves Figtree locally under the [SIL Open Font License](../public/OFL.txt).
+
+### Styling the board and OBS controls
+
+During `vite build`, Vize’s native plugin compiles the Vue components. [WindRust](https://github.com/RemakeLive/windrust) runs in Node using its bundled WASM and generates `virtual:windrust.css` from `src/**/*.vue`. The same pass runs separately on Vue files imported by each precompiled plugin. A plugin ships as a lazy JavaScript module containing code and CSS for the sandbox. The Rust release binary embeds the resulting assets. Opening the board or OBS controls with the default theme downloads no compiler or WASM.
+
+Write complete Tailwind-compatible utilities in `class` or as quoted literals in `:class`. The extractor can see both branches of a conditional, array entries and quoted object keys. Use CSS variables for values determined at runtime. Avoid constructing class names such as `'gap-' + size`.
+
+```vue
+<div
+  class="grid gap-2 md:gap-3"
+  :class="[wide ? 'grid-cols-4' : 'grid-cols-2', { 'opacity-50': busy }]"
+>
+  <span class="truncate text-[var(--accent)]">{{ name }}</span>
+</div>
+```
+
+Local custom themes load WindRust on demand. Opening a source-only plugin page compiles its Vue source in a browser worker with Vize and WindRust using code from [Stage Engine](https://github.com/RemakeLive/stage-engine). Rebuild with `npm run package` after changing a precompiled panel or its manifest. Keep the packaged plugin directory and executable together. The [handbook demo](DEMO.md) precompiles its bundled plugin pages.
 
 ## Tests
 
@@ -32,6 +48,8 @@ npm run e2e
 `npm run check` checks translation coverage for the app and bundled manifests. External plugins can ship just the two base languages. Rust tests use temporary files and simulated audio to check validation, permissions, pairing, revocation and persistence.
 
 Playwright opens the real server in Chromium. It covers editing, saving, shortcuts, a QR code with a simulated invitation and layout at eight viewport sizes. It also tests lazy WASM loading, iframe isolation, a simulated Sonora queue, the mixer, search tabs, installation of the sample plugin, real system monitoring, button order, import and language switching.
+
+`npm run e2e -- tests/windrust.spec.ts` builds a small Vue component with the production Vite configuration and checks the generated styles in Chromium at 320 and 1024 pixels, including a state change.
 
 ## Documentation and demo
 

@@ -1,7 +1,9 @@
 import Compiler from './compiler.worker.ts?worker'
-type Artifact = { code: string; css: string; scopeId?: string }
+import { compilePanel as loadBundled, type Artifact } from './precompiled.ts'
 const cache = new Map<string, Promise<Artifact>>()
-export function compilePanel(id: string, source: string) {
+export function compilePanel(id: string, source: string, precompiled = false) {
+  // Only /api/panel can opt in. Never fall back to compiling a missing bundle.
+  if (precompiled) return loadBundled(id, source)
   const cached = cache.get(source)
   if (cached) return cached
   const result = new Promise<Artifact>((resolve, reject) => {

@@ -18,7 +18,7 @@ Try **Counter** to practice without sending a command to your computer. The circ
 
 ## Find or add an action
 
-Open **Settings → Board → Search board** or press Ctrl+K or ⌘K. Pick a result to see its location without running it. To make a new button, choose **Add button**. This opens the same search with the full action catalog.
+Use the search icon on the board, open **Settings → Board → Search board** or press Ctrl+K or ⌘K. Pick a result to see its location without running it. To make a new button, choose **Add button**. This opens the same search with the full action catalog.
 
 | Tab | What you can do |
 | --- | --- |
@@ -60,7 +60,7 @@ The editor uses the current folder or home page. In **Configuration**, search fo
 
 ## Customize the board
 
-In **Settings → Theme**, choose Mint, Indigo or Graphite. You can change the background, buttons, accent, corners and spacing, use a single icon color, reduce motion and share a theme as JSON. **Original** restores the default look. Each browser keeps its own theme, including over LAN. WindRust WASM compiles colors and dimensions in your browser. The board respects the system’s reduced motion preference.
+In **Settings → Theme**, choose Mint, Indigo or Graphite. You can change the background, buttons, accent, corners and spacing, use a single icon color, reduce motion and share a theme as JSON. **Default** restores the default look. Each browser keeps its own theme, including over LAN. WindRust WASM compiles colors and dimensions in your browser. The board respects the system’s reduced motion preference.
 
 ## Folders and plugin screens
 
@@ -68,7 +68,7 @@ On the starter board, **Media** groups playback and volume controls. **Sonora**,
 
 [Media folder with playback, volume and plugin controls](https://remakelive.github.io/Next-Desk/demo.html?scene=media)
 
-On the host, press Ctrl+E, choose **Settings → Board → Edit board** or right-click a button.
+On the host, use the pencil on the board, press Ctrl+E, choose **Settings → Board → Edit board** or right-click a button.
 
 - **New folder → Buttons** groups your selection in its current order. You can also start with an empty folder. Use the open folder icon in the corner to edit its contents or create a nested folder.
 - Drag a button to the center of a folder to move it inside. Drop it on the edge to reorder it.
@@ -93,9 +93,9 @@ On the host, open **Settings → Plugins** to search, enable, disable, install o
 - **Serein** shows call, microphone and listening status when the Serein tray is running on Linux with `busctl`. Toggle either control or show the window. The lower controls adjust system audio on Linux, Windows and macOS. Sharing this screen also lets a paired phone unmute the Serein microphone.
 - **Sonora** controls playback, filters the queue and searches tracks, playlists, albums and artists. Select a result to play now, play next or add to the queue. **Open saved search** shows results without starting playback. Run Sonora with protocol 2 on the host. Set `SONORA_SOCKET` to use another socket.
 - **System monitor** shows host metrics. You can also add buttons for CPU, memory, home disk, data sent and received, and the clock. Network totals include virtual interfaces. Disk space refreshes every ten seconds. While open, the monitor keeps two minutes of CPU, RAM, GPU and VRAM history. Graphics data depends on the driver. Sources include DRM on Linux, NVIDIA SMI on Linux and Windows, GPU engine counters on Windows and IOAccelerator on macOS. A dash means no reading is available.
-- **OBS Studio** offers 14 actions. Enable [OBS WebSocket v5](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md) and set `NEXT_DESK_OBS_PORT` in the Next Desk environment before starting the app. Set `NEXT_DESK_OBS_PASSWORD` if OBS requires authentication. The connection stays local and the password stays out of the board file.
+- **OBS Studio** includes a plugin screen and 14 individual button actions. Enable OBS WebSocket v5 in OBS and set `NEXT_DESK_OBS_PORT` and, when required, `NEXT_DESK_OBS_PASSWORD` on the Next Desk host. On any page, choose **New folder → Screen → OBS Studio** while editing. Name the button and save. A configured host shows a temporary shortcut until you save a screen button. See the [OBS guide](OBS.md) for operation coverage and paired-device permissions.
 
-**Paired phones can run every saved button**, including shortcuts and app launches. The full mixer exposes audio sessions and lets phones change them. For a fixed level, save an individual action and remove the mixer screen. Review imported actions before saving. In Sonora, **Open player** grants access to the entire screen. A single command limits access to its stored parameters.
+**Paired phones can run saved shortcuts and app launches.** OBS buttons also require the corresponding device permission. The full mixer exposes audio sessions and lets phones change them. For a fixed level, save an individual action and remove the mixer screen. Review imported actions before saving. In Sonora, **Open player** grants access to the entire screen. A single command limits access to its stored parameters.
 
 [Mixer with simulated sessions](https://remakelive.github.io/Next-Desk/demo.html?scene=mixer)
 

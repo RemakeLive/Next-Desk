@@ -20,6 +20,7 @@ To build from source, see [Development](docs/DEVELOPMENT.md).
 | Adjust one app’s volume | Open **Media → Mixer** while audio is playing. On macOS, Music and Spotify are supported. |
 | Send a key combination | Add **Send keyboard shortcut**, press **Record** and choose the keys. They go to the host’s active window. |
 | Launch a program | Add **Open application** and search installed apps. |
+| Open the [OBS plugin](docs/OBS.md) | Enable OBS WebSocket and set the host port and password. Choose **Edit board → New folder → Screen → OBS Studio**. Save the button on any page. |
 | Find a button | Press Ctrl+K or ⌘K. To create one, try `@obs recording` in **Add button**. |
 | Check system activity | Open **Monitor** or add CPU, GPU, memory, disk and network buttons. Some readings depend on your drivers. |
 | Customize your phone | Adjust the palette and spacing under **Settings → Theme**. Each browser keeps its own preferences. |

@@ -12,12 +12,13 @@ const props = defineProps<{
   parentName: string
   action?: string
   config?: Record<string, string | number>
-  api: <T>(route: string, body: unknown) => Promise<T>
+  api: <T>() => Promise<T>
   invoke: (command: string, args: unknown) => Promise<unknown>
 }>()
 const emit = defineEmits<{ back: [] }>()
 const panelUrl = './plugin.html'
 const frame = ref<HTMLIFrameElement>()
+const backButton = ref<HTMLButtonElement>()
 const ready = ref(false)
 const failure = ref('')
 let port: MessagePort | undefined
@@ -49,7 +50,13 @@ function mount() {
       const value = await props.invoke(data.command, data.args)
       port?.postMessage({ id, value })
     } catch (e) {
-      port?.postMessage({ id, error: (e as Error).message })
+      const error = e as Error & { status?: number; uncertain?: boolean }
+      port?.postMessage({
+        id,
+        error: error.message,
+        status: error.status,
+        uncertain: error.uncertain,
+      })
     }
   }
   const config = JSON.parse(JSON.stringify(props.config ?? {}))
@@ -81,8 +88,9 @@ function frameLoaded() {
 }
 onMounted(async () => {
   try {
-    const { source } = await props.api<{ source: string }>('panel', { plugin: props.plugin })
-    artifact = await compilePanel(props.plugin, source)
+    backButton.value?.focus()
+    const { source, precompiled } = await props.api<{ source: string; precompiled?: boolean }>()
+    artifact = await compilePanel(props.plugin, source, precompiled)
     mount()
   } catch (e) {
     failure.value = String(e)
@@ -98,6 +106,7 @@ onUnmounted(() => {
     <div v-if="showBack || !ready || failure || extension.voiceSearch" class="plugin-tools">
       <button
         v-if="showBack || !ready || failure"
+        ref="backButton"
         class="subtle base-button"
         aria-keyshortcuts="Escape"
         @click="emit('back')"

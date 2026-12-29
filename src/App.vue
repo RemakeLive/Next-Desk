@@ -4,6 +4,9 @@ import { ink } from './theme.ts'
 import { ref, computed, defineAsyncComponent, watch, nextTick } from 'vue'
 import { Button, TextField } from '@remakelive/ui'
 import {
+  Search,
+  Smartphone,
+  WifiOff,
   Move,
   FolderPlus,
   ListPlus,
@@ -37,6 +40,7 @@ import {
   type Board,
 } from './deck.ts'
 import PadFace from './PadFace.vue'
+import { iconFor } from './icons.ts'
 import { Tabs } from '@remakelive/ui/advanced'
 import { tr, title, handler, catalog, extensions } from './registry.ts'
 import { useReorder } from './reorder.ts'
@@ -47,6 +51,8 @@ const ActionPicker = defineAsyncComponent(() => import('./ActionPicker.vue'))
 const PadEditor = defineAsyncComponent(() => import('./PadEditor.vue'))
 const PluginPage = defineAsyncComponent(() => import('./PluginPage.vue'))
 import PairDevice from './PairDevice.vue'
+const editButton = ref<HTMLButtonElement>()
+const openLan = ref(false)
 const {
   desk,
   board,
@@ -60,7 +66,8 @@ const {
   navigate,
   back,
   view,
-  invoke,
+  panelShortcuts,
+  unavailable,
   reloadPlugins,
   network,
   tiles,
@@ -85,6 +92,26 @@ const {
   toggleShortcuts,
 } = useDesk()
 const index = ref(0)
+watch(modal, (value) => {
+  if (value !== 'settings') openLan.value = false
+})
+watch(
+  view,
+  (screen, previous) => {
+    if (!screen && previous && !modal.value) {
+      const source = document.getElementById('tile-' + previous.id)
+      if (source && !source.matches(':disabled')) source.focus()
+      else document.getElementById('tile-' + settingsId)?.focus()
+    }
+  },
+  { flush: 'post' },
+)
+watch(editing, (active) => {
+  if (!active)
+    nextTick(() => {
+      if (!modal.value && document.activeElement === document.body) editButton.value?.focus()
+    })
+})
 if (scene === 'search')
   watch(
     current,
@@ -93,7 +120,11 @@ if (scene === 'search')
     },
     { once: true },
   )
-const badges = ref(preferences.getItem('badges') === 'on')
+const savedBadges = preferences.getItem('badges')
+const badges = ref(
+  savedBadges === 'on' ||
+    (!savedBadges && matchMedia('(pointer: fine) and (min-width: 741px)').matches),
+)
 watch(badges, (value) => preferences.setItem('badges', value ? 'on' : 'off'))
 watch(feedback, (message, _, cleanup) => {
   if (!message) return
@@ -103,6 +134,10 @@ watch(feedback, (message, _, cleanup) => {
 function beginEdit() {
   modal.value = null
   edit()
+}
+function networkSettings() {
+  openLan.value = true
+  modal.value = 'settings'
 }
 function go(id: string) {
   modal.value = null
@@ -276,12 +311,79 @@ function label(pad: Pad) {
     :plugin="view.name"
     :action="view.action"
     :config="view.config"
-    :invoke="invoke"
-    :api="api"
+    :invoke="view.invoke"
+    :api="view.api"
     @back="back"
   />
   <main v-else-if="board && desk && current" class="workspace">
+    <nav
+      v-if="!editing"
+      class="desk-bar flex items-center min-w-0"
+      :aria-hidden="modal ? true : undefined"
+      :aria-label="tr('Panel', 'Board')"
+    >
+      <span class="desk-brand inline-flex items-center" aria-label="Next Desk">
+        <span class="desk-mark" aria-hidden="true"></span>
+        <strong>Next Desk</strong>
+      </span>
+      <span class="desk-title truncate min-w-0" :title="pageName(pageId, current.title)">
+        {{ pageName(pageId, current.title) }}
+      </span>
+      <div class="desk-tools flex flex-none items-center ml-auto">
+        <button
+          class="desk-control"
+          :title="tr('Buscar en el panel', 'Search board')"
+          :aria-label="tr('Buscar en el panel', 'Search board')"
+          aria-keyshortcuts="Control+k Meta+k"
+          @click="modal = 'find'"
+        >
+          <Search :size="18" /><kbd>Ctrl K</kbd>
+        </button>
+        <button
+          v-if="desk.host"
+          class="desk-control"
+          :aria-label="tr('Red LAN', 'LAN')"
+          :title="tr('Red LAN', 'LAN')"
+          :disabled="working || offline"
+          @click="networkSettings"
+        >
+          <component :is="offline ? WifiOff : Smartphone" :size="18" />
+          <span v-if="desk.lan" class="tabular-nums">{{ desk.devices }}</span>
+          <span v-else class="control-label">{{ tr('Red LAN', 'LAN') }}</span>
+        </button>
+        <button
+          v-if="desk.host"
+          ref="editButton"
+          class="desk-control"
+          :aria-label="tr('Editar panel', 'Edit board')"
+          :title="tr('Editar panel', 'Edit board')"
+          aria-keyshortcuts="Control+e Meta+e"
+          :disabled="working || offline"
+          @click="beginEdit"
+        >
+          <Pencil :size="17" /><span class="control-label">{{
+            tr('Editar panel', 'Edit board')
+          }}</span>
+        </button>
+        <button
+          v-for="shortcut in panelShortcuts"
+          :id="'tile-' + shortcut.id"
+          :key="shortcut.id"
+          class="desk-control panel-shortcut"
+          :aria-label="shortcut.label"
+          :title="shortcut.label"
+          :disabled="working"
+          @click="run(shortcut)"
+        >
+          <component :is="iconFor(catalog.get(shortcut.action)?.icon)" :size="19" />
+          <span class="truncate">{{ shortcut.label }}</span>
+        </button>
+      </div>
+    </nav>
     <div v-if="draft" class="top flex items-center gap-3">
+      <span class="edit-label inline-flex items-center gap-2"
+        ><Pencil :size="16" />{{ tr('Editar panel', 'Edit board') }}</span
+      >
       <div class="title-input">
         <TextField
           :model-value="pageName(pageId, current.title)"
@@ -330,6 +432,16 @@ function label(pad: Pad) {
           {{ i + 1 }} · {{ t.label }}
         </option>
       </select>
+      <button
+        v-if="desk.host && catalog.size && current.pads.length < capacity"
+        class="page-command base-button subtle new-key"
+        :aria-label="tr('Añadir botón', 'Add button')"
+        :title="tr('Añadir botón', 'Add button')"
+        :disabled="working"
+        @click="openPad(current.pads.length)"
+      >
+        <Plus :size="19" /><span>{{ tr('Añadir botón', 'Add button') }}</span>
+      </button>
       <button
         v-if="folderAction() || extensions.size"
         class="page-command subtle base-button"
@@ -399,10 +511,10 @@ function label(pad: Pad) {
         :key="pageId"
         tag="section"
         name="tiles"
-        class="pads flex flex-wrap"
+        class="pads grid"
         :class="{ editing, swiping: swipe && !editing && (paging || rootIndex < 0) }"
         :aria-label="tr('Botones del panel', 'Board buttons')"
-        :style="{ '--share': 100 / board.columns + '%' }"
+        :style="{ '--columns': board.columns }"
         @click.capture="click"
       >
         <div
@@ -428,10 +540,11 @@ function label(pad: Pad) {
             @lostpointercapture="finish"
             @keydown.alt.left.prevent="move(i, i - 1)"
             @keydown.alt.right.prevent="move(i, i + 1)"
-            :disabled="(editing && working) || (!editing && isDisplay(pad))"
+            :disabled="editing ? working : isDisplay(pad) || unavailable(pad)"
             :class="{
               located: highlighted === pad.id,
               solid: catalog.get(pad.action)?.keyStyle === 'solid',
+              darkTone: ink(pad.color) === '#fff',
               settingsKey: pad.id === settingsId,
               screenKey: isScreen(pad),
               active: active === pad.id,
@@ -439,12 +552,17 @@ function label(pad: Pad) {
             }"
             :style="{ '--tone': pad.color, '--ink': ink(pad.color) }"
             :aria-label="label(pad)"
+            :aria-description="
+              !editing && unavailable(pad)
+                ? tr('Acción no autorizada', 'Action not authorized')
+                : undefined
+            "
             :title="
               pad.id === settingsId || pad.id === backId
                 ? label(pad)
                 : editing
                   ? tr('Editar botón', 'Edit button')
-                  : title(actionId(pad))
+                  : padLabel(pad) + ' · ' + title(actionId(pad))
             "
             :aria-keyshortcuts="shortcuts ? keys[i] : undefined"
             @click="press(pad)"
@@ -495,14 +613,6 @@ function label(pad: Pad) {
             <RotateCcw :size="15" />
           </button>
         </div>
-        <button
-          v-if="editing && desk.host && catalog.size && current.pads.length < capacity"
-          key="@add"
-          class="add inline-flex flex-col items-center justify-center gap-3"
-          @click="openPad(current.pads.length)"
-        >
-          <Plus :size="26" /> {{ tr('Añadir botón', 'Add button') }}
-        </button>
       </TransitionGroup>
       <nav v-if="paging" class="pager" :aria-label="tr('Páginas', 'Pages')">
         <button
@@ -566,7 +676,7 @@ function label(pad: Pad) {
     />
     <Settings
       :api="api"
-      :initial-tab="scene === 'theme' || scene === 'plugins' ? scene : undefined"
+      :initial-tab="openLan ? 'lan' : scene === 'theme' || scene === 'plugins' ? scene : undefined"
       :reload="reloadPlugins"
       v-if="modal === 'settings'"
       :board="board"
@@ -593,7 +703,8 @@ function label(pad: Pad) {
       @restore="restore"
     />
     <PairDevice
-      v-if="modal === 'pair'"
+      v-if="modal === 'pair' && desk.host"
+      :catalog-version="desk.catalogVersion"
       :devices="desk.devices"
       :api="api"
       :now="now"

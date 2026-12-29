@@ -15,6 +15,7 @@ import {
   locales,
   localize,
   language,
+  plugins,
 } from './registry.ts'
 import DesktopField from './DesktopField.vue'
 import ActionPicker from './ActionPicker.vue'
@@ -194,12 +195,12 @@ function apply(duplicate = false) {
       <div class="key-summary">
         <div
           class="pad preview"
-          :class="{ solid: def.keyStyle === 'solid' }"
+          :class="{ solid: def.keyStyle === 'solid', darkTone: ink(item.color) === '#fff' }"
           :style="{ '--tone': item.color, '--ink': ink(item.color) }"
         >
           <PadFace :pad="preview" :icons="images" :now="0" />
         </div>
-        <div class="key-name">
+        <div class="key-name min-w-0">
           <label
             >{{ tr('Nombre', 'Name')
             }}<TextField
@@ -249,7 +250,7 @@ function apply(duplicate = false) {
       </div>
       <Tabs v-model="tab" :tabs="sections" :label="tr('Secciones', 'Sections')" />
       <div class="key-pane" v-show="tab === 'config'" @invalid.capture="tab = 'config'">
-        <div class="action-select">
+        <div class="action-select min-w-0">
           <span>{{ tr('Acción', 'Action') }}</span>
           <button
             type="button"
@@ -258,8 +259,12 @@ function apply(duplicate = false) {
             :disabled="iconPending"
             @click="picking = true"
           >
-            <component :is="iconFor(def.icon)" :size="20" />{{ title(def.id)
-            }}<Search class="ml-auto" :size="18" />
+            <component :is="iconFor(def.icon)" :size="20" />
+            <span class="grid min-w-0 gap-1">
+              <strong>{{ title(def.id) }}</strong>
+              <small>{{ localize(plugins.get(def.plugin)?.title, def.plugin) }}</small>
+            </span>
+            <Search class="ml-auto" :size="18" />
           </button>
         </div>
         <Button
@@ -390,7 +395,7 @@ function apply(duplicate = false) {
   </Dialog>
 </template>
 <style>
-.action-select span {
+.action-select > span {
   font-size: 14px;
   color: #d6d9df;
 }
@@ -402,6 +407,16 @@ function apply(duplicate = false) {
   border-radius: 9px;
   min-height: 46px;
   margin-top: 6px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.action-select strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.action-select small {
+  font-size: 13px;
+  color: var(--muted);
 }
 .action-select button:hover {
   border-color: var(--accent);
@@ -412,6 +427,7 @@ function apply(duplicate = false) {
 dialog:has(.key-editor) {
   width: min(468px, calc(100% - 20px));
   scrollbar-width: thin;
+  scroll-padding-bottom: 76px;
 }
 .key-editor {
   grid-template-columns: minmax(0, 1fr);
@@ -429,7 +445,7 @@ dialog:has(.key-editor) {
   padding: 8px;
   gap: 5px;
   overflow: hidden;
-  border-radius: 15px;
+  border-radius: 10px;
 }
 .key-summary .preview .symbol {
   height: 32px;
@@ -455,7 +471,7 @@ dialog:has(.key-editor) {
   color: #c5cbd5;
   margin-top: 6px;
   width: 100%;
-  min-height: 36px;
+  min-height: 40px;
   background: #252830;
   border-radius: 9px;
   padding: 0 10px;
@@ -513,40 +529,6 @@ dialog:has(.key-editor) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-.key-editor .base-tabs__list {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  position: relative;
-  isolation: isolate;
-  gap: 4px;
-  border-radius: 11px;
-  background: #101216;
-  padding: 4px;
-}
-.key-editor .base-tabs__tab {
-  background: none;
-  font-size: 14px;
-  min-width: 0;
-  padding: 0 4px;
-  height: 36px;
-}
-.key-editor .base-tabs__tab[aria-selected='true'] {
-  color: var(--accent);
-  background: transparent;
-}
-.key-editor .base-tabs__list::before {
-  content: '';
-  position: absolute;
-  inset: 4px auto 4px 4px;
-  width: calc(50% - 6px);
-  z-index: -1;
-  border-radius: 8px;
-  background: #2b2f36;
-  transition: transform 0.21s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.key-editor .base-tabs__list:has([role='tab']:nth-child(2)[aria-selected='true'])::before {
-  transform: translateX(calc(100% + 4px));
-}
 .key-pane {
   display: grid;
   gap: 12px;
@@ -557,7 +539,7 @@ dialog:has(.key-editor) {
 .key-actions {
   position: sticky;
   bottom: -1px;
-  background: #191b20;
+  background: #191c21;
   z-index: 2;
   border-top: 1px solid var(--border);
   padding-top: 12px;
@@ -569,6 +551,38 @@ dialog:has(.key-editor) {
 .key-editor fieldset {
   min-width: 0;
 }
+@media (min-width: 760px) {
+  dialog:has(.key-editor) {
+    width: min(736px, calc(100% - 32px));
+  }
+  .key-editor {
+    grid-template-columns: 188px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 24px;
+  }
+  .key-summary {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    align-self: start;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .key-summary .pad.preview {
+    height: 132px;
+  }
+  .key-editor > .base-tabs {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .key-pane {
+    grid-column: 2;
+    grid-row: 2;
+    align-content: start;
+  }
+  .key-editor > :is(.slot-map, .key-actions, [role='alert']) {
+    grid-column: 1 / -1;
+  }
+}
 @media (max-width: 420px) {
   .key-summary {
     gap: 10px;
@@ -576,7 +590,7 @@ dialog:has(.key-editor) {
   .key-summary .position {
     font-size: 12px;
   }
-  .key-editor .base-tabs__tab {
+  .key-editor .base-tabs__list .base-tabs__tab {
     font-size: 13px;
   }
   .key-editor .swatch {

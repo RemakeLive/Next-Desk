@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OBS Deck synthetic preview</title>
+  <style>
+    html {
+      color-scheme: dark;
+      font:
+        16px system-ui,
+        sans-serif;
+      background: #15191d;
+    }
+    main {
+      max-width: 640px;
+      margin: 24px auto;
+      padding: 16px;
+    }
+    video {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #22282d;
+    }
+    button,
+    label {
+      margin: 8px 8px 8px 0;
+      font: inherit;
+    }
+  </style>
+  <main>
+    <h1>Synthetic WebRTC preview</h1>
+    <p>Two peers in one browser tab use a generated canvas and an optional test tone.</p>
+    <label><input id="audio" type="checkbox" /> Include synthetic audio</label>
+    <button id="start">Start preview</button>
+    <button id="stop" disabled>Revoke preview</button>
+    <video id="video" playsinline controls></video>
+    <p id="status" role="status">Idle</p>
+  </main>
+  <script type="module">
+    const video = document.querySelector('#video')
+    const status = document.querySelector('#status')
+    const start = document.querySelector('#start')
+    const stop = document.querySelector('#stop')
+    const audio = document.querySelector('#audio')
+    let session
+
+    function revoke() {
+      if (!session) return
+      const { peers, stream, incoming, context, timer, stats } = session
+      session = undefined
+      clearInterval(timer)
+      clearInterval(stats)
+      stream.getTracks().forEach((track) => track.stop())
+      incoming.getTracks().forEach((track) => track.stop())
+      peers.forEach((peer) => peer.close())
+      if (context) void context.close()
+      video.srcObject = null
+      status.textContent = 'Revoked'
+      start.disabled = false
+      stop.disabled = true
+      audio.disabled = false
+    }
+
+    async function description(peer, sdp) {
+      await peer.setLocalDescription(sdp)
+      if (peer.iceGatheringState !== 'complete') {
+        await new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => {
+            peer.removeEventListener('icegatheringstatechange', update)
+            reject(Error('ICE gathering timed out'))
+          }, 3000)
+          function update() {
+            if (peer.iceGatheringState !== 'complete') return
+            clearTimeout(timeout)
+            peer.removeEventListener('icegatheringstatechange', update)
+            resolve()
+          }
+          peer.addEventListener('icegatheringstatechange', update)
+          update()
+        })
+      }
+      return peer.localDescription
+    }
+
+    start.addEventListener('click', async () => {
+      if (session) return
+      const started = performance.now()
+      start.disabled = true
+      stop.disabled = false
+      audio.disabled = true
+      status.textContent = 'Connecting'
+      const canvas = document.createElement('canvas')
+      canvas.width = 640
+      canvas.height = 360
+      const frame = canvas.getContext('2d')
+      const stream = canvas.captureStream(15)
+      const incoming = new MediaStream()
+      const sender = new RTCPeerConnection({ iceServers: [] })
+      const receiver = new RTCPeerConnection({ iceServers: [] })
+      const current = { peers: [sender, receiver], stream, incoming }
+      session = current
+      let oscillator
+      let gain
+      if (audio.checked) {
+        const context = new AudioContext()
+        current.context = context
+        void context.resume()
+        const destination = context.createMediaStreamDestination()
+        oscillator = context.createOscillator()
+        oscillator.frequency.value = 1000
+        gain = context.createGain()
+        gain.gain.value = 0
+        oscillator.connect(gain).connect(destination)
+        oscillator.start()
+        stream.addTrack(destination.stream.getAudioTracks()[0])
+      }
+      let count = 0
+      function draw() {
+        const flash = count % 15 === 0
+        frame.fillStyle = flash ? '#fafafa' : '#32515e'
+        frame.fillRect(0, 0, 640, 360)
+        frame.fillStyle = flash ? '#182227' : '#fff'
+        frame.font = '44px system-ui'
+        frame.fillText('Synthetic frame ' + count, 26, 186)
+        if (flash && gain) {
+          const at = current.context.currentTime
+          gain.gain.setValueAtTime(0.08, at)
+          gain.gain.setValueAtTime(0, at + 0.05)
+        }
+        count += 1
+      }
+      draw()
+      current.timer = setInterval(draw, 1000 / 15)
+      const firstFrame = () => {
+        if (current === session)
+          status.textContent =
+            'First frame after ' + Math.round(performance.now() - started) + ' ms'
+      }
+      receiver.ontrack = ({ track }) => {
+        if (current !== session) return
+        incoming.addTrack(track)
+        if (track.kind === 'video') {
+          video.srcObject = incoming
+          video.requestVideoFrameCallback(firstFrame)
+          void video.play().catch(() => {
+            status.textContent = 'Use the player to start playback'
+          })
+        }
+      }
+      try {
+        for (const track of stream.getTracks())
+          sender.addTransceiver(track, { direction: 'sendonly', streams: [stream] })
+        await receiver.setRemoteDescription(await description(sender, await sender.createOffer()))
+        await sender.setRemoteDescription(
+          await description(receiver, await receiver.createAnswer()),
+        )
+        if (current !== session) return
+        current.stats = setInterval(async () => {
+          const reports = await receiver.getStats()
+          if (current !== session) return
+          for (const report of reports.values()) {
+            if (report.type === 'inbound-rtp' && report.kind === 'video')
+              video.dataset.frames = String(report.framesDecoded ?? 0)
+            if (report.type === 'inbound-rtp' && report.kind === 'audio')
+              video.dataset.audioPackets = String(report.packetsReceived ?? 0)
+          }
+        }, 350)
+      } catch (error) {
+        if (current !== session) return
+        revoke()
+        status.textContent = error.message
+      }
+    })
+    stop.addEventListener('click', revoke)
+    window.addEventListener('pagehide', revoke)
+  </script>
+</html>

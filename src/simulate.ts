@@ -46,6 +46,20 @@ const queue = tracks.slice(1)
 function plugin(command: string, args: Record<string, string>) {
   const row = sessions.find((item) => item.id === args.app)
   switch (command) {
+    case 'obs.control':
+      if (args.op !== 'inventory') throw Error(tr('Acción no autorizada', 'Action not authorized'))
+      return {
+        configured: false,
+        connected: false,
+        operations: [],
+        events: [],
+        imageFormats: [],
+        transitioning: false,
+        capabilitiesStale: false,
+        collectionEpoch: 0,
+        cursor: 0,
+        grantRevision: 0,
+      }
     case 'mixer.mute':
       if (row) row.muted = !row.muted
       break
