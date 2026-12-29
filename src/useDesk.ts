@@ -187,7 +187,7 @@ export function useDesk() {
       },
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(
-        route === 'plugin'
+        route === 'plugin' || route === 'obs'
           ? 55000
           : route === 'apps' || route === 'manage' || method === 'PUT'
             ? 15000
@@ -200,7 +200,11 @@ export function useDesk() {
       sessionStorage.removeItem('next-key')
       token = ''
     }
-    if (!response.ok) throw Error(data.error)
+    if (!response.ok)
+      throw Object.assign(Error(data.error), {
+        obsCode: data.obsCode,
+        uncertain: data.uncertain,
+      })
     // Reuse immutable, content-addressed icons on polls, actions and saves.
     if (data?.board && Array.isArray(data.board.pads)) {
       const b: Board = data.board

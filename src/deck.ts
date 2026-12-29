@@ -58,6 +58,7 @@ export type Desk = {
   lan: boolean
   devices: number
   native: boolean
+  obsEnabled?: boolean
 }
 export const keys = '1234QWERASDF'
 export const capacity = 32

@@ -297,7 +297,7 @@ impl Registry {
             }
             h if h.starts_with("sonora.") => sonora::request(h, args).map(Request::Sonora),
             "obs.rpc" => Ok(Request::Obs(
-                json!({"requestType":entry["rpc"],"requestData":args,"requestId":"next-desk"}),
+                json!({"requestType":entry["rpc"],"requestData":args}),
             )),
             h if h.starts_with("serein.") && args == &json!({}) => crate::serein::Command::parse(h)
                 .map(Request::Serein)
@@ -358,7 +358,7 @@ pub async fn execute(
             Ok(json!({}))
         }
         Request::Sonora(body) => sonora::execute(body).await,
-        Request::Obs(body) => crate::obs::execute(body).await,
+        Request::Obs(_) => Err(INVALID), // OBS is dispatched with the request's device grant in api.rs.
         Request::Monitor => tokio::task::spawn_blocking(|| crate::metrics::metrics(true, true))
             .await
             .map_err(|_| "Monitor no disponible.")?,

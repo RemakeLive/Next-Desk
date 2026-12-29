@@ -1,102 +1,207 @@
-// OBS WebSocket v5. Requests come from the bundled catalog, never raw browser input.
+mod schema;
+#[cfg(test)]
+mod tests;
+
 use base64::{Engine, engine::general_purpose::STANDARD};
 use futures_util::{SinkExt, StreamExt};
+use schema::{INVENTORY, Request};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::time::Duration;
-use tokio_tungstenite::{WebSocketStream, connect_async, tungstenite::Message};
+use std::{
+    collections::{HashSet, VecDeque},
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
+use tokio::{
+    net::TcpStream,
+    sync::{mpsc, oneshot, watch},
+};
+use tokio_tungstenite::{
+    MaybeTlsStream, WebSocketStream, connect_async_with_config,
+    tungstenite::{Message, protocol::WebSocketConfig},
+};
 
-const BAD: &str = "Respuesta de OBS inválida.";
-const OFFLINE: &str = "Comprueba el puerto y el servidor WebSocket de OBS.";
-const AUTH: &str = "Comprueba NEXT_DESK_OBS_PASSWORD en el equipo.";
+const DEADLINE: Duration = Duration::from_secs(5);
+const MAX_BATCH: usize = 16;
+const MAX_EVENTS: usize = 96;
 
-async fn receive<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
-    socket: &mut WebSocketStream<S>,
-    op: u8,
-) -> Result<Value, &'static str> {
-    loop {
-        let msg = socket.next().await.ok_or(OFFLINE)?.map_err(|_| OFFLINE)?;
-        match msg {
-            Message::Ping(_) | Message::Pong(_) => continue,
-            Message::Close(_) if op == 2 => return Err(AUTH),
-            Message::Text(text) => {
-                let mut data: Value = serde_json::from_str(&text).map_err(|_| BAD)?;
-                if data["op"] != op {
-                    return Err(BAD);
+#[derive(Debug)]
+pub enum Error {
+    Disabled,
+    Busy,
+    Offline,
+    Authentication,
+    Protocol,
+    Unavailable,
+    Restricted,
+    Invalid(String),
+    Rejected(i64),
+    Uncertain,
+}
+
+impl Error {
+    pub fn status(&self) -> axum::http::StatusCode {
+        use axum::http::StatusCode as Status;
+        match self {
+            Self::Invalid(_) => Status::BAD_REQUEST,
+            Self::Restricted => Status::FORBIDDEN,
+            Self::Unavailable => Status::NOT_IMPLEMENTED,
+            Self::Busy => Status::TOO_MANY_REQUESTS,
+            Self::Rejected(_) | Self::Uncertain => Status::CONFLICT,
+            _ => Status::SERVICE_UNAVAILABLE,
+        }
+    }
+
+    pub fn message(&self) -> &str {
+        match self {
+            Self::Disabled => "Set NEXT_DESK_OBS_PORT on the host to enable OBS.",
+            Self::Busy => "OBS is busy. Try again shortly.",
+            Self::Offline => "OBS is offline. Check its local WebSocket server.",
+            Self::Authentication => "OBS authentication failed. Check the host configuration.",
+            Self::Protocol => "OBS returned an invalid protocol message.",
+            Self::Unavailable => "This operation is unavailable on the connected OBS version.",
+            Self::Restricted => "This OBS operation is restricted.",
+            Self::Invalid(message) => message,
+            Self::Rejected(_) => "OBS rejected the operation.",
+            Self::Uncertain => "The operation may have completed. Check OBS before trying again.",
+        }
+    }
+
+    pub fn json(&self) -> Value {
+        json!({
+            "error": self.message(),
+            "obsCode": match self { Self::Rejected(code) => Some(*code), _ => None },
+            "uncertain": matches!(self, Self::Uncertain),
+        })
+    }
+}
+
+#[derive(Clone)]
+pub enum Access {
+    Owner,
+    Paired {
+        scopes: Arc<[String]>,
+        expires: Instant,
+        revoked: watch::Receiver<bool>,
+    },
+}
+
+impl Access {
+    pub fn permits(&self, scope: &str) -> bool {
+        scope != "blocked"
+            && match self {
+                Self::Owner => true,
+                Self::Paired { scopes, .. } => {
+                    scope != "owner" && self.active() && scopes.iter().any(|item| item == scope)
                 }
-                return Ok(data["d"].take());
             }
-            _ => return Err(BAD),
+    }
+
+    pub fn active(&self) -> bool {
+        match self {
+            Self::Owner => true,
+            Self::Paired {
+                expires, revoked, ..
+            } => Instant::now() < *expires && revoked.has_changed().is_ok() && !*revoked.borrow(),
+        }
+    }
+
+    async fn invalidated(&mut self) {
+        match self {
+            Self::Owner => std::future::pending().await,
+            Self::Paired {
+                expires, revoked, ..
+            } => {
+                if *revoked.borrow() {
+                    return;
+                }
+                tokio::select! {
+                    _ = tokio::time::sleep_until((*expires).into()) => {},
+                    _ = revoked.changed() => {},
+                }
+            }
         }
     }
 }
-async fn send(port: u16, password: Option<String>, request: Value) -> Result<Value, &'static str> {
-    let (mut socket, _) = connect_async(format!("ws://127.0.0.1:{port}"))
-        .await
-        .map_err(|_| OFFLINE)?;
-    let hello = receive(&mut socket, 0).await?;
-    let mut identify = json!({"rpcVersion":1,"eventSubscriptions":0});
-    if let Some(auth) = hello.get("authentication") {
-        let password = password.ok_or(AUTH)?;
-        let salt = auth["salt"].as_str().ok_or(BAD)?;
-        let challenge = auth["challenge"].as_str().ok_or(BAD)?;
-        let secret = STANDARD.encode(Sha256::digest(password + salt));
-        identify["authentication"] = json!(STANDARD.encode(Sha256::digest(secret + challenge)));
+
+pub fn parse_scopes(value: &Value) -> Result<Arc<[String]>, Error> {
+    if value.is_null() {
+        return Ok(Arc::from([]));
     }
-    socket
-        .send(Message::text(json!({"op":1,"d":identify}).to_string()))
-        .await
-        .map_err(|_| OFFLINE)?;
-    receive(&mut socket, 2).await?;
-    socket
-        .send(Message::text(json!({"op":6,"d":request}).to_string()))
-        .await
-        .map_err(|_| OFFLINE)?;
-    let reply = receive(&mut socket, 7).await?;
-    if reply["requestId"] != request["requestId"] || reply["requestType"] != request["requestType"]
-    {
-        return Err(BAD);
+    let values = value
+        .as_array()
+        .ok_or_else(|| Error::Invalid("Expected OBS permission scopes.".into()))?;
+    if values.len() > INVENTORY.scopes.len() {
+        return Err(Error::Invalid("Too many OBS permission scopes.".into()));
     }
-    if reply["requestStatus"]["result"] != true {
-        return Err("OBS rechazó la acción. Revisa los parámetros y el estado de OBS.");
+    let mut scopes = Vec::new();
+    for scope in values {
+        let name = scope
+            .as_str()
+            .filter(|s| INVENTORY.scopes.iter().any(|known| known == s))
+            .ok_or_else(|| Error::Invalid("Unknown OBS permission scope.".into()))?;
+        if !scopes.iter().any(|s| s == name) {
+            scopes.push(name.into());
+        }
     }
-    Ok(Value::Null)
+    Ok(scopes.into())
 }
 
-pub async fn execute(request: Value) -> Result<Value, &'static str> {
-    let port = std::env::var("NEXT_DESK_OBS_PORT")
-        .ok()
-        .and_then(|s| s.parse::<u16>().ok())
-        .filter(|n| *n > 0)
-        .ok_or("Configura NEXT_DESK_OBS_PORT para activar OBS.")?;
-    let password = std::env::var("NEXT_DESK_OBS_PASSWORD").ok();
-    tokio::time::timeout(Duration::from_secs(6), send(port, password, request))
-        .await
-        .map_err(|_| OFFLINE)?
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Call {
+    pub operation: String,
+    #[serde(default = "empty")]
+    pub args: Value,
 }
 
-#[tokio::test]
-async fn scene_against_local_fixture() {
-    let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = server.local_addr().unwrap().port();
-    let fixture = tokio::spawn(async move {
-        let (client, _) = server.accept().await.unwrap();
-        let mut ws = tokio_tungstenite::accept_async(client).await.unwrap();
-        ws.send(Message::text(json!({"op":0,"d":{"rpcVersion":1,"authentication":{"challenge":"example","salt":"fixture"}}}).to_string())).await.unwrap();
-        let id = receive(&mut ws, 1).await.unwrap();
-        assert_eq!(id["rpcVersion"], 1);
-        assert_eq!(id["authentication"].as_str().unwrap().len(), 44);
-        ws.send(Message::text(r#"{"op":2,"d":{"negotiatedRpcVersion":1}}"#))
-            .await
-            .unwrap();
-        let action = receive(&mut ws, 6).await.unwrap();
-        assert_eq!(action["requestType"], "SetCurrentProgramScene");
-        assert_eq!(action["requestData"]["sceneName"], "Test");
-        ws.send(Message::text(json!({"op":7,"d":{"requestId":"next-desk","requestType":"SetCurrentProgramScene","requestStatus":{"result":true}}}).to_string())).await.unwrap();
-    });
-    let request = json!({"requestType":"SetCurrentProgramScene","requestId":"next-desk","requestData":{"sceneName":"Test"}});
-    send(port, Some("example".into()), request).await.unwrap();
-    fixture.await.unwrap();
+fn empty() -> Value {
+    json!({})
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "lowercase", deny_unknown_fields)]
+pub enum Command {
+    Inventory,
+    Call {
+        operation: String,
+        #[serde(default = "empty")]
+        args: Value,
+    },
+    Batch {
+        calls: Vec<Call>,
+    },
+    Events {
+        #[serde(default)]
+        after: u64,
+    },
+}
+
+struct Checked {
+    request: &'static Request,
+    args: Value,
+}
+
+fn check(access: &Access, call: Call) -> Result<Checked, Error> {
+    let request = schema::request(&call.operation).ok_or(Error::Unavailable)?;
+    if !access.permits(&request.scope) {
+        return Err(Error::Restricted);
+    }
+    let mut args = call.args;
+    request.validate(&mut args)?;
+    Ok(Checked { request, args })
+}
+
+pub fn check_legacy(access: &Access, body: &Value) -> Result<(), Error> {
+    check(access, legacy(body)).map(|_| ())
+}
+
+fn legacy(body: &Value) -> Call {
+    Call {
+        operation: body["requestType"].as_str().unwrap_or_default().into(),
+        args: body["requestData"].clone(),
+    }
 }
 
 pub fn allowed(rpc: &Value) -> bool {
@@ -119,4 +224,561 @@ pub fn allowed(rpc: &Value) -> bool {
                 | "ToggleVirtualCam"
         )
     )
+}
+
+#[derive(Default)]
+struct State {
+    connected: bool,
+    version: String,
+    obs_version: String,
+    requests: HashSet<String>,
+    formats: Vec<String>,
+    sequence: u64,
+    events: VecDeque<(u64, &'static schema::Event, Value)>,
+    meters: Option<(u64, Value)>,
+    last_meters: Option<Instant>,
+}
+
+impl State {
+    fn clear(&mut self) {
+        self.connected = false;
+        self.requests.clear();
+        self.formats.clear();
+        self.events.clear();
+        self.meters = None;
+        self.last_meters = None;
+    }
+
+    fn record(&mut self, body: Value) {
+        let Some(event) = body["eventType"].as_str().and_then(schema::event) else {
+            return;
+        };
+        if event.scope == "blocked" {
+            return;
+        }
+        let now = Instant::now();
+        let meter = event.name == "InputVolumeMeters";
+        if meter
+            && self
+                .last_meters
+                .is_some_and(|last| now.duration_since(last) < Duration::from_millis(100))
+        {
+            return;
+        }
+        let data = schema::project(&event.output, body["eventData"].clone(), false);
+        if data.to_string().len() > 48 * 1024 {
+            return;
+        }
+        self.sequence += 1;
+        if meter {
+            self.last_meters = Some(now);
+            self.meters = Some((self.sequence, data));
+        } else {
+            if self.events.len() == MAX_EVENTS {
+                self.events.pop_front();
+            }
+            self.events.push_back((self.sequence, event, data));
+        }
+    }
+
+    fn describe(&self, access: &Access, configured: bool) -> Value {
+        let operations: Vec<_> = INVENTORY.requests.iter().map(|r| {
+            let permitted = access.permits(&r.scope);
+            json!({"name":r.name, "category":r.category, "since":r.since,
+                "scope":r.scope, "reason":r.reason, "deprecated":r.deprecated, "compatibility":r.compatibility,
+                "input":r.input, "output":r.output, "permitted":permitted,
+                "available":self.connected && permitted && self.requests.contains(&r.name)})
+        }).collect();
+        let events: Vec<_> = INVENTORY
+            .events
+            .iter()
+            .map(|e| {
+                json!({"name":e.name,"category":e.category,"since":e.since,"scope":e.scope,
+                "output":e.output,"permitted":access.permits(&e.scope)})
+            })
+            .collect();
+        json!({"revision":INVENTORY.revision, "configured":configured, "connected":self.connected,
+            "obsVersion":self.obs_version,"webSocketVersion":self.version,
+            "imageFormats":self.formats,"operations":operations,"events":events,
+            "scopes":INVENTORY.scopes,"cursor":self.sequence})
+    }
+
+    fn poll(&self, access: &Access, after: u64) -> Value {
+        let events: Vec<_> = self
+            .events
+            .iter()
+            .filter(|(seq, event, _)| *seq > after && access.permits(&event.scope))
+            .map(|(seq, event, data)| json!({"id":seq, "type":event.name, "data":data}))
+            .collect();
+        let meters = self
+            .meters
+            .as_ref()
+            .filter(|(seq, _)| *seq > after && access.permits("read"))
+            .map(|(_, data)| data);
+        json!({"connected":self.connected,"cursor":self.sequence,"events":events,"meters":meters,
+            "gap":after > self.sequence || self.events.len() == MAX_EVENTS &&
+                self.events.front().is_some_and(|(first, _, _)| after.saturating_add(1) < *first)})
+    }
+}
+
+type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
+
+pub struct Client {
+    jobs: Option<mpsc::Sender<Job>>,
+    state: Arc<Mutex<State>>,
+}
+
+struct Job {
+    access: Access,
+    command: JobType,
+    reply: oneshot::Sender<Result<Value, Error>>,
+}
+enum JobType {
+    Ensure,
+    Calls(Vec<Checked>, bool),
+}
+
+impl Client {
+    pub fn configured(&self) -> bool {
+        self.jobs.is_some()
+    }
+
+    pub fn from_env() -> Self {
+        let port = std::env::var("NEXT_DESK_OBS_PORT")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .filter(|p| *p != 0);
+        Self::new(port, std::env::var("NEXT_DESK_OBS_PASSWORD").ok())
+    }
+
+    fn new(port: Option<u16>, password: Option<String>) -> Self {
+        let state = Arc::new(Mutex::new(State::default()));
+        let jobs = port.map(|port| {
+            let (tx, rx) = mpsc::channel(8);
+            tokio::spawn(
+                Worker {
+                    port,
+                    password,
+                    socket: None,
+                    state: state.clone(),
+                    sequence: 0,
+                    last_screenshot: None,
+                }
+                .run(rx),
+            );
+            tx
+        });
+        Self { jobs, state }
+    }
+
+    async fn submit(&self, access: Access, command: JobType) -> Result<Value, Error> {
+        let (reply, result) = oneshot::channel();
+        self.jobs
+            .as_ref()
+            .ok_or(Error::Disabled)?
+            .try_send(Job {
+                access,
+                command,
+                reply,
+            })
+            .map_err(|e| match e {
+                mpsc::error::TrySendError::Full(_) => Error::Busy,
+                mpsc::error::TrySendError::Closed(_) => Error::Offline,
+            })?;
+        result.await.map_err(|_| Error::Offline)?
+    }
+
+    pub async fn legacy(&self, access: Access, body: &Value) -> Result<Value, Error> {
+        self.command(
+            access,
+            Command::Call {
+                operation: legacy(body).operation,
+                args: body["requestData"].clone(),
+            },
+        )
+        .await
+    }
+
+    pub async fn command(&self, access: Access, command: Command) -> Result<Value, Error> {
+        if !access.active() {
+            return Err(Error::Restricted);
+        }
+        match command {
+            Command::Inventory => {
+                let has_scope = INVENTORY.scopes.iter().any(|scope| access.permits(scope));
+                let failure = if self.jobs.is_some() && has_scope {
+                    self.submit(access.clone(), JobType::Ensure)
+                        .await
+                        .err()
+                        .map(|e| e.json())
+                } else {
+                    None
+                };
+                let mut data = self
+                    .state
+                    .lock()
+                    .unwrap()
+                    .describe(&access, self.jobs.is_some());
+                if let Some(failure) = failure {
+                    data["connectionError"] = failure;
+                }
+                Ok(data)
+            }
+            Command::Events { after } => {
+                if !access.permits("read") {
+                    return Err(Error::Restricted);
+                }
+                Ok(self.state.lock().unwrap().poll(&access, after))
+            }
+            Command::Call { operation, args } => {
+                let call = check(&access, Call { operation, args })?;
+                self.submit(access, JobType::Calls(vec![call], false)).await
+            }
+            Command::Batch { calls } => {
+                if calls.is_empty() || calls.len() > MAX_BATCH {
+                    return Err(Error::Invalid(format!(
+                        "Use between 1 and {MAX_BATCH} operations."
+                    )));
+                }
+                let calls = calls
+                    .into_iter()
+                    .map(|call| check(&access, call))
+                    .collect::<Result<Vec<_>, _>>()?;
+                self.submit(access, JobType::Calls(calls, true)).await
+            }
+        }
+    }
+}
+
+struct Worker {
+    port: u16,
+    password: Option<String>,
+    socket: Option<Socket>,
+    state: Arc<Mutex<State>>,
+    sequence: u64,
+    last_screenshot: Option<Instant>,
+}
+
+impl Worker {
+    fn disconnect(&mut self) {
+        self.socket = None;
+        self.state.lock().unwrap().clear();
+    }
+
+    async fn run(mut self, mut jobs: mpsc::Receiver<Job>) {
+        loop {
+            let job = if let Some(socket) = &mut self.socket {
+                tokio::select! {
+                    job = jobs.recv() => job,
+                    message = socket.next() => {
+                        match envelope(message) {
+                            Ok((5, data)) => self.state.lock().unwrap().record(data),
+                            Ok((7 | 9, _)) | Err(Error::Busy) => {},
+                            _ => self.disconnect(),
+                        }
+                        continue;
+                    }
+                }
+            } else {
+                jobs.recv().await
+            };
+            let Some(mut job) = job else { break };
+            if job.reply.is_closed() || !job.access.active() {
+                let _ = job.reply.send(Err(Error::Restricted));
+                continue;
+            }
+            let mut cancellation = job.access.clone();
+            let result = tokio::select! {
+                biased;
+                _ = cancellation.invalidated() => Err(Error::Restricted),
+                _ = job.reply.closed() => Err(Error::Offline),
+                result = self.handle(job.access, job.command) => result,
+            };
+            if matches!(
+                result,
+                Err(Error::Offline
+                    | Error::Authentication
+                    | Error::Protocol
+                    | Error::Uncertain
+                    | Error::Restricted)
+            ) {
+                self.disconnect();
+            }
+            let _ = job.reply.send(result);
+        }
+    }
+
+    async fn handle(&mut self, access: Access, command: JobType) -> Result<Value, Error> {
+        if self.socket.is_none() {
+            tokio::time::timeout(DEADLINE, self.connect())
+                .await
+                .map_err(|_| Error::Offline)??;
+        }
+        let JobType::Calls(mut commands, batch) = command else {
+            return Ok(empty());
+        };
+        let screenshot_count = commands
+            .iter()
+            .filter(|c| c.request.name == "GetSourceScreenshot")
+            .count();
+        if screenshot_count > 1
+            || screenshot_count == 1
+                && self
+                    .last_screenshot
+                    .is_some_and(|last| last.elapsed() < Duration::from_millis(650))
+        {
+            return Err(Error::Busy);
+        }
+        {
+            let state = self.state.lock().unwrap();
+            for command in &mut commands {
+                if !access.permits(&command.request.scope) {
+                    return Err(Error::Restricted);
+                }
+                if !state.requests.contains(&command.request.name) {
+                    return Err(Error::Unavailable);
+                }
+                command.request.adapt(&mut command.args, &state.version)?;
+                if command.request.name == "GetSourceScreenshot"
+                    && !state.formats.iter().any(|format| {
+                        format == command.args["imageFormat"].as_str().unwrap_or_default()
+                    })
+                {
+                    return Err(Error::Unavailable);
+                }
+            }
+        }
+        if screenshot_count == 1 {
+            self.last_screenshot = Some(Instant::now());
+        }
+
+        let mutating = commands.iter().any(|c| c.request.is_mutation());
+        let id = self.id();
+        let mut wire: Vec<_> = commands
+            .iter()
+            .map(|c| json!({"requestType":c.request.name,"requestData":c.args}))
+            .collect();
+        let (send_op, receive_op, data) = if batch {
+            (
+                8,
+                9,
+                json!({"requestId":id, "haltOnFailure":mutating, "executionType":0, "requests":wire}),
+            )
+        } else {
+            let mut one = wire.pop().unwrap();
+            one["requestId"] = json!(id);
+            (6, 7, one)
+        };
+        let socket = self.socket.as_mut().expect("connected session");
+        let response = tokio::time::timeout(DEADLINE, async {
+            send(socket, send_op, data).await?;
+            receive(socket, receive_op, Some(&id), &self.state).await
+        })
+        .await
+        .unwrap_or(Err(Error::Offline))
+        .map_err(|error| if mutating { Error::Uncertain } else { error })?;
+        if !access.active() {
+            return Err(Error::Restricted);
+        }
+        if batch {
+            let rows = response["results"]
+                .as_array()
+                .filter(|rows| rows.len() <= commands.len())
+                .ok_or(Error::Protocol)?;
+            let mut results = Vec::new();
+            for (index, command) in commands.iter().enumerate() {
+                match rows.get(index) {
+                    None if mutating
+                        && results
+                            .last()
+                            .is_some_and(|last: &Value| last["ok"] != true) =>
+                    {
+                        results.push(
+                            json!({"operation":command.request.name,"ok":false,"skipped":true}),
+                        )
+                    }
+                    None => {
+                        return Err(if mutating {
+                            Error::Uncertain
+                        } else {
+                            Error::Protocol
+                        });
+                    }
+                    Some(row) => match validated_reply(command.request, row, &access) {
+                        Ok(value) => results
+                            .push(json!({"operation":command.request.name,"ok":true,"data":value})),
+                        Err(Error::Rejected(code)) => results.push(
+                            json!({"operation":command.request.name,"ok":false,"obsCode":code}),
+                        ),
+                        Err(error) => return Err(if mutating { Error::Uncertain } else { error }),
+                    },
+                }
+            }
+            return Ok(json!({"results":results}));
+        }
+        validated_reply(commands[0].request, &response, &access)
+            .map(|value| json!({"operation":commands[0].request.name,"data":value}))
+            .map_err(|error| {
+                if mutating && matches!(error, Error::Protocol) {
+                    Error::Uncertain
+                } else {
+                    error
+                }
+            })
+    }
+
+    fn id(&mut self) -> String {
+        self.sequence += 1;
+        format!("next-desk-{}", self.sequence)
+    }
+
+    async fn connect(&mut self) -> Result<(), Error> {
+        let config = WebSocketConfig::default()
+            .max_message_size(Some(2 * 1024 * 1024))
+            .max_frame_size(Some(2 * 1024 * 1024))
+            .max_write_buffer_size(1024 * 1024);
+        let (mut socket, _) =
+            connect_async_with_config(format!("ws://127.0.0.1:{}", self.port), Some(config), true)
+                .await
+                .map_err(|_| Error::Offline)?;
+        let hello = receive(&mut socket, 0, None, &self.state).await?;
+        if hello["rpcVersion"]
+            .as_u64()
+            .is_none_or(|version| version < 1)
+        {
+            return Err(Error::Protocol);
+        }
+        let version = hello["obsWebSocketVersion"].as_str().unwrap_or("5.0.0");
+        let mut identify =
+            json!({"rpcVersion":1,"eventSubscriptions":schema::subscriptions(version)});
+        if let Some(auth) = hello.get("authentication") {
+            let password = self.password.as_deref().ok_or(Error::Authentication)?;
+            let salt = auth["salt"].as_str().ok_or(Error::Protocol)?;
+            let challenge = auth["challenge"].as_str().ok_or(Error::Protocol)?;
+            let secret = STANDARD.encode(Sha256::digest(format!("{password}{salt}")));
+            identify["authentication"] =
+                json!(STANDARD.encode(Sha256::digest(format!("{secret}{challenge}"))));
+        }
+        send(&mut socket, 1, identify).await?;
+        let identified = receive(&mut socket, 2, None, &self.state)
+            .await
+            .map_err(|e| match e {
+                Error::Offline if hello.get("authentication").is_some() => Error::Authentication,
+                e => e,
+            })?;
+        if identified["negotiatedRpcVersion"] != 1 {
+            return Err(Error::Protocol);
+        }
+        let id = self.id();
+        send(
+            &mut socket,
+            6,
+            json!({"requestType":"GetVersion","requestId":id}),
+        )
+        .await?;
+        let reply = receive(&mut socket, 7, Some(&id), &self.state).await?;
+        let version = validated_reply(
+            schema::request("GetVersion").unwrap(),
+            &reply,
+            &Access::Owner,
+        )?;
+        let string_list = |key: &str| {
+            version[key]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+        };
+        {
+            let mut state = self.state.lock().unwrap();
+            state.requests = string_list("availableRequests").collect();
+            if !state.requests.contains("GetVersion") {
+                return Err(Error::Protocol);
+            }
+            state.version = version["obsWebSocketVersion"]
+                .as_str()
+                .ok_or(Error::Protocol)?
+                .into();
+            state.obs_version = version["obsVersion"].as_str().unwrap_or_default().into();
+            state.formats = string_list("supportedImageFormats").collect();
+            state.connected = true;
+        }
+        self.socket = Some(socket);
+        Ok(())
+    }
+}
+
+fn validated_reply(request: &Request, data: &Value, access: &Access) -> Result<Value, Error> {
+    if data["requestType"] != request.name {
+        return Err(Error::Protocol);
+    }
+    match data["requestStatus"]["result"].as_bool() {
+        Some(true) => {
+            let screenshot = request.name == "GetSourceScreenshot";
+            if !request.output.is_empty() && !data["responseData"].is_object() {
+                return Err(Error::Protocol);
+            }
+            let mut projected =
+                schema::project(&request.output, data["responseData"].clone(), screenshot);
+            if screenshot && projected.get("imageData").is_none() {
+                return Err(Error::Protocol);
+            }
+            if request.name == "GetCurrentSceneTransition" && !matches!(access, Access::Owner) {
+                projected
+                    .as_object_mut()
+                    .expect("projected object")
+                    .remove("transitionSettings");
+            }
+            Ok(projected)
+        }
+        Some(false) => Err(Error::Rejected(
+            data["requestStatus"]["code"].as_i64().unwrap_or_default(),
+        )),
+        None => Err(Error::Protocol),
+    }
+}
+
+fn envelope(
+    message: Option<Result<Message, tokio_tungstenite::tungstenite::Error>>,
+) -> Result<(u64, Value), Error> {
+    match message {
+        Some(Ok(Message::Ping(_) | Message::Pong(_))) => Err(Error::Busy),
+        Some(Ok(Message::Text(text))) => {
+            let mut value: Value = serde_json::from_str(&text).map_err(|_| Error::Protocol)?;
+            let op = value["op"].as_u64().ok_or(Error::Protocol)?;
+            if !value["d"].is_object() {
+                return Err(Error::Protocol);
+            }
+            Ok((op, value["d"].take()))
+        }
+        Some(Ok(Message::Close(_))) | Some(Err(_)) | None => Err(Error::Offline),
+        _ => Err(Error::Protocol),
+    }
+}
+
+async fn send(socket: &mut Socket, op: u8, data: Value) -> Result<(), Error> {
+    socket
+        .send(Message::text(json!({"op":op,"d":data}).to_string()))
+        .await
+        .map_err(|_| Error::Offline)
+}
+
+async fn receive(
+    socket: &mut Socket,
+    expected: u64,
+    id: Option<&str>,
+    state: &Mutex<State>,
+) -> Result<Value, Error> {
+    loop {
+        match envelope(socket.next().await) {
+            Ok((5, event)) => state.lock().unwrap().record(event),
+            Ok((op, data)) if op == expected && id.is_none_or(|id| data["requestId"] == id) => {
+                return Ok(data);
+            }
+            Ok((7 | 9, _)) | Err(Error::Busy) => continue,
+            Ok(_) => return Err(Error::Protocol),
+            Err(error) => return Err(error),
+        }
+    }
 }

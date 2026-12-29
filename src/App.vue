@@ -46,6 +46,7 @@ const FolderEditor = defineAsyncComponent(() => import('./FolderEditor.vue'))
 const ActionPicker = defineAsyncComponent(() => import('./ActionPicker.vue'))
 const PadEditor = defineAsyncComponent(() => import('./PadEditor.vue'))
 const PluginPage = defineAsyncComponent(() => import('./PluginPage.vue'))
+const ObsPanel = defineAsyncComponent(() => import('./obs/ObsPanel.vue'))
 import PairDevice from './PairDevice.vue'
 const {
   desk,
@@ -85,6 +86,13 @@ const {
   toggleShortcuts,
 } = useDesk()
 const index = ref(0)
+const showObs = ref(false)
+watch(
+  () => desk.value?.obsEnabled,
+  (enabled) => {
+    if (!enabled) showObs.value = false
+  },
+)
 if (scene === 'search')
   watch(
     current,
@@ -267,8 +275,9 @@ function label(pad: Pad) {
 }
 </script>
 <template>
+  <ObsPanel v-if="desk?.obsEnabled && showObs" :api="api" @close="showObs = false" />
   <PluginPage
-    v-if="desk && view"
+    v-else-if="desk && view"
     :key="view.id"
     :show-back="showBack"
     :swipe="swipe"
@@ -281,6 +290,9 @@ function label(pad: Pad) {
     @back="back"
   />
   <main v-else-if="board && desk && current" class="workspace">
+    <Button v-if="desk.obsEnabled && !editing" class="subtle" @click="showObs = true"
+      >OBS Studio</Button
+    >
     <div v-if="draft" class="top flex items-center gap-3">
       <div class="title-input">
         <TextField

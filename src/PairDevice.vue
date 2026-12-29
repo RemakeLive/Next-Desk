@@ -5,6 +5,7 @@ import { QrCode, Unplug } from '@lucide/vue'
 import { toDataURL } from 'qrcode'
 import { tr } from './registry.ts'
 import Dialog from './Dialog.vue'
+import { obsScopes, scopeKeys } from './obs/model.ts'
 const props = defineProps<{
   now: number
   lan: boolean
@@ -16,12 +17,16 @@ const pictures = ref<string[]>([])
 const expires = ref(0)
 const pending = ref(false)
 const note = ref('')
+const scopes = ref<string[]>([])
+const grants = ref<{ id: string; scopes: string[] }[]>([])
 const left = computed(() => Math.max(0, Math.ceil((expires.value - props.now) / 1000)))
 async function invite() {
   pending.value = true
   note.value = ''
   try {
-    const ticket = await props.api<{ urls: string[]; expires: number }>('invite', {})
+    const ticket = await props.api<{ urls: string[]; expires: number }>('invite', {
+      obsScopes: scopes.value,
+    })
     pictures.value = await Promise.all(
       ticket.urls.map((url) => toDataURL(url, { margin: 3, width: 260 })),
     )
@@ -36,13 +41,34 @@ async function revoke() {
   try {
     await props.api('revoke', {})
     pictures.value = []
+    grants.value = []
     note.value = tr('Accesos revocados.', 'Access revoked.')
   } catch (e) {
     note.value = (e as Error).message
   }
 }
+async function loadGrants() {
+  try {
+    grants.value = (
+      await props.api<{ devices: typeof grants.value }>('obs-devices', undefined)
+    ).devices
+  } catch (e) {
+    note.value = (e as Error).message
+  }
+}
+async function saveGrant(grant: (typeof grants.value)[number], revoke = false) {
+  try {
+    await props.api('obs-devices', { id: grant.id, scopes: grant.scopes, revoke })
+    await loadGrants()
+  } catch (e) {
+    note.value = (e as Error).message
+  }
+}
 onMounted(() => {
-  if (props.lan) void invite()
+  if (props.lan) {
+    void invite()
+    if (props.devices) void loadGrants()
+  }
 })
 </script>
 <template>
@@ -73,6 +99,32 @@ onMounted(() => {
           ><template #icon><QrCode :size="18" /></template
           >{{ tr('Generar otro código', 'Generate another code') }}</Button
         >
+        <details>
+          <summary>OBS Studio</summary>
+          <fieldset class="grid gap-2">
+            <legend>
+              {{ tr('Permisos', 'Permissions') }} · {{ tr('Nuevo dispositivo', 'New device') }}
+            </legend>
+            <label v-for="key in scopeKeys" :key="key">
+              <input v-model="scopes" :value="key" type="checkbox" /> {{ obsScopes[key]() }}
+            </label>
+          </fieldset>
+          <Button v-if="devices" class="subtle" @click="loadGrants">{{
+            tr('Actualizar', 'Refresh')
+          }}</Button>
+          <fieldset v-for="grant in grants" :key="grant.id" class="grid gap-2">
+            <legend>{{ grant.id.slice(0, 8) }}</legend>
+            <label v-for="key in scopeKeys" :key="key">
+              <input v-model="grant.scopes" :value="key" type="checkbox" /> {{ obsScopes[key]() }}
+            </label>
+            <div class="flex gap-2">
+              <Button class="subtle" @click="saveGrant(grant)">{{ tr('Guardar', 'Save') }}</Button>
+              <Button class="subtle" @click="saveGrant(grant, true)">{{
+                tr('Revocar accesos', 'Revoke access')
+              }}</Button>
+            </div>
+          </fieldset>
+        </details>
       </template>
       <p v-else>{{ tr('Activa la red LAN en Ajustes.', 'Enable LAN in Settings.') }}</p>
       <span v-if="note" role="status">{{ note }}</span>
@@ -83,3 +135,17 @@ onMounted(() => {
     </div>
   </Dialog>
 </template>
+
+<style scoped>
+.pair fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+.pair fieldset input[type='checkbox'] {
+  min-height: 18px;
+  width: 18px;
+  margin: 0;
+}
+</style>

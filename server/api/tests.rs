@@ -419,3 +419,125 @@ async fn icons_are_host_registered_and_persist_only_with_referencing_buttons() {
     assert_eq!(call("PUT", "desk", next).await.0, 200);
     assert_eq!(call("GET", "icons", Value::Null).await.1, json!({}));
 }
+
+#[tokio::test]
+async fn obs_permissions_require_explicit_grant_and_owner_manages_device() {
+    let dir = tempfile::tempdir().unwrap();
+    let shared = Desk::load(dir.path().join("desk.json"), vec![LAN.parse().unwrap()]).unwrap();
+    let call = |addr, method, route, body, token| send(&shared, addr, method, route, body, token);
+    assert_eq!(
+        call(LOCAL, "POST", "invite", json!({"obsScopes":["owner"]}), "")
+            .await
+            .0,
+        400
+    );
+    let pair = |urls: Value| {
+        urls[0]
+            .as_str()
+            .unwrap()
+            .rsplit_once('=')
+            .unwrap()
+            .1
+            .to_owned()
+    };
+    let (_, invite) = call(LOCAL, "POST", "invite", json!({"obsScopes":["read"]}), "").await;
+    let code = pair(invite["urls"].clone());
+    let (_, paired) = call(
+        LAN,
+        "POST",
+        "pair",
+        json!({"code":code,"obsScopes":["stream"]}),
+        "",
+    )
+    .await;
+    let bearer = paired["token"].as_str().unwrap();
+    assert_eq!(
+        call(LAN, "POST", "obs", json!({"op":"events"}), bearer)
+            .await
+            .0,
+        200
+    );
+    assert_eq!(
+        call(
+            LAN,
+            "POST",
+            "obs",
+            json!({"op":"call","operation":"StartStream"}),
+            bearer
+        )
+        .await
+        .0,
+        403
+    );
+    assert_eq!(
+        call(
+            LAN,
+            "POST",
+            "obs",
+            json!({"op":"call","operation":"CallVendorRequest"}),
+            bearer
+        )
+        .await
+        .0,
+        403
+    );
+    assert_eq!(
+        call(
+            LAN,
+            "POST",
+            "obs",
+            json!({"op":"call","requestType":"GetStats"}),
+            bearer
+        )
+        .await
+        .0,
+        400
+    );
+    assert_eq!(
+        call(LAN, "GET", "obs-devices", Value::Null, bearer).await.0,
+        403
+    );
+    let (_, registry) = call(LOCAL, "GET", "obs-devices", Value::Null, "").await;
+    let id = registry["devices"][0]["id"].as_str().unwrap();
+    assert_ne!(id, bearer);
+    let old_grant = shared.lock().await.obs_access(false, Some(bearer)).unwrap();
+    assert_eq!(
+        call(
+            LOCAL,
+            "POST",
+            "obs-devices",
+            json!({"id":id,"scopes":["audio"]}),
+            ""
+        )
+        .await
+        .0,
+        200
+    );
+    assert!(!old_grant.active());
+    assert_eq!(
+        call(LAN, "POST", "obs", json!({"op":"events"}), bearer)
+            .await
+            .0,
+        403
+    );
+    let (_, desk) = call(LAN, "GET", "desk", Value::Null, bearer).await;
+    assert_eq!(desk["host"], false);
+    assert_eq!(
+        call(
+            LOCAL,
+            "POST",
+            "obs-devices",
+            json!({"id":id,"revoke":true}),
+            ""
+        )
+        .await
+        .0,
+        200
+    );
+    assert_eq!(
+        call(LAN, "POST", "obs", json!({"op":"inventory"}), bearer)
+            .await
+            .0,
+        401
+    );
+}

@@ -9,7 +9,7 @@ A plugin can register button commands, supply a page that takes over the grid, o
 | [Sonora](../plugins/sonora/) | Player, search, queue and saved searches. | The [protocol 2 adapter](../server/sonora.rs) uses a Unix socket or Windows named pipe. It returns up to 100 upcoming tracks and 40 search results. The server keeps the link and accepts a temporary ID for up to ten minutes to act on the exact result. |
 | [Serein](../plugins/serein/) | Microphone, listening, voice status and host volume. | The [Linux tray](../server/serein.rs) and native audio operations declared in the manifest. |
 | [Monitor](../plugins/monitor/) | CPU history, memory, disk, cumulative traffic and uptime. | An internal read of aggregate metrics that excludes process names and file paths. |
-| [OBS Studio](../plugins/obs/) | Fourteen commands with fields for scenes and hotkeys. | The [OBS client](../server/obs.rs) connects over loopback and accepts commands from saved buttons only. |
+| [OBS Studio](../plugins/obs/) | Fourteen saved-button actions and a built-in [OBS panel](OBS.md). | The [OBS client](../server/obs.rs) uses a shared local session. Next Desk validates operations and checks the device's OBS permissions on the host. |
 
 [Sonora with a simulated queue](https://remakelive.github.io/Next-Desk/demo.html?scene=sonora)
 

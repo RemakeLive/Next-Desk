@@ -1,0 +1,27 @@
+# OBS Studio controls
+
+Enable the OBS WebSocket v5 server from **Tools → WebSocket Server Settings** in OBS. Set `NEXT_DESK_OBS_PORT` to the OBS port and `NEXT_DESK_OBS_PASSWORD` to the configured password before starting Next Desk. Next Desk connects to IPv4 loopback. The password stays in the host process. It is absent from boards, request arguments and client responses.
+
+Open **OBS Studio** from the board. **Scenes** shows Program and Studio Preview, one-shot stills, the scene item editor and transitions. **Audio** shows input peaks and mixer controls. **Outputs** covers recording, streaming, replay, virtual camera and media playback. **Operations** groups the full protocol inventory, builds arguments from the schema, runs bounded batches and lists events. OBS versions vary. Unsupported entries remain visible with their status. The [CLI](CLI.md#control-obs) uses the same host routes. Existing OBS buttons keep their action IDs and saved arguments.
+
+## Inventory and access
+
+The [complete machine-readable inventory](../server/obs/inventory.json) is generated from the [pinned upstream protocol](https://github.com/obsproject/obs-websocket/blob/920bef75e5f280ab8072e1b410ab75e7f4fd743d/docs/generated/protocol.json). It contains all 151 requests and 60 events. Of 149 active requests, 136 have validated dispatch and 13 are restricted. The two deprecated monitor-type requests are compatibility entries and are only dispatched when OBS advertises them. The host also lists every event, projects allowed payloads and discards arbitrary vendor and custom events.
+
+| Access | Behavior |
+| --- | --- |
+| Owner | Local access to scoped controls and advanced settings, including source/filter editing, profile changes, named hotkeys, output controls and projector management. |
+| Paired device | No OBS permissions by default. The owner can grant read/meter, scene, scene-item, audio, media, transition, record, stream, replay and virtual-camera permissions separately while pairing or editing the grant. Stream permission can start and stop a public broadcast configured in OBS. |
+| Restricted for every client | Vendor passthrough, custom events, generic persistent or profile keys, stream-service settings and credentials, absolute recording and replay paths, arbitrary screenshot file destinations, and blocking protocol sleeps. Use OBS itself for these operations. |
+
+The host validates each operation and arguments before dispatch. A queued operation whose grant has expired or been revoked is dropped. Revoking a grant also discards its pending responses. A command already sent to OBS may complete. Inspect OBS before retrying an uncertain write. Next Desk reconnects on demand and never automatically replays writes. The existing LAN transport uses HTTP on a trusted private network. OBS credentials remain local regardless of the device grant.
+
+Still images are owner-only, limited to PNG/JPEG/WebP at up to 960×540 and one request per 650 ms across the host. Payloads and event history are bounded, meter events are coalesced, and known secret fields and paths are removed from results. Source, filter and transition setting edits apply patches; manage credentials and full replacements inside OBS.
+
+## Continuous preview
+
+WebSocket v5 carries still images and level telemetry. A continuous synchronized preview requires another transport. The [synthetic browser example](../examples/obs-deck-synthetic.html) exercises WebRTC between peers in one tab. Open the file locally, opt in to the generated tone if wanted, and press **Start preview**. **Revoke preview** stops the generated tracks and clears the player. The example uses no OBS capture, physical device, relay or public service. It does not measure OBS capture-to-display latency or A/V skew.
+
+## Verify
+
+Run `npm run check`, `npm run build`, `cargo test --locked` and `npm run e2e`. The OBS browser test uses the real Next Desk server with a local synthetic WebSocket peer. To repeat the real Linux smoke check, use a disposable OBS profile and synthetic color sources, then exercise inventory, scene switching, events and still images through the CLI or panel. Leave streaming and recording inactive.

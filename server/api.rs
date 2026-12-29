@@ -1,3 +1,4 @@
+use crate::obs;
 use crate::plugins::manager::Store;
 use crate::{board::Board, controls, controls::Action, plugins::Registry};
 use axum::{
@@ -29,6 +30,21 @@ fn invalid(message: &str) -> Failure {
 }
 fn deny() -> Failure {
     fail(StatusCode::FORBIDDEN, "Acceso denegado.")
+}
+fn obs_failure(error: obs::Error) -> Failure {
+    (error.status(), Json(error.json()))
+}
+
+struct ObsGrant {
+    id: String,
+    scopes: Arc<[String]>,
+    revoke: tokio::sync::watch::Sender<bool>,
+}
+
+struct Invite {
+    code: String,
+    expires: Instant,
+    obs_scopes: Arc<[String]>,
 }
 fn secret() -> String {
     Alphanumeric.sample_string(&mut rand::rng(), 36)
@@ -81,10 +97,12 @@ pub struct Desk {
     revision: u64,
     values: HashMap<String, u64>,
     phones: HashMap<String, Instant>,
+    obs_grants: HashMap<String, ObsGrant>,
+    obs: Arc<obs::Client>,
     addresses: Vec<SocketAddr>,
     epoch: u64,
     servers: Vec<(SocketAddr, tokio::task::AbortHandle)>,
-    invite: Option<(String, Instant)>,
+    invite: Option<Invite>,
     last_action: Option<Instant>,
     controls: Arc<Mutex<controls::Device>>,
     reads: Arc<tokio::sync::Semaphore>,
@@ -101,6 +119,8 @@ impl Desk {
             revision: 0,
             values: HashMap::new(),
             phones: HashMap::new(),
+            obs_grants: HashMap::new(),
+            obs: Arc::new(obs::Client::from_env()),
             addresses,
             epoch: 0,
             servers: vec![],
@@ -109,6 +129,29 @@ impl Desk {
             controls: Arc::default(),
             reads: Arc::new(tokio::sync::Semaphore::new(4)),
         })))
+    }
+    fn obs_access(&self, owner: bool, token: Option<&str>) -> Result<obs::Access, Failure> {
+        if owner {
+            return Ok(obs::Access::Owner);
+        }
+        let token = token.ok_or_else(deny)?;
+        let expires = self.phones.get(token).ok_or_else(deny)?;
+        let grant = self
+            .obs_grants
+            .get(token)
+            .filter(|grant| !grant.scopes.is_empty())
+            .ok_or_else(deny)?;
+        Ok(obs::Access::Paired {
+            scopes: grant.scopes.clone(),
+            expires: *expires,
+            revoked: grant.revoke.subscribe(),
+        })
+    }
+
+    fn reset_phones(&mut self) {
+        self.invite = None;
+        self.phones.clear();
+        self.obs_grants.clear();
     }
     fn snapshot(&self, host: bool) -> Json<Value> {
         Json(
@@ -204,21 +247,35 @@ pub async fn handle(
     let mut desk = endpoint.shared.lock().await;
     let now = Instant::now();
     desk.phones.retain(|_, end| *end > now);
+    {
+        let Desk {
+            phones, obs_grants, ..
+        } = &mut *desk;
+        obs_grants.retain(|token, _| phones.contains_key(token));
+    }
     let local = endpoint.addr.ip().is_loopback();
     let owner = local && !headers.contains_key("authorization");
     if !local && (endpoint.epoch != desk.epoch || !desk.addresses.contains(&endpoint.addr)) {
         return Err(deny());
     }
     if !local && route == "pair" && method == Method::POST {
-        if !desk
+        let invite = desk
             .invite
             .as_ref()
-            .is_some_and(|(code, end)| *end > now && body["code"] == *code)
-        {
-            return Err(deny());
-        }
+            .filter(|invite| invite.expires > now && body["code"] == invite.code)
+            .ok_or_else(deny)?;
+        let scopes = invite.obs_scopes.clone();
         desk.invite = None;
         let token = secret();
+        let (revoke, _) = tokio::sync::watch::channel(false);
+        desk.obs_grants.insert(
+            token.clone(),
+            ObsGrant {
+                id: secret(),
+                scopes,
+                revoke,
+            },
+        );
         desk.phones
             .insert(token.clone(), now + Duration::from_secs(8 * 3600));
         return Ok(Json(json!({"token":token})));
@@ -235,6 +292,46 @@ pub async fn handle(
     }
     match (method, route.as_str()) {
         (Method::GET, "desk") => {}
+        (Method::POST, "obs") => {
+            let access = desk.obs_access(owner, token)?;
+            let command =
+                serde_json::from_value(body).map_err(|_| invalid("Invalid OBS command."))?;
+            let client = desk.obs.clone();
+            drop(desk);
+            let result = client.command(access.clone(), command).await;
+            if !access.active() {
+                return Err(deny());
+            }
+            return result.map(Json).map_err(obs_failure);
+        }
+        (Method::GET, "obs-devices") if owner => {
+            let devices: Vec<_> = desk
+                .obs_grants
+                .values()
+                .map(|grant| json!({"id":grant.id,"scopes":&*grant.scopes}))
+                .collect();
+            return Ok(Json(json!({"devices":devices})));
+        }
+        (Method::POST, "obs-devices") if owner => {
+            let id = body["id"].as_str().ok_or_else(deny)?;
+            let token = desk
+                .obs_grants
+                .iter()
+                .find(|(_, grant)| grant.id == id)
+                .map(|(token, _)| token.clone())
+                .ok_or_else(deny)?;
+            if body["revoke"] == true {
+                desk.phones.remove(&token);
+                desk.obs_grants.remove(&token);
+            } else {
+                let scopes = obs::parse_scopes(&body["scopes"]).map_err(obs_failure)?;
+                let grant = desk.obs_grants.get_mut(&token).expect("matched device");
+                let (revoke, _) = tokio::sync::watch::channel(false);
+                grant.revoke = revoke;
+                grant.scopes = scopes;
+            }
+            return Ok(Json(json!({"ok":true})));
+        }
         (Method::GET, "lan") if owner => return Ok(Json(desk.network(endpoint.addr.port()))),
         (Method::PUT, "lan") if owner => {
             let next = match body["enabled"].as_bool() {
@@ -351,18 +448,22 @@ pub async fn handle(
             desk.revision += 1;
         }
         (Method::POST, "invite") if owner && !desk.addresses.is_empty() => {
+            let obs_scopes = obs::parse_scopes(&body["obsScopes"]).map_err(obs_failure)?;
             let code = secret();
             let urls: Vec<_> = desk
                 .addresses
                 .iter()
                 .map(|addr| format!("http://{addr}/#pair={code}"))
                 .collect();
-            desk.invite = Some((code, now + Duration::from_secs(60)));
+            desk.invite = Some(Invite {
+                code,
+                expires: now + Duration::from_secs(60),
+                obs_scopes,
+            });
             return Ok(Json(json!({"urls":urls,"expires":now_ms()+60000})));
         }
         (Method::POST, "revoke") if owner => {
-            desk.invite = None;
-            desk.phones.clear();
+            desk.reset_phones();
         }
         (Method::PUT, "desk" | "validate") if owner => {
             if body["revision"] != desk.revision
@@ -392,6 +493,17 @@ pub async fn handle(
                 return Err(deny());
             }
             let command = desk.catalog.resolve(pad, &body).map_err(invalid)?;
+            if let crate::plugins::Request::Obs(body) = &command {
+                let access = desk.obs_access(owner, token)?;
+                obs::check_legacy(&access, body).map_err(obs_failure)?;
+                let client = desk.obs.clone();
+                drop(desk);
+                let result = client.legacy(access.clone(), body).await;
+                if !access.active() {
+                    return Err(deny());
+                }
+                return result.map(|_| Json(Value::Null)).map_err(obs_failure);
+            }
             // A single volume pad must not expose unrelated audio sessions to a paired device.
             let fixed_desktop = matches!(&command, crate::plugins::Request::Desktop(_))
                 && pad.is_some_and(|p| desk.catalog.panel_for(p).is_none());
@@ -456,6 +568,13 @@ pub async fn handle(
         _ => return Err(deny()),
     }
     let mut snapshot = desk.snapshot(owner);
+    snapshot.0["obsEnabled"] = json!(
+        desk.obs.configured()
+            && (owner
+                || token
+                    .and_then(|t| desk.obs_grants.get(t))
+                    .is_some_and(|grant| !grant.scopes.is_empty()))
+    );
     let sensors = desk
         .board
         .all()
@@ -538,8 +657,7 @@ impl Desk {
         if keep.is_none() {
             self.epoch = self.epoch.wrapping_add(1);
         }
-        self.phones.clear();
-        self.invite = None;
+        self.reset_phones();
         self.addresses.retain(|addr| Some(*addr) == keep);
         self.servers.retain(|(addr, server)| {
             if Some(*addr) == keep {
