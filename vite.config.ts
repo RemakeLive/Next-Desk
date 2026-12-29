@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
 
-// Compile the main grid at build time. Only full-page plugins load WASM in the browser.
+// Precompile the board and OBS controls. Plugins and custom themes compile on demand.
 function windrust(): Plugin {
   const id = 'virtual:windrust.css'
   return {
@@ -20,27 +20,20 @@ function windrust(): Plugin {
       const binary = new URL(import.meta.resolve('@windrust/wasm/module.wasm'))
       const compiler = await createBundledWasmCompiler({ moduleSource: await readFile(binary) })
       try {
-        for (const file of (await readdir('src', { recursive: true })).sort()) {
+        const src = resolve(this.environment.config.root, 'src')
+        for (const file of (await readdir(src, { recursive: true })).sort()) {
           if (!file.endsWith('.vue')) continue
-          const path = 'src/' + file
+          const path = resolve(src, file)
           this.addWatchFile(path)
-          // Only literal template classes are utility candidates. Vue event and
-          // binding syntax would otherwise be parsed as invalid variants.
+          // The .vue extractor understands class and :class literals. Feeding the
+          // full SFC to updateSource would also parse scripts and Vue directives.
           const source = await readFile(path, 'utf8')
-          const classes = Array.from(
-            source.matchAll(/\sclass=["']([^"']+)["']/g),
-            (m) => m[1],
-          ).join(' ')
-          const candidates = Array.from(classes.matchAll(/\S+/g), (m) => ({
-            raw: m[0],
-            start: m.index,
-            end: m.index + m[0].length,
-            extractionMode: 'static' as const,
-          }))
-          compiler.updateSourceWithCandidates(path, classes, path, candidates)
+          const candidates = compiler.extractCandidates(source, path)
+          compiler.updateSourceWithCandidates(path, source, path, candidates)
         }
         const { css, diagnostics } = compiler.build()
-        for (const d of diagnostics) if (d.severity === 'error') this.error(d.message)
+        for (const d of diagnostics)
+          if (d.severity === 'error') this.error({ id: d.source, message: d.message })
         return css
       } finally {
         compiler.free()
