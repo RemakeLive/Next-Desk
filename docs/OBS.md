@@ -4,6 +4,13 @@ Enable the OBS WebSocket v5 server from **Tools → WebSocket Server Settings** 
 
 Open **OBS Studio** from the board. **Scenes** shows Program and Studio Preview, one-shot stills, the scene item editor and transitions. **Audio** shows input peaks and mixer controls. **Outputs** covers recording, streaming, replay, virtual camera and media playback. **Operations** groups the full protocol inventory, builds arguments from the schema, runs bounded batches and lists events. OBS versions vary. Unsupported entries remain visible with their status. The [CLI](CLI.md#control-obs) uses the same host routes. Existing OBS buttons keep their action IDs and saved arguments.
 
+### Using the surface
+
+- Select a scene below **Program** to change the live output. Use **Preview** with Studio Mode enabled to stage a different scene. **Run transition** takes that selection to Program. The source editor has a separate scene selector.
+- Choose **Snapshot** on either monitor to request one 640×360 still. The time on the image is the local receipt time. Select the image to enlarge the cached still and press Escape to close it. Zooming makes no extra OBS request. No audio is included.
+- Select a meter to open its input in **Audio**. A dash in the output summary means the state is unknown. Start actions open the operation form for review before you run them.
+- On the host, open **LAN → Pair phone**. A new invitation starts with all OBS permissions off. After changing the selection, generate a new code. An older code can still work until replaced, used or expired. Use **paired devices** to save changes for one phone or revoke its access.
+
 ## Inventory and access
 
 The [complete machine-readable inventory](../server/obs/inventory.json) is generated from the [pinned upstream protocol](https://github.com/obsproject/obs-websocket/blob/920bef75e5f280ab8072e1b410ab75e7f4fd743d/docs/generated/protocol.json). It contains all 151 requests and 60 events. Of 149 active requests, 136 have validated dispatch and 13 are restricted. The two deprecated monitor-type requests are compatibility entries and are only dispatched when OBS advertises them. The host also lists every event, projects allowed payloads and discards arbitrary vendor and custom events.

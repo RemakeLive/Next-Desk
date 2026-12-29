@@ -202,6 +202,7 @@ export function useDesk(shortcutsSuspended: Readonly<Ref<boolean>>) {
     }
     if (!response.ok)
       throw Object.assign(Error(data.error), {
+        status: response.status,
         obsCode: data.obsCode,
         uncertain: data.uncertain,
       })

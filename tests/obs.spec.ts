@@ -21,6 +21,9 @@ async function obsFixture() {
   const transportErrors: Error[] = []
   const operations: string[] = []
   const transitions: unknown[] = []
+  const volumes: unknown[] = []
+  const snapshots: unknown[] = []
+  let pendingStats: (() => void) | undefined
   const clients = new Set<Socket>()
   const emitters = new Set<(op: number, data: unknown) => void>()
   const server = createServer()
@@ -57,6 +60,8 @@ async function obsFixture() {
       'GetSceneTransitionList',
       'GetCurrentSceneTransition',
       'GetInputList',
+      'GetInputVolume',
+      'SetInputVolume',
       'GetSceneItemList',
       'GetRecordStatus',
       'GetStreamStatus',
@@ -128,7 +133,14 @@ async function obsFixture() {
           break
         case 'GetReplayBufferStatus':
           return { requestType, requestId, requestStatus: { result: false, code: 501 } }
+        case 'GetInputVolume':
+          responseData = { inputVolumeDb: volumes.at(-1) ?? -18 }
+          break
+        case 'SetInputVolume':
+          volumes.push(requestData?.inputVolumeDb)
+          break
         case 'GetSourceScreenshot':
+          snapshots.push(requestData?.sourceName)
           responseData = { imageData: screenshot }
           break
         case 'SetCurrentProgramScene':
@@ -180,6 +192,9 @@ async function obsFixture() {
               inputs: [{ inputName: 'Synthetic tone', inputLevelsMul: [[0.2, 0.4, 0.4]] }],
             },
           })
+        } else if (op === 6 && d.requestType === 'GetStats') {
+          const reply = respond(d)
+          pendingStats = () => push(7, reply)
         } else if (op === 6) push(7, respond(d))
         else if (op === 8) {
           const results = []
@@ -202,6 +217,9 @@ async function obsFixture() {
     connections: () => counts,
     operations,
     transitions,
+    volumes,
+    snapshots,
+    pendingStats: () => pendingStats,
     transportErrors,
     event: (name: string, data = {}) => {
       for (const push of emitters) push(5, { eventType: name, eventData: data })
@@ -218,6 +236,7 @@ async function obsFixture() {
 test('OBS panel and CLI use the same host session and permission policy', async ({
   page,
 }, info) => {
+  test.setTimeout(60000)
   const fixture = await obsFixture()
   const temp = await mkdtemp('test-results/obs-fixture-')
   const binary = join(
@@ -246,8 +265,14 @@ test('OBS panel and CLI use the same host session and permission policy', async 
     expect(port).toBeDefined()
     const url = 'http://127.0.0.1:' + port
     await page.addInitScript(() => localStorage.setItem('language', 'en'))
+    const compilers: string[] = []
+    page.context().on('request', (request) => {
+      const path = new URL(request.url()).pathname
+      if (path.endsWith('.wasm') || path.includes('/compiler.worker-')) compilers.push(path)
+    })
     await page.goto(url)
-    await page.getByRole('button', { name: 'OBS Studio', exact: true }).click()
+    const obs = page.getByRole('button', { name: 'OBS Studio', exact: true })
+    await obs.press('Enter')
     await page.keyboard.press('Control+k')
     await expect(page.getByRole('searchbox')).toHaveCount(0)
     const program = page.getByRole('combobox', { name: 'Program', exact: true })
@@ -256,9 +281,20 @@ test('OBS panel and CLI use the same host session and permission policy', async 
     await program.selectOption('B: Slides')
     await expect(program).toHaveValue('B: Slides')
     await expect.poll(() => fixture.operations.includes('SetCurrentProgramScene')).toBeTruthy()
-    await expect(page.locator('.obs-pictures > div').first()).toContainText('B: Slides')
-    await page.getByRole('button', { name: 'Snapshot', exact: true }).first().click()
+    const snapshot = page
+      .getByRole('group', { name: 'Program', exact: true })
+      .getByRole('button', { name: 'Snapshot', exact: true })
+    await expect(snapshot).toHaveAttribute('title', 'Snapshot · B: Slides')
+    await snapshot.click()
     await expect(page.getByRole('img', { name: 'B: Slides' })).toBeVisible()
+    const still = page.getByRole('button', { name: 'Enlarge image · B: Slides', exact: true })
+    await still.press('Enter')
+    const enlarged = page.getByRole('dialog', { name: 'Snapshot · B: Slides' })
+    await expect(enlarged.getByRole('img', { name: 'B: Slides' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(enlarged).toHaveCount(0)
+    await expect(still).toBeFocused()
+    expect(fixture.snapshots).toEqual(['B: Slides'])
     await expect(page.getByText('Synthetic tone', { exact: true })).toBeVisible()
     const editor = page
       .locator('.obs-card')
@@ -267,8 +303,40 @@ test('OBS panel and CLI use the same host session and permission policy', async 
     await expect(editor.getByText('Synthetic tone', { exact: true })).toHaveCount(0)
     await expect(editor.getByText('Synthetic slides', { exact: true })).toBeVisible()
     await page.screenshot({ path: info.outputPath('obs-scenes.png'), fullPage: true })
-    await page.setViewportSize({ width: 390, height: 844 })
+    for (const [width, height] of [
+      [320, 568],
+      [568, 320],
+      [768, 1024],
+      [1440, 900],
+      [390, 844],
+    ]) {
+      await page.setViewportSize({ width, height })
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+      await expect(program).toBeVisible()
+      const studio = page.getByRole('checkbox', { name: 'Studio Mode', exact: true })
+      // A collision with the generic UI switch class used to stack the label one letter per line.
+      const studioLabel = await studio.evaluate((input) => input.closest('label')!.clientHeight)
+      expect(studioLabel).toBeLessThan(64)
+      await expect(page.getByRole('button', { name: 'Operations', exact: true })).toBeInViewport()
+    }
     await page.screenshot({ path: info.outputPath('obs-mobile.png'), fullPage: true })
+    const duration = page.getByRole('spinbutton', { name: 'Duration (ms)' })
+    await duration.fill('')
+    await duration.blur()
+    await expect(duration).toHaveValue('300')
+    await page.getByRole('button', { name: 'Mixer and monitoring' }).press('Enter')
+    await expect(page.getByRole('button', { name: 'Audio', exact: true })).toBeFocused()
+    await page.getByRole('combobox', { name: 'Input', exact: true }).selectOption('Synthetic tone')
+    const level = page.getByRole('spinbutton', { name: 'Volume (dB)' })
+    await expect(level).toHaveValue('-18')
+    for (const invalid of ['', '99']) {
+      await level.fill(invalid)
+      await level.blur()
+      await expect(level).toHaveValue('-18')
+    }
+    await level.fill('-21.5')
+    await level.blur()
+    await expect.poll(() => fixture.volumes).toEqual([-21.5])
     await page.getByRole('button', { name: 'Operations', exact: true }).click()
     await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('inputs')
     await page.getByRole('searchbox').fill('Set Input Settings')
@@ -281,6 +349,13 @@ test('OBS panel and CLI use the same host session and permission policy', async 
     await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('general')
     await page.getByRole('searchbox').fill('Get Stats')
     await page.getByLabel('Operation', { exact: true }).selectOption('GetStats')
+    await page.getByRole('button', { name: 'Run', exact: true }).click()
+    await expect.poll(() => !!fixture.pendingStats()).toBe(true)
+    await page.getByRole('button', { name: 'Scenes', exact: true }).click()
+    fixture.pendingStats()!()
+    await expect(program).toBeEnabled()
+    await page.getByRole('button', { name: 'Operations', exact: true }).click()
+    await expect(page.locator('.executor > pre')).toContainText('"activeFps": 60')
     await page.getByRole('button', { name: 'Add to batch' }).click()
     await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('transitions')
     await page.getByRole('searchbox').fill('Set Current Scene Transition Duration')
@@ -370,6 +445,10 @@ test('OBS panel and CLI use the same host session and permission policy', async 
     await expect(cli(['call', 'CallVendorRequest', '{}'])).rejects.toMatchObject({ code: 1 })
     expect(fixture.operations).not.toContain('CallVendorRequest')
     expect(fixture.connections()).toBe(1)
+    await expect(still).toHaveCount(0)
+    expect(compilers).toEqual([])
+    await page.getByRole('button', { name: 'Back', exact: true }).press('Enter')
+    await expect(obs).toBeFocused()
   } finally {
     await fixture.stop()
     dispatch.kill()

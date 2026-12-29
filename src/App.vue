@@ -4,6 +4,10 @@ import { ink } from './theme.ts'
 import { ref, computed, defineAsyncComponent, watch, nextTick } from 'vue'
 import { Button, TextField } from '@remakelive/ui'
 import {
+  Aperture,
+  Search,
+  Smartphone,
+  WifiOff,
   Move,
   FolderPlus,
   ListPlus,
@@ -49,6 +53,9 @@ const PluginPage = defineAsyncComponent(() => import('./PluginPage.vue'))
 const ObsPanel = defineAsyncComponent(() => import('./obs/ObsPanel.vue'))
 import PairDevice from './PairDevice.vue'
 const showObs = ref(false)
+const obsButton = ref<HTMLButtonElement>()
+const editButton = ref<HTMLButtonElement>()
+const openLan = ref(false)
 const {
   desk,
   board,
@@ -87,6 +94,18 @@ const {
   toggleShortcuts,
 } = useDesk(showObs)
 const index = ref(0)
+watch(modal, (value) => {
+  if (value !== 'settings') openLan.value = false
+})
+watch(showObs, (active) => {
+  if (!active) nextTick(() => obsButton.value?.focus())
+})
+watch(editing, (active) => {
+  if (!active)
+    nextTick(() => {
+      if (!modal.value && document.activeElement === document.body) editButton.value?.focus()
+    })
+})
 watch(
   () => desk.value?.obsEnabled,
   (enabled) => {
@@ -101,7 +120,11 @@ if (scene === 'search')
     },
     { once: true },
   )
-const badges = ref(preferences.getItem('badges') === 'on')
+const savedBadges = preferences.getItem('badges')
+const badges = ref(
+  savedBadges === 'on' ||
+    (!savedBadges && matchMedia('(pointer: fine) and (min-width: 741px)').matches),
+)
 watch(badges, (value) => preferences.setItem('badges', value ? 'on' : 'off'))
 watch(feedback, (message, _, cleanup) => {
   if (!message) return
@@ -111,6 +134,10 @@ watch(feedback, (message, _, cleanup) => {
 function beginEdit() {
   modal.value = null
   edit()
+}
+function networkSettings() {
+  openLan.value = true
+  modal.value = 'settings'
 }
 function go(id: string) {
   modal.value = null
@@ -290,10 +317,71 @@ function label(pad: Pad) {
     @back="back"
   />
   <main v-else-if="board && desk && current" class="workspace">
-    <Button v-if="desk.obsEnabled && !editing" class="subtle" @click="showObs = true"
-      >OBS Studio</Button
+    <nav
+      v-if="!editing"
+      class="desk-bar flex items-center min-w-0"
+      :aria-hidden="modal ? true : undefined"
+      :aria-label="tr('Panel', 'Board')"
     >
+      <span class="desk-brand inline-flex items-center" aria-label="Next Desk">
+        <span class="desk-mark" aria-hidden="true"></span>
+        <strong>Next Desk</strong>
+      </span>
+      <span class="desk-title truncate min-w-0" :title="pageName(pageId, current.title)">
+        {{ pageName(pageId, current.title) }}
+      </span>
+      <div class="desk-tools flex flex-none items-center ml-auto">
+        <button
+          class="desk-control"
+          :title="tr('Buscar en el panel', 'Search board')"
+          :aria-label="tr('Buscar en el panel', 'Search board')"
+          aria-keyshortcuts="Control+k Meta+k"
+          @click="modal = 'find'"
+        >
+          <Search :size="18" /><kbd>Ctrl K</kbd>
+        </button>
+        <button
+          v-if="desk.host"
+          class="desk-control"
+          :aria-label="tr('Red LAN', 'LAN')"
+          :title="tr('Red LAN', 'LAN')"
+          :disabled="working || offline"
+          @click="networkSettings"
+        >
+          <component :is="offline ? WifiOff : Smartphone" :size="18" />
+          <span v-if="desk.lan" class="tabular-nums">{{ desk.devices }}</span>
+          <span v-else class="control-label">{{ tr('Red LAN', 'LAN') }}</span>
+        </button>
+        <button
+          v-if="desk.host"
+          ref="editButton"
+          class="desk-control"
+          :aria-label="tr('Editar panel', 'Edit board')"
+          :title="tr('Editar panel', 'Edit board')"
+          aria-keyshortcuts="Control+e Meta+e"
+          :disabled="working || offline"
+          @click="beginEdit"
+        >
+          <Pencil :size="17" /><span class="control-label">{{
+            tr('Editar panel', 'Edit board')
+          }}</span>
+        </button>
+        <button
+          v-if="desk.obsEnabled"
+          ref="obsButton"
+          class="desk-control obs-entry"
+          aria-label="OBS Studio"
+          @click="showObs = true"
+        >
+          <Aperture :size="19" />
+          <span>OBS<span class="studio-name"> Studio</span></span>
+        </button>
+      </div>
+    </nav>
     <div v-if="draft" class="top flex items-center gap-3">
+      <span class="edit-label inline-flex items-center gap-2"
+        ><Pencil :size="16" />{{ tr('Editar panel', 'Edit board') }}</span
+      >
       <div class="title-input">
         <TextField
           :model-value="pageName(pageId, current.title)"
@@ -342,6 +430,16 @@ function label(pad: Pad) {
           {{ i + 1 }} · {{ t.label }}
         </option>
       </select>
+      <button
+        v-if="desk.host && catalog.size && current.pads.length < capacity"
+        class="page-command base-button subtle new-key"
+        :aria-label="tr('Añadir botón', 'Add button')"
+        :title="tr('Añadir botón', 'Add button')"
+        :disabled="working"
+        @click="openPad(current.pads.length)"
+      >
+        <Plus :size="19" /><span>{{ tr('Añadir botón', 'Add button') }}</span>
+      </button>
       <button
         v-if="folderAction() || extensions.size"
         class="page-command subtle base-button"
@@ -411,10 +509,10 @@ function label(pad: Pad) {
         :key="pageId"
         tag="section"
         name="tiles"
-        class="pads flex flex-wrap"
+        class="pads grid"
         :class="{ editing, swiping: swipe && !editing && (paging || rootIndex < 0) }"
         :aria-label="tr('Botones del panel', 'Board buttons')"
-        :style="{ '--share': 100 / board.columns + '%' }"
+        :style="{ '--columns': board.columns }"
         @click.capture="click"
       >
         <div
@@ -444,6 +542,7 @@ function label(pad: Pad) {
             :class="{
               located: highlighted === pad.id,
               solid: catalog.get(pad.action)?.keyStyle === 'solid',
+              darkTone: ink(pad.color) === '#fff',
               settingsKey: pad.id === settingsId,
               screenKey: isScreen(pad),
               active: active === pad.id,
@@ -456,7 +555,7 @@ function label(pad: Pad) {
                 ? label(pad)
                 : editing
                   ? tr('Editar botón', 'Edit button')
-                  : title(actionId(pad))
+                  : padLabel(pad) + ' · ' + title(actionId(pad))
             "
             :aria-keyshortcuts="shortcuts ? keys[i] : undefined"
             @click="press(pad)"
@@ -507,14 +606,6 @@ function label(pad: Pad) {
             <RotateCcw :size="15" />
           </button>
         </div>
-        <button
-          v-if="editing && desk.host && catalog.size && current.pads.length < capacity"
-          key="@add"
-          class="add inline-flex flex-col items-center justify-center gap-3"
-          @click="openPad(current.pads.length)"
-        >
-          <Plus :size="26" /> {{ tr('Añadir botón', 'Add button') }}
-        </button>
       </TransitionGroup>
       <nav v-if="paging" class="pager" :aria-label="tr('Páginas', 'Pages')">
         <button
@@ -578,7 +669,7 @@ function label(pad: Pad) {
     />
     <Settings
       :api="api"
-      :initial-tab="scene === 'theme' || scene === 'plugins' ? scene : undefined"
+      :initial-tab="openLan ? 'lan' : scene === 'theme' || scene === 'plugins' ? scene : undefined"
       :reload="reloadPlugins"
       v-if="modal === 'settings'"
       :board="board"
@@ -605,7 +696,7 @@ function label(pad: Pad) {
       @restore="restore"
     />
     <PairDevice
-      v-if="modal === 'pair'"
+      v-if="modal === 'pair' && desk.host"
       :devices="desk.devices"
       :api="api"
       :now="now"

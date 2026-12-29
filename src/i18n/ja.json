@@ -268,5 +268,11 @@
   "Run": "実行",
   "Program": "プログラム",
   "Preview": "プレビュー",
-  "Changing scene collection": "シーンコレクションを変更中"
+  "Changing scene collection": "シーンコレクションを変更中",
+  "No sources in this scene": "このシーンにソースはありません",
+  "Waiting for audio levels": "音声レベルを待機中",
+  "Choose an operation": "操作を選択",
+  "Generate a new code to apply changes. The previous code stays valid until replaced or expired.": "変更を適用するには新しいコードを生成してください。以前のコードは、置き換えられるか期限が切れるまで有効です。",
+  "Permissions saved.": "権限を保存しました。",
+  "Enlarge image": "画像を拡大"
 }

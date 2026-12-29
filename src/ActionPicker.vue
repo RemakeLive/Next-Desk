@@ -199,9 +199,10 @@ onMounted(() => {
                 : tr('acciones', 'actions')
           }}</span
         >
-        <span v-if="!group" class="key-hint"
-          >↑ ↓ {{ tr('Mover', 'Move') }} · Enter {{ tr('Elegir', 'Choose') }}</span
-        >
+        <span v-if="!group" class="key-hint">
+          <kbd>↑</kbd><kbd>↓</kbd> {{ tr('Mover', 'Move') }} <kbd>Enter</kbd>
+          {{ tr('Elegir', 'Choose') }}
+        </span>
       </div>
       <div
         ref="list"
@@ -311,22 +312,38 @@ dialog[open]:has(.finder) {
 .finder .base-tabs__list {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 3px;
-  padding: 3px;
-  background: #13151a;
-  border-radius: 12px;
+  border-bottom: 1px solid var(--border);
 }
 .finder .base-tabs__tab {
   padding: 0 2px;
   min-width: 0;
   background: none;
   font-size: 14px;
-  font-weight: 550;
+  font-weight: 600;
+  color: var(--muted);
+  border-radius: 0;
+  min-height: 42px;
 }
 .finder .base-tabs__tab[aria-selected='true'] {
-  background: #30343c;
   color: var(--accent);
-  box-shadow: 0 1px 2px #0004;
+  box-shadow: inset 0 -2px var(--accent);
+}
+.key-hint kbd {
+  display: inline-block;
+  text-align: center;
+  font:
+    600 12px/18px Figtree,
+    sans-serif;
+  color: #d7dce5;
+  background: #24282e;
+  border: 1px solid #3a4049;
+  border-radius: 4px;
+  min-width: 20px;
+  padding: 0 4px;
+  margin-left: 3px;
+}
+.key-hint kbd:last-child {
+  margin-left: 12px;
 }
 .match-info,
 .choice small,
@@ -369,7 +386,7 @@ dialog[open]:has(.finder) {
 }
 .match,
 .group-item {
-  border-radius: 11px;
+  border-radius: 8px;
   text-align: left;
   min-width: 0;
 }
@@ -383,36 +400,37 @@ dialog[open]:has(.finder) {
 }
 .match.focus,
 .group-item.focus {
-  background: color-mix(in srgb, var(--accent) 9%, #202329);
+  background: color-mix(in srgb, var(--accent) 9%, #1b1e23);
+  box-shadow: inset 3px 0 var(--accent);
 }
 @media (hover: hover) {
   .match:hover,
   .group-item:hover {
-    background: #343943;
+    background: #292e36;
   }
 }
 .choice {
   flex: 1;
   text-align: left;
   min-width: 0;
-  padding: 10px;
+  padding: 9px 12px;
 }
 .choice-icon {
   width: 40px;
   height: 40px;
   flex: none;
-  background: #292d36;
-  border-radius: 11px;
+  background: #252930;
+  border-radius: 8px;
   display: grid;
   place-items: center;
-  color: #c4d0e5;
+  color: #c2cad5;
 }
 .group-item .choice-icon {
   background: #16191e;
 }
 .focus .choice-icon {
   background: var(--accent);
-  color: var(--accent-ink, #19210f);
+  color: var(--accent-ink, #0c241d);
 }
 .copy {
   display: grid;
@@ -480,7 +498,7 @@ dialog[open]:has(.finder) {
     align-content: start;
   }
   .choice {
-    padding: 9px 0 9px 6px;
+    padding: 9px 0 9px 10px;
     gap: 9px;
   }
   .choice-icon {

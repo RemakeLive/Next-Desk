@@ -18,7 +18,7 @@ Try **Counter** to practice without sending a command to your computer. The circ
 
 ## Find or add an action
 
-Open **Settings → Board → Search board** or press Ctrl+K or ⌘K. Pick a result to see its location without running it. To make a new button, choose **Add button**. This opens the same search with the full action catalog.
+Use the search icon on the board, open **Settings → Board → Search board** or press Ctrl+K or ⌘K. Pick a result to see its location without running it. To make a new button, choose **Add button**. This opens the same search with the full action catalog.
 
 | Tab | What you can do |
 | --- | --- |
@@ -60,7 +60,7 @@ The editor uses the current folder or home page. In **Configuration**, search fo
 
 ## Customize the board
 
-In **Settings → Theme**, choose Mint, Indigo or Graphite. You can change the background, buttons, accent, corners and spacing, use a single icon color, reduce motion and share a theme as JSON. **Original** restores the default look. Each browser keeps its own theme, including over LAN. WindRust WASM compiles colors and dimensions in your browser. The board respects the system’s reduced motion preference.
+In **Settings → Theme**, choose Mint, Indigo or Graphite. You can change the background, buttons, accent, corners and spacing, use a single icon color, reduce motion and share a theme as JSON. **Default** restores the default look. Each browser keeps its own theme, including over LAN. WindRust WASM compiles colors and dimensions in your browser. The board respects the system’s reduced motion preference.
 
 ## Folders and plugin screens
 
@@ -68,7 +68,7 @@ On the starter board, **Media** groups playback and volume controls. **Sonora**,
 
 [Media folder with playback, volume and plugin controls](https://remakelive.github.io/Next-Desk/demo.html?scene=media)
 
-On the host, press Ctrl+E, choose **Settings → Board → Edit board** or right-click a button.
+On the host, use the pencil on the board, press Ctrl+E, choose **Settings → Board → Edit board** or right-click a button.
 
 - **New folder → Buttons** groups your selection in its current order. You can also start with an empty folder. Use the open folder icon in the corner to edit its contents or create a nested folder.
 - Drag a button to the center of a folder to move it inside. Drop it on the edge to reorder it.

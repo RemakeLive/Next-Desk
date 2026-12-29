@@ -98,6 +98,61 @@ test('the pairing dialog renders a QR code and removes it on revocation', async 
   await expect(page.getByRole('dialog')).toContainText('Accesos revocados')
 })
 
+test('the LAN shortcut separates a new QR code from an existing phone grant', async ({ page }) => {
+  const invites: string[][] = []
+  let devices = [{ id: 'phone-01', scopes: ['audio'] }]
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.addInitScript(() => localStorage.setItem('language', 'en'))
+  const network = { active: ['192.0.2.1:5178'], interfaces: ['192.0.2.1'], port: 5178 }
+  await page.route('**/api/desk', async (route) => {
+    const desk = await (await route.fetch()).json()
+    await route.fulfill({ json: { ...desk, lan: true, obsEnabled: true, devices: devices.length } })
+  })
+  await page.route('**/api/lan', (route) =>
+    route.fulfill({ json: { ...network, devices: devices.length } }),
+  )
+  await page.route('**/api/invite', (route) => {
+    invites.push(route.request().postDataJSON().obsScopes)
+    return route.fulfill({
+      json: {
+        urls: ['http://192.0.2.1:5178/#pair=fixture-' + invites.length],
+        expires: Date.now() + 60000,
+      },
+    })
+  })
+  await page.route('**/api/obs-devices', (route) => {
+    if (route.request().method() === 'POST') {
+      const { id, scopes, revoke } = route.request().postDataJSON()
+      devices = revoke ? [] : [{ id, scopes }]
+      return route.fulfill({ json: { ok: true } })
+    }
+    return route.fulfill({ json: { devices } })
+  })
+  await page.goto('/')
+  const dialog = page.getByRole('dialog')
+  await page.getByRole('button', { name: 'LAN', exact: true }).press('Enter')
+  await dialog.getByRole('button', { name: 'Pair phone' }).click()
+  const qr = dialog.getByRole('img', { name: 'Pairing code 1' })
+  await expect(qr).toBeVisible()
+  expect(invites).toEqual([[]])
+  await dialog.getByRole('checkbox', { name: 'Read status and meters' }).check()
+  await expect(dialog.getByRole('checkbox', { name: 'Control public streaming' })).not.toBeChecked()
+  await expect(qr).toHaveCount(0)
+  await expect(dialog).toContainText('The previous code stays valid')
+  await dialog.getByRole('button', { name: 'Generate another code' }).click()
+  await expect(qr).toBeVisible()
+  expect(invites).toEqual([[], ['read']])
+  await dialog.getByRole('tab', { name: /paired devices/i }).click()
+  await expect(dialog.getByRole('checkbox', { name: 'Adjust and monitor audio' })).toBeChecked()
+  await dialog.getByRole('checkbox', { name: 'Control recording' }).check()
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialog).toContainText('Permissions saved.')
+  expect(devices).toEqual([{ id: 'phone-01', scopes: ['audio', 'record'] }])
+  await dialog.getByRole('button', { name: 'Revoke access', exact: true }).click()
+  await expect.poll(() => devices).toEqual([])
+  expect(invites).toHaveLength(2)
+})
+
 test('the panel uses the viewport in both orientations without scrolling', async ({
   page,
 }, info) => {

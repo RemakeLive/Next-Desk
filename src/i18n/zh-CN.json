@@ -268,5 +268,11 @@
   "Run": "执行",
   "Program": "节目",
   "Preview": "预览",
-  "Changing scene collection": "正在切换场景集合"
+  "Changing scene collection": "正在切换场景集合",
+  "No sources in this scene": "此场景中没有来源",
+  "Waiting for audio levels": "正在等待音频电平",
+  "Choose an operation": "选择操作",
+  "Generate a new code to apply changes. The previous code stays valid until replaced or expired.": "请生成新代码以应用更改。旧代码在被替换或过期之前仍然有效。",
+  "Permissions saved.": "权限已保存。",
+  "Enlarge image": "放大图像"
 }

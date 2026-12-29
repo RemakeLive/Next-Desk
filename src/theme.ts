@@ -10,10 +10,10 @@ export function ink(hex: string) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff'
 }
 export const base = {
-  background: '#101113',
-  surface: '#282a30',
-  accent: '#c0f388',
-  radius: 14,
+  background: '#101215',
+  surface: '#1b1e23',
+  accent: '#7de2c3',
+  radius: 10,
   gap: 10,
   motion: true,
   uniform: false,

@@ -268,5 +268,11 @@
   "Run": "Esegui",
   "Program": "Programma",
   "Preview": "Anteprima",
-  "Changing scene collection": "Cambio della raccolta di scene"
+  "Changing scene collection": "Cambio della raccolta di scene",
+  "No sources in this scene": "Nessuna sorgente in questa scena",
+  "Waiting for audio levels": "In attesa dei livelli audio",
+  "Choose an operation": "Scegli un’operazione",
+  "Generate a new code to apply changes. The previous code stays valid until replaced or expired.": "Genera un nuovo codice per applicare le modifiche. Il codice precedente rimane valido fino alla sostituzione o alla scadenza.",
+  "Permissions saved.": "Autorizzazioni salvate.",
+  "Enlarge image": "Ingrandisci immagine"
 }

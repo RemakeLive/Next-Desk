@@ -60,9 +60,9 @@ const output = computed(() => readout(props.pad, props.value, props.now))
       "
       aria-hidden="true"
     />
-    <span v-if="output">{{ output }}</span>
+    <span v-if="output" class="tabular-nums min-w-0">{{ output }}</span>
   </span>
-  <span class="caption">{{ padLabel(pad) }}</span>
+  <span class="caption" dir="auto">{{ padLabel(pad) }}</span>
   <span v-if="progress" class="countdown" aria-hidden="true"
     ><i :style="{ transform: 'scaleX(' + progress + ')' }"></i
   ></span>

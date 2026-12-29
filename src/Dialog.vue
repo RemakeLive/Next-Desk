@@ -78,7 +78,7 @@ onBeforeUnmount(() => {
 <template>
   <dialog ref="element" aria-labelledby="dialog-title" @cancel.prevent="emit('close')">
     <div class="flex items-center justify-between gap-3">
-      <h2 id="dialog-title">{{ title }}</h2>
+      <h2 id="dialog-title" class="min-w-0 wrap-anywhere">{{ title }}</h2>
       <button type="button" class="icon" :aria-label="tr('Cerrar', 'Close')" @click="dismiss">
         <X :size="20" />
       </button>

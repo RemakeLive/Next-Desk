@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { language, languages, tr, catalog } from './registry.ts'
 import { validate, capacity, type Network, type NetworkUpdate, type Board } from './deck.ts'
 import Dialog from './Dialog.vue'
@@ -112,6 +112,9 @@ async function configure(enabled?: boolean) {
   }
 }
 const error = ref('')
+onMounted(() => {
+  if (props.host && tab.value === 'lan') void configure()
+})
 function download() {
   const link = document.createElement('a')
   const url = URL.createObjectURL(
@@ -166,7 +169,7 @@ async function read(event: Event) {
           <button class="setting-row" aria-keyshortcuts="Control+k Meta+k" @click="emit('find')">
             <Search :size="17" />{{ tr('Buscar en el panel', 'Search board') }}<small>Ctrl K</small>
           </button>
-          <template v-if="tabs.length > 1">
+          <div v-if="tabs.length > 1" class="pages-list grid">
             <span class="group-label">{{ tr('Páginas', 'Pages') }}</span>
             <button
               v-for="item in tabs"
@@ -179,7 +182,7 @@ async function read(event: Event) {
               <component :is="item.value === 'home' ? House : Layers" :size="17" />{{ item.label
               }}<ChevronRight :size="16" />
             </button>
-          </template>
+          </div>
         </div>
         <div class="grid settings-controls">
           <button class="shortcut setting-row" :aria-pressed="shortcuts" @click="emit('toggle')">
@@ -192,7 +195,8 @@ async function read(event: Event) {
             :aria-pressed="badges"
             @click="emit('badges')"
           >
-            {{ tr('Mostrar teclas', 'Show key labels') }}<span class="toggle"></span>
+            <span class="setting-child">{{ tr('Mostrar teclas', 'Show key labels') }}</span
+            ><span class="toggle"></span>
           </button>
           <button class="shortcut setting-row" :aria-pressed="swipe" @click="emit('swipe')">
             <MoveHorizontal :size="17" />{{ tr('Navegar deslizando', 'Swipe navigation')
@@ -222,7 +226,7 @@ async function read(event: Event) {
             </select></label
           >
         </div>
-        <div v-if="host" class="backup grid gap-3">
+        <div v-if="host" class="backup grid gap-2">
           <Button class="subtle" @click="download"
             ><template #icon><Download :size="16" /></template
             >{{ tr('Exportar panel (JSON)', 'Export board (JSON)') }}</Button
@@ -254,7 +258,7 @@ async function read(event: Event) {
         <PluginManager :api="api" :reload="reload" />
       </template>
       <template v-else-if="tab === 'lan' && host">
-        <div class="setting-row">
+        <div class="setting-row network-state" :data-active="connected" :aria-busy="pending">
           <component :is="connected ? Wifi : WifiOff" :size="18" />
           {{ connected ? tr('LAN activa', 'LAN enabled') : tr('Solo este equipo', 'Local only') }}
           <button
@@ -268,15 +272,17 @@ async function read(event: Event) {
         </div>
         <template v-if="networkInfo">
           <template v-if="connected">
-            <p>
-              <span v-for="addr in networkInfo.active" :key="addr" class="address"
-                >http://{{ addr }}</span
-              >{{ devices }} {{ tr('dispositivos vinculados', 'paired devices') }}
-            </p>
-            <Button class="primary" :disabled="pending" @click="emit('pair')"
-              ><template #icon><Smartphone :size="17" /></template
-              >{{ tr('Vincular móvil', 'Pair phone') }}</Button
-            >
+            <div class="network-pair flex items-center justify-between gap-3">
+              <p>
+                <span v-for="addr in networkInfo.active" :key="addr" class="address"
+                  >http://{{ addr }}</span
+                >{{ devices }} {{ tr('dispositivos vinculados', 'paired devices') }}
+              </p>
+              <Button class="primary" :disabled="pending" @click="emit('pair')"
+                ><template #icon><Smartphone :size="17" /></template
+                >{{ tr('Vincular móvil', 'Pair phone') }}</Button
+              >
+            </div>
           </template>
           <form
             v-if="networkInfo.interfaces.length"
@@ -333,36 +339,33 @@ async function read(event: Event) {
 </template>
 <style>
 dialog:has(.preferences) {
-  width: min(508px, calc(100% - 24px));
-}
-.preferences .base-tabs__list {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 3px;
-  padding: 3px;
-  border-radius: 12px;
-  background: #0f1014;
-}
-.preferences .base-tabs__tab {
-  font-size: 14px;
-  min-width: 0;
-  background: none;
-}
-.preferences .base-tabs__tab[aria-selected='true'] {
-  background: #30343c;
+  width: min(544px, calc(100% - 24px));
 }
 .preferences .quick-tools .base-button {
-  min-height: 48px;
+  min-height: 44px;
 }
-.preferences .settings-controls {
-  border-radius: 12px;
-  background: #22252c;
-  padding: 4px;
+.preferences .settings-controls,
+.preferences .pages-list {
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+.setting-child {
+  padding-left: 27px;
+}
+.network-state[data-active='true'] > svg {
+  color: var(--accent);
+}
+.network-pair {
+  border-bottom: 1px solid var(--border);
+  padding: 0 6px 16px;
+}
+.network-pair p {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .settings-controls .setting-row {
-  padding: 6px 9px;
-  min-height: 46px;
+  padding: 6px;
+  min-height: 44px;
 }
 .nav-tip {
   color: var(--muted);
@@ -378,7 +381,7 @@ dialog:has(.preferences) {
 }
 .preferences .page-link {
   padding: 6px 10px;
-  border-radius: 10px;
+  border-radius: 7px;
 }
 .preferences .page-link[aria-current] {
   background: color-mix(in srgb, var(--accent) 7%, transparent);
@@ -393,11 +396,25 @@ dialog:has(.preferences) {
   opacity: 0.82;
 }
 .preferences .group-label {
-  padding: 9px 6px 0;
+  padding: 4px 6px;
+  font-size: 13px;
+  font-weight: 600;
   border: 0;
 }
 .preferences .backup {
   padding-top: 12px;
+}
+@media (min-width: 500px) {
+  .preferences .backup {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .preferences .backup > :is(p, details, .primary) {
+    grid-column: 1 / -1;
+  }
+  .preferences .backup button {
+    padding: 6px 10px;
+    white-space: normal;
+  }
 }
 @media (max-width: 540px) {
   dialog[open]:has(.preferences) {
@@ -417,14 +434,12 @@ dialog:has(.preferences) {
     position: sticky;
     top: 0;
     z-index: 2;
+    background: #191c21;
   }
-  .preferences .base-tabs__list {
-    display: flex;
-  }
-  .preferences .base-tabs__tab {
+  .preferences .base-tabs__list .base-tabs__tab {
     flex: 1 1 auto;
-    min-height: 39px;
-    padding: 0 1px;
+    padding: 4px 1px;
+    font-size: 13px;
   }
   .preferences .quick-tools {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -523,6 +538,12 @@ button.setting-row:hover {
   }
   .addresses {
     grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 440px) {
+  .network-pair {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 </style>
