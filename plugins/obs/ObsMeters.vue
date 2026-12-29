@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { AudioLines, ChevronRight } from '@lucide/vue'
-import { tr } from '../registry.ts'
 
 const props = defineProps<{
+  messages: Record<string, string>
   levels: Record<string, number>
   selected?: string
   permitted: boolean
   inputs: string[]
 }>()
+const t = props.messages
 defineEmits<{ select: [name: string] }>()
 
 // Preserve OBS's linear peak for the native meter. The visual scale runs from -60 to 0 dB.
@@ -37,14 +38,14 @@ const rows = computed(() =>
         type="button"
         class="channel w-full"
         :title="row.name"
-        :aria-label="row.name + ' · ' + tr('Entrada', 'Input')"
+        :aria-label="row.name + ' · ' + t.input"
         :disabled="!inputs.includes(row.name)"
         @click="$emit('select', row.name)"
       >
         <span class="flex items-center justify-between gap-2">
           <span class="name truncate"
             ><AudioLines :size="15" aria-hidden="true" /> {{ row.name
-            }}<span class="sr-only"> · {{ tr('Entrada', 'Input') }}</span></span
+            }}<span class="sr-only"> · {{ t.input }}</span></span
           >
           <span class="reading tabular-nums flex items-center gap-1"
             >{{ row.db }}
@@ -70,11 +71,7 @@ const rows = computed(() =>
     </div>
   </div>
   <p v-else class="waiting">
-    {{
-      permitted
-        ? tr('Esperando niveles de audio', 'Waiting for audio levels')
-        : tr('Sin permiso', 'No permission')
-    }}
+    {{ permitted ? t.waitingForAudioLevels : t.noPermission }}
   </p>
 </template>
 

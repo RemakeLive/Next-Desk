@@ -4,12 +4,13 @@ import { Button } from '@remakelive/ui'
 import { Tabs } from '@remakelive/ui/advanced'
 import { QrCode, RefreshCw, ShieldCheck, Unplug } from '@lucide/vue'
 import { toDataURL } from 'qrcode'
-import { tr } from './registry.ts'
+import { tr, localize, plugins } from './registry.ts'
 import Dialog from './Dialog.vue'
-import { obsScopes, scopeKeys } from './obs/model.ts'
 
-type Grant = { id: string; scopes: string[] }
+type Permissions = Record<string, string[]>
+type Grant = { id: string; grants: Permissions; version: number }
 const props = defineProps<{
+  catalogVersion: string
   now: number
   lan: boolean
   devices: number
@@ -25,23 +26,31 @@ const sections = computed(() => [
   { value: 'new', label: tr('Nuevo dispositivo', 'New device') },
   { value: 'paired', label: props.devices + ' ' + tr('dispositivos vinculados', 'paired devices') },
 ])
-const scopes = ref<string[]>([])
-const issuedScopes = ref<string[]>([])
+// Scope descriptions come only from the host's verified catalog. No plugin runs in this dialog.
+const groups = computed(() =>
+  [...plugins.values()].flatMap((p) =>
+    p.deviceScopes?.length
+      ? [{ id: p.id, title: localize(p.shortcut ?? p.title), scopes: p.deviceScopes }]
+      : [],
+  ),
+)
+function snapshot(source: Permissions = {}): Permissions {
+  return Object.fromEntries(groups.value.map(({ id }) => [id, [...(source[id] ?? [])]]))
+}
+const scopes = ref<Permissions>(snapshot())
+const issuedScopes = ref<Permissions>(snapshot())
 const grants = ref<Grant[]>([])
 const device = ref('')
 const grant = computed(() => grants.value.find((g) => g.id === device.value))
-const activeScopes = computed({
-  get: () => (tab.value === 'new' ? scopes.value : (grant.value?.scopes ?? [])),
-  set(value: string[]) {
-    note.value = ''
-    if (tab.value === 'new') scopes.value = value
-    else if (grant.value) grant.value.scopes = value
-  },
-})
+const activeScopes = computed(() => (tab.value === 'new' ? scopes.value : grant.value?.grants))
 const left = computed(() => Math.max(0, Math.ceil((expires.value - props.now) / 1000)))
 // A ticket is an immutable snapshot, separate from the next invitation and existing grants.
 const changed = computed(() =>
-  scopeKeys.some((key) => issuedScopes.value.includes(key) !== scopes.value.includes(key)),
+  groups.value.some(({ id, scopes: options }) =>
+    options.some(
+      ({ id: key }) => issuedScopes.value[id]?.includes(key) !== scopes.value[id]?.includes(key),
+    ),
+  ),
 )
 async function update(action: () => Promise<void>) {
   if (pending.value || !props.lan) return
@@ -57,10 +66,11 @@ async function update(action: () => Promise<void>) {
 }
 function invite() {
   return update(async () => {
-    const selected = [...scopes.value]
+    const selected = snapshot(scopes.value)
     pictures.value = []
     const ticket = await props.api<{ urls: string[]; expires: number }>('invite', {
-      obsScopes: selected,
+      grants: selected,
+      catalogVersion: props.catalogVersion,
     })
     issuedScopes.value = selected
     expires.value = ticket.expires
@@ -74,19 +84,24 @@ function revoke() {
     await props.api('revoke', {})
     pictures.value = []
     expires.value = 0
-    scopes.value = []
-    issuedScopes.value = []
+    scopes.value = snapshot()
+    issuedScopes.value = snapshot()
     grants.value = []
     tab.value = 'new'
     note.value = tr('Accesos revocados.', 'Access revoked.')
   })
 }
+async function refreshGrants() {
+  const { devices } = await props.api<{ devices: Grant[] }>('devices', undefined)
+  grants.value = devices.map(({ id, grants, version }) => ({
+    id,
+    version,
+    grants: snapshot(grants),
+  }))
+  if (!grant.value) device.value = devices[0]?.id ?? ''
+}
 function loadGrants() {
-  return update(async () => {
-    const { devices } = await props.api<{ devices: Grant[] }>('obs-devices', undefined)
-    grants.value = devices
-    if (!grant.value) device.value = devices[0]?.id ?? ''
-  })
+  return update(refreshGrants)
 }
 function selectTab(value: string) {
   if (pending.value || value === tab.value) return
@@ -98,7 +113,18 @@ function saveGrant(revoke = false) {
   const active = grant.value
   if (!active) return
   return update(async () => {
-    await props.api('obs-devices', { id: active.id, scopes: active.scopes, revoke })
+    try {
+      const { version } = await props.api<{ version: number }>('devices', {
+        id: active.id,
+        version: active.version,
+        grants: snapshot(active.grants),
+        revoke,
+      })
+      if (!revoke) active.version = version
+    } catch (e) {
+      if ((e as { status?: number }).status === 409) await refreshGrants()
+      throw e
+    }
     if (revoke) {
       grants.value = grants.value.filter((g) => g.id !== active.id)
       device.value = grants.value[0]?.id ?? ''
@@ -133,7 +159,7 @@ onMounted(() => {
           :label="tr('Secciones', 'Sections')"
           @update:model-value="selectTab"
         />
-        <div class="pair-form grid gap-3" :class="{ issuing: tab === 'new' }">
+        <div class="pair-form grid gap-3" :class="{ issuing: tab === 'new' && groups.length }">
           <div v-if="tab === 'new'" class="invite grid gap-3">
             <p>
               {{
@@ -189,20 +215,37 @@ onMounted(() => {
               <RefreshCw :size="17" />
             </button>
           </div>
-          <fieldset v-if="tab === 'new' || grant" class="scope-list" :disabled="pending">
-            <legend>
-              <span class="flex items-center gap-2">
-                <ShieldCheck :size="17" />
-                OBS Studio · {{ tr('Permisos', 'Permissions') }}
-                <small class="ml-auto tabular-nums"
-                  >{{ activeScopes.length }} / {{ scopeKeys.length }}</small
-                >
-              </span>
-            </legend>
-            <label v-for="key in scopeKeys" :key="key" :class="{ warning: key === 'stream' }">
-              <input v-model="activeScopes" :value="key" type="checkbox" /> {{ obsScopes[key]() }}
-            </label>
-          </fieldset>
+          <template v-if="activeScopes">
+            <fieldset
+              v-for="group in groups"
+              :key="group.id"
+              class="scope-list"
+              :disabled="pending"
+            >
+              <legend>
+                <span class="flex items-center gap-2">
+                  <ShieldCheck :size="17" />
+                  {{ group.title }} · {{ tr('Permisos', 'Permissions') }}
+                  <small class="ml-auto tabular-nums"
+                    >{{ activeScopes[group.id]?.length ?? 0 }} / {{ group.scopes.length }}</small
+                  >
+                </span>
+              </legend>
+              <label
+                v-for="scope in group.scopes"
+                :key="scope.id"
+                :class="{ warning: scope.dangerous }"
+              >
+                <input
+                  v-model="activeScopes[group.id]"
+                  :value="scope.id"
+                  type="checkbox"
+                  @change="note = ''"
+                />
+                {{ localize(scope.title) }}
+              </label>
+            </fieldset>
+          </template>
           <div v-if="tab === 'paired' && grant" class="flex items-center justify-between gap-2">
             <Button class="danger" :disabled="pending" @click="saveGrant(true)">{{
               tr('Revocar accesos', 'Revoke access')

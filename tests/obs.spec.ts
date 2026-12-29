@@ -129,7 +129,7 @@ async function obsFixture() {
           }
           break
         case 'GetCurrentSceneTransition':
-          responseData = { transitionName: 'Cut', transitionDuration: 300 }
+          responseData = { transitionName: 'Cut', transitionDuration: transitions.at(-1) ?? 300 }
           break
         case 'GetReplayBufferStatus':
           return { requestType, requestId, requestStatus: { result: false, code: 501 } }
@@ -264,10 +264,16 @@ test('OBS panel and CLI use the same host session and permission policy', async 
     const port = /http:\/\/127\.0\.0\.1:(\d+)/.exec(String(output))?.[1]
     expect(port).toBeDefined()
     const url = 'http://127.0.0.1:' + port
-    await page.addInitScript(() => localStorage.setItem('language', 'en'))
+    await page.addInitScript(() => {
+      if (window === top) localStorage.setItem('language', 'en')
+    })
     const compilers: string[] = []
+    const unexpected: string[] = []
     page.context().on('request', (request) => {
       const path = new URL(request.url()).pathname
+      if (path === '/api/obs' || path === '/api/run') unexpected.push(path)
+      if (path === '/api/plugin' && request.postDataJSON().command !== 'obs.control')
+        unexpected.push(path)
       if (path.endsWith('.wasm') || path.includes('/compiler.worker-')) compilers.push(path)
     })
     await page.goto(url)
@@ -275,30 +281,33 @@ test('OBS panel and CLI use the same host session and permission policy', async 
     await obs.press('Enter')
     await page.keyboard.press('Control+k')
     await expect(page.getByRole('searchbox')).toHaveCount(0)
-    const program = page.getByRole('combobox', { name: 'Program', exact: true })
+    const frame = page.frameLocator('iframe[title="obs"]')
+    await expect(frame.owner()).toHaveAttribute('sandbox', 'allow-scripts')
+    await expect(frame.getByRole('status')).toHaveCSS('display', 'flex')
+    await expect(frame.locator('.obs-pictures')).toHaveCSS('display', 'grid')
+    await expect(frame.getByRole('status')).toHaveAttribute('data-connected', 'true')
+    const program = frame.getByRole('combobox', { name: 'Program', exact: true })
     await expect(program).toHaveValue('Desk A')
-    await expect(page.getByRole('spinbutton', { name: 'Duration (ms)' })).toHaveValue('300')
+    await expect(frame.getByRole('spinbutton', { name: 'Duration (ms)' })).toHaveValue('300')
     await program.selectOption('B: Slides')
     await expect(program).toHaveValue('B: Slides')
     await expect.poll(() => fixture.operations.includes('SetCurrentProgramScene')).toBeTruthy()
-    const snapshot = page
+    const snapshot = frame
       .getByRole('group', { name: 'Program', exact: true })
       .getByRole('button', { name: 'Snapshot', exact: true })
     await expect(snapshot).toHaveAttribute('title', 'Snapshot · B: Slides')
     await snapshot.click()
-    await expect(page.getByRole('img', { name: 'B: Slides' })).toBeVisible()
-    const still = page.getByRole('button', { name: 'Enlarge image · B: Slides', exact: true })
+    await expect(frame.getByRole('img', { name: 'B: Slides' })).toBeVisible()
+    const still = frame.getByRole('button', { name: 'Enlarge image · B: Slides', exact: true })
     await still.press('Enter')
-    const enlarged = page.getByRole('dialog', { name: 'Snapshot · B: Slides' })
+    const enlarged = frame.getByRole('dialog', { name: 'Snapshot · B: Slides' })
     await expect(enlarged.getByRole('img', { name: 'B: Slides' })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(enlarged).toHaveCount(0)
     await expect(still).toBeFocused()
     expect(fixture.snapshots).toEqual(['B: Slides'])
-    await expect(page.getByText('Synthetic tone', { exact: true })).toBeVisible()
-    const editor = page
-      .locator('.obs-card')
-      .filter({ has: page.getByRole('heading', { name: 'Items and sources' }) })
+    await expect(frame.getByText('Synthetic tone', { exact: true })).toBeVisible()
+    const editor = frame.locator('.sources')
     await editor.getByRole('combobox').selectOption('B: Slides')
     await expect(editor.getByText('Synthetic tone', { exact: true })).toHaveCount(0)
     await expect(editor.getByText('Synthetic slides', { exact: true })).toBeVisible()
@@ -312,22 +321,41 @@ test('OBS panel and CLI use the same host session and permission policy', async 
     ]) {
       await page.setViewportSize({ width, height })
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+      await expect
+        .poll(() => program.evaluate(() => document.documentElement.scrollWidth - innerWidth))
+        .toBeLessThanOrEqual(0)
       await expect(program).toBeVisible()
-      const studio = page.getByRole('checkbox', { name: 'Studio Mode', exact: true })
+      const studio = frame.getByRole('checkbox', { name: 'Studio Mode', exact: true })
       // A collision with the generic UI switch class used to stack the label one letter per line.
       const studioLabel = await studio.evaluate((input) => input.closest('label')!.clientHeight)
       expect(studioLabel).toBeLessThan(64)
-      await expect(page.getByRole('button', { name: 'Operations', exact: true })).toBeInViewport()
+      await expect(frame.getByRole('button', { name: 'Operations', exact: true })).toBeInViewport()
     }
     await page.screenshot({ path: info.outputPath('obs-mobile.png'), fullPage: true })
-    const duration = page.getByRole('spinbutton', { name: 'Duration (ms)' })
+    const duration = frame.getByRole('spinbutton', { name: 'Duration (ms)' })
+    // Polling must not replace edits between input and blur.
+    const nextPoll = () =>
+      page.waitForResponse(
+        (r) => r.url().endsWith('/api/plugin') && r.request().postDataJSON().args.op === 'events',
+      )
+    await duration.fill('333')
+    await nextPoll()
+    await nextPoll()
+    await expect(duration).toHaveValue('333')
+    await duration.blur()
+    await expect.poll(() => fixture.transitions).toEqual([333])
+    await expect(duration).toBeEnabled()
+    await expect(duration).toHaveValue('333')
+    await duration.fill('300')
+    await duration.blur()
+    await expect.poll(() => fixture.transitions).toEqual([333, 300])
     await duration.fill('')
     await duration.blur()
     await expect(duration).toHaveValue('300')
-    await page.getByRole('button', { name: 'Mixer and monitoring' }).press('Enter')
-    await expect(page.getByRole('button', { name: 'Audio', exact: true })).toBeFocused()
-    await page.getByRole('combobox', { name: 'Input', exact: true }).selectOption('Synthetic tone')
-    const level = page.getByRole('spinbutton', { name: 'Volume (dB)' })
+    await frame.getByRole('button', { name: 'Mixer and monitoring' }).press('Enter')
+    await expect(frame.getByRole('button', { name: 'Audio', exact: true })).toBeFocused()
+    await frame.getByRole('combobox', { name: 'Input', exact: true }).selectOption('Synthetic tone')
+    const level = frame.getByRole('spinbutton', { name: 'Volume (dB)' })
     await expect(level).toHaveValue('-18')
     for (const invalid of ['', '99']) {
       await level.fill(invalid)
@@ -335,38 +363,51 @@ test('OBS panel and CLI use the same host session and permission policy', async 
       await expect(level).toHaveValue('-18')
     }
     await level.fill('-21.5')
+    await nextPoll()
+    await nextPoll()
+    await expect(level).toHaveValue('-21.5')
     await level.blur()
     await expect.poll(() => fixture.volumes).toEqual([-21.5])
-    await page.getByRole('button', { name: 'Operations', exact: true }).click()
-    await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('inputs')
-    await page.getByRole('searchbox').fill('Set Input Settings')
-    await page.getByLabel('Operation', { exact: true }).selectOption('SetInputSettings')
-    const settings = page.locator('textarea')
+    await frame.getByRole('button', { name: 'Operations', exact: true }).click()
+    await frame.getByRole('combobox', { name: 'Category', exact: true }).selectOption('inputs')
+    await frame.getByRole('searchbox').fill('Set Input Settings')
+    await frame.getByLabel('Operation', { exact: true }).selectOption('SetInputSettings')
+    const settings = frame.locator('textarea')
     await settings.press('Control+a')
     await settings.press('Backspace')
     await settings.pressSequentially('{"q":"A1"}')
     await expect(settings).toHaveValue('{"q":"A1"}')
-    await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('general')
-    await page.getByRole('searchbox').fill('Get Stats')
-    await page.getByLabel('Operation', { exact: true }).selectOption('GetStats')
-    await page.getByRole('button', { name: 'Run', exact: true }).click()
+    await frame.getByRole('combobox', { name: 'Category', exact: true }).selectOption('general')
+    await frame.getByRole('searchbox').fill('Get Stats')
+    await frame.getByLabel('Operation', { exact: true }).selectOption('GetStats')
+    await frame.getByRole('button', { name: 'Run', exact: true }).click()
     await expect.poll(() => !!fixture.pendingStats()).toBe(true)
-    await page.getByRole('button', { name: 'Scenes', exact: true }).click()
+    await frame.getByRole('button', { name: 'Scenes', exact: true }).click()
     fixture.pendingStats()!()
     await expect(program).toBeEnabled()
-    await page.getByRole('button', { name: 'Operations', exact: true }).click()
-    await expect(page.locator('.executor > pre')).toContainText('"activeFps": 60')
-    await page.getByRole('button', { name: 'Add to batch' }).click()
-    await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('transitions')
-    await page.getByRole('searchbox').fill('Set Current Scene Transition Duration')
-    await page
+    await frame.getByRole('button', { name: 'Operations', exact: true }).click()
+    await expect(frame.locator('.executor > pre')).toContainText('"activeFps": 60')
+    await frame.getByRole('button', { name: 'Add to batch' }).click()
+    await frame.getByRole('combobox', { name: 'Category', exact: true }).selectOption('transitions')
+    await frame.getByRole('searchbox').fill('Set Current Scene Transition Duration')
+    await frame
       .getByLabel('Operation', { exact: true })
       .selectOption('SetCurrentSceneTransitionDuration')
-    await page.getByRole('spinbutton', { name: /transition Duration/i }).fill('450')
-    await page.getByRole('button', { name: 'Add to batch' }).click()
-    await page.getByRole('button', { name: 'Run batch' }).click()
-    await expect(page.locator('pre').first()).toContainText('"activeFps": 60')
-    expect(fixture.transitions).toEqual([450])
+    const transitionDuration = frame.getByRole('spinbutton', { name: /transition Duration/i })
+    await transitionDuration.fill('420')
+    await page.keyboard.down('Enter')
+    try {
+      await expect.poll(() => fixture.transitions).toEqual([333, 300, 420])
+      await expect(frame.getByRole('button', { name: 'Run', exact: true })).toBeEnabled()
+      await page.keyboard.down('Enter')
+    } finally {
+      await page.keyboard.up('Enter')
+    }
+    await transitionDuration.fill('450')
+    await frame.getByRole('button', { name: 'Add to batch' }).click()
+    await frame.getByRole('button', { name: 'Run batch' }).click()
+    await expect(frame.locator('pre').first()).toContainText('"activeFps": 60')
+    expect(fixture.transitions).toEqual([333, 300, 420, 450])
     const cli = (args: string[]) =>
       exec(process.execPath, ['scripts/desk.mjs', 'obs', ...args], {
         env: { ...process.env, NEXT_DESK_PORT: port },
@@ -426,9 +467,9 @@ test('OBS panel and CLI use the same host session and permission policy', async 
 
     // Polling the local cache still observes life-cycle changes. While OBS is
     // paused, neither the panel nor the CLI sends another OBS request.
-    await page.getByRole('button', { name: 'Scenes', exact: true }).click()
+    await frame.getByRole('button', { name: 'Scenes', exact: true }).click()
     fixture.event('CurrentSceneCollectionChanging', { sceneCollectionName: 'Synthetic collection' })
-    await expect(page.getByRole('status')).toHaveText('Changing scene collection')
+    await expect(frame.getByRole('status')).toHaveText('Changing scene collection')
     await expect(program).toBeDisabled()
     const pausedCount = fixture.operations.length
     await expect(cli(['call', 'GetStats'])).rejects.toMatchObject({ code: 1 })
@@ -449,6 +490,8 @@ test('OBS panel and CLI use the same host session and permission policy', async 
     expect(compilers).toEqual([])
     await page.getByRole('button', { name: 'Back', exact: true }).press('Enter')
     await expect(obs).toBeFocused()
+    expect(unexpected).toEqual([])
+    expect(compilers).toEqual([])
   } finally {
     await fixture.stop()
     dispatch.kill()

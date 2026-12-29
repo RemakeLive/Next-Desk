@@ -58,7 +58,9 @@ export type Desk = {
   lan: boolean
   devices: number
   native: boolean
-  obsEnabled?: boolean
+  panelShortcuts?: string[]
+  unavailablePanels?: string[]
+  pluginGrantVersion?: number
 }
 export const keys = '1234QWERASDF'
 export const capacity = 32

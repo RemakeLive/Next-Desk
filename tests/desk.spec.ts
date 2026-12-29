@@ -100,19 +100,21 @@ test('the pairing dialog renders a QR code and removes it on revocation', async 
 
 test('the LAN shortcut separates a new QR code from an existing phone grant', async ({ page }) => {
   const invites: string[][] = []
-  let devices = [{ id: 'phone-01', scopes: ['audio'] }]
+  let devices = [{ id: 'phone-01', version: 3, grants: { obs: ['audio'] } }]
   await page.setViewportSize({ width: 320, height: 568 })
   await page.addInitScript(() => localStorage.setItem('language', 'en'))
   const network = { active: ['192.0.2.1:5178'], interfaces: ['192.0.2.1'], port: 5178 }
   await page.route('**/api/desk', async (route) => {
     const desk = await (await route.fetch()).json()
-    await route.fulfill({ json: { ...desk, lan: true, obsEnabled: true, devices: devices.length } })
+    await route.fulfill({
+      json: { ...desk, lan: true, panelShortcuts: ['obs'], devices: devices.length },
+    })
   })
   await page.route('**/api/lan', (route) =>
     route.fulfill({ json: { ...network, devices: devices.length } }),
   )
   await page.route('**/api/invite', (route) => {
-    invites.push(route.request().postDataJSON().obsScopes)
+    invites.push(route.request().postDataJSON().grants.obs)
     return route.fulfill({
       json: {
         urls: ['http://192.0.2.1:5178/#pair=fixture-' + invites.length],
@@ -120,11 +122,12 @@ test('the LAN shortcut separates a new QR code from an existing phone grant', as
       },
     })
   })
-  await page.route('**/api/obs-devices', (route) => {
+  await page.route('**/api/devices', (route) => {
     if (route.request().method() === 'POST') {
-      const { id, scopes, revoke } = route.request().postDataJSON()
-      devices = revoke ? [] : [{ id, scopes }]
-      return route.fulfill({ json: { ok: true } })
+      const { id, grants, version, revoke } = route.request().postDataJSON()
+      expect(version).toBe(devices[0].version)
+      devices = revoke ? [] : [{ id, grants, version: version + 1 }]
+      return route.fulfill({ json: { ok: true, version: version + 1 } })
     }
     return route.fulfill({ json: { devices } })
   })
@@ -147,10 +150,64 @@ test('the LAN shortcut separates a new QR code from an existing phone grant', as
   await dialog.getByRole('checkbox', { name: 'Control recording' }).check()
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(dialog).toContainText('Permissions saved.')
-  expect(devices).toEqual([{ id: 'phone-01', scopes: ['audio', 'record'] }])
+  expect(devices).toEqual([{ id: 'phone-01', version: 4, grants: { obs: ['audio', 'record'] } }])
   await dialog.getByRole('button', { name: 'Revoke access', exact: true }).click()
   await expect.poll(() => devices).toEqual([])
   expect(invites).toHaveLength(2)
+})
+
+test('changing plugins in a second tab drops stale phone permission drafts', async ({
+  page,
+  context,
+}) => {
+  const dialog = page.getByRole('dialog')
+  await page.addInitScript(() => localStorage.setItem('language', 'en'))
+  await page.route('**/api/desk', async (route) => {
+    const desk = await (await route.fetch()).json()
+    await route.fulfill({ json: { ...desk, lan: true, devices: 1 } })
+  })
+  await page.route('**/api/lan', (route) =>
+    route.fulfill({
+      json: { active: ['192.0.2.1:5178'], interfaces: ['192.0.2.1'], port: 5178, devices: 1 },
+    }),
+  )
+  const invites: unknown[] = []
+  await page.route('**/api/invite', (route) => {
+    const { grants, catalogVersion } = route.request().postDataJSON()
+    expect(catalogVersion).toBeTruthy()
+    invites.push(grants)
+    return route.fulfill({ json: { urls: [], expires: Date.now() + 60000 } })
+  })
+  const open = async () => {
+    await page.getByRole('button', { name: 'LAN', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Pair phone' }).click()
+    await expect(dialog.getByRole('button', { name: 'Generate another code' })).toBeEnabled()
+  }
+  await page.goto('/')
+  await open()
+  const stream = dialog.getByRole('checkbox', { name: 'Control public streaming' })
+  await stream.check()
+  const manager = await context.newPage()
+  await manager.goto('/')
+  await manager.getByRole('button', { name: 'Settings', exact: true }).click()
+  await manager.getByRole('tab', { name: 'Plugins', exact: true }).click()
+  const toggle = manager.getByRole('switch', { name: /OBS Studio/ })
+  await expect(toggle).toBeChecked()
+  await toggle.click()
+  try {
+    await expect(toggle).not.toBeChecked()
+    await expect(dialog).toHaveCount(0)
+    await open()
+    await expect(stream).toHaveCount(0)
+  } finally {
+    if (!(await toggle.isChecked())) await toggle.click()
+    await expect(toggle).toBeChecked()
+    await manager.close()
+  }
+  await expect(dialog).toHaveCount(0)
+  await open()
+  await expect(stream).not.toBeChecked()
+  expect(invites).toEqual([{ obs: [] }, {}, { obs: [] }])
 })
 
 test('the panel uses the viewport in both orientations without scrolling', async ({
@@ -189,6 +246,11 @@ test('the panel uses the viewport in both orientations without scrolling', async
 test('a lazy WASM plugin renders a queue in isolation and routes only its commands', async ({
   page,
 }, info) => {
+  let grantVersion = 0
+  await page.route('**/api/desk', async (route) => {
+    const desk = await (await route.fetch()).json()
+    await route.fulfill({ json: { ...desk, pluginGrantVersion: grantVersion } })
+  })
   const errors: string[] = [],
     wasm: string[] = [],
     calls: unknown[] = []
@@ -247,6 +309,13 @@ test('a lazy WASM plugin renders a queue in isolation and routes only its comman
   await frame.getByRole('button', { name: 'Canción', exact: true }).click()
   await frame.getByRole('textbox', { name: 'Canción, artista o álbum' }).fill('Horizonte')
   await expect(frame.getByText('Prueba B')).toBeVisible()
+  // A permission change in another plugin must not throw away a Sonora search.
+  grantVersion++
+  await page.waitForResponse((response) => response.url().endsWith('/api/desk'))
+  await expect(frame.getByRole('textbox', { name: 'Canción, artista o álbum' })).toHaveValue(
+    'Horizonte',
+  )
+
   await page.screenshot({ path: info.outputPath('search.png') })
   await frame.getByRole('button', { name: 'Añadir a la cola · Horizonte · Prueba B' }).click()
   await expect(frame.getByRole('status')).toContainText('Añadido a la cola')
@@ -977,7 +1046,8 @@ test('mobile editor and search fit narrow screens, keyboard height and long page
   await expect(dialog.getByRole('option', { name: 'OBS Studio' })).toBeVisible()
   await page.screenshot({ path: info.outputPath('mobile-plugins.png') })
   await dialog.getByRole('option', { name: 'OBS Studio' }).click()
-  await expect(dialog.getByRole('option')).toHaveCount(14)
+  await expect(dialog.getByRole('option')).toHaveCount(15)
+  await expect(dialog.getByRole('option', { name: /OBS Studio · Abrir controles/ })).toBeVisible()
   await dialog.getByRole('button', { name: 'Volver a plugins' }).click()
   await dialog.getByRole('tab', { name: 'Todas' }).click()
   await dialog.getByRole('combobox').fill('micrfono')
@@ -1173,6 +1243,178 @@ test('folder editor keeps the current page, collapses the app combo and reuses r
   ])
   expect(board.pages[0].pads[0].config.app).toBe('paint.desktop')
   expect(errors).toEqual([])
+})
+
+test('an authorized panel shortcut preserves legacy keys, restores focus and honors revocation', async ({
+  page,
+  request,
+}) => {
+  const headers = { 'X-Next-Desk': '1' }
+  const { board, revision } = await (await request.get('/api/desk', { headers })).json()
+  board.pads.push({
+    id: 'old-scene',
+    action: 'obs.scene',
+    label: 'Studio',
+    config: { sceneName: 'Test scene' },
+    value: '',
+    color: '#96edc9',
+  })
+  const saved = await (
+    await request.put('/api/desk', { headers, data: { board, revision } })
+  ).json()
+  expect(saved.revision).toBeGreaterThan(revision)
+  let grant = 1
+  const calls: unknown[] = []
+  await page.addInitScript(() => {
+    if (window === top) localStorage.setItem('language', 'en')
+  })
+  await page.setViewportSize({ width: 320, height: 568 })
+  // Simulate grants and an offline inventory. Use the real catalog and sandboxed panel.
+  await page.route('**/api/desk', async (route) => {
+    const desk = await (await route.fetch()).json()
+    await route.fulfill({
+      json: {
+        ...desk,
+        host: false,
+        panelShortcuts: grant ? ['obs', 'obs', 'counter', 'missing'] : [],
+        unavailablePanels: grant ? [] : ['obs'],
+        pluginGrantVersion: grant,
+      },
+    })
+  })
+  await page.route('**/api/plugin', (route) => {
+    calls.push(route.request().postDataJSON())
+    return route.fulfill({
+      json: {
+        configured: false,
+        connected: false,
+        operations: [],
+        events: [],
+        imageFormats: [],
+      },
+    })
+  })
+  const shortcut = page.getByRole('button', { name: 'OBS Studio', exact: true })
+  const notice = page.frameLocator('iframe').getByText(/NEXT_DESK_OBS_PORT/)
+  await page.goto('/')
+  await expect(page.locator('#tile-old-scene')).toBeVisible()
+  await expect(page.locator('.panel-shortcut')).toHaveCount(1)
+  await shortcut.press('Enter')
+  await expect(page).toHaveURL(/#screen=%40panel%3Aobs$/)
+  await expect(notice).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Back' })).toBeFocused()
+  expect(calls).toEqual([
+    expect.objectContaining({
+      id: '@panel:obs',
+      plugin: 'obs',
+      command: 'obs.control',
+      args: { op: 'inventory' },
+    }),
+  ])
+  await page.reload()
+  await expect(notice).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(shortcut).toBeFocused()
+  await shortcut.click()
+  await expect(notice).toBeVisible()
+  const frame = page.locator('iframe')
+  await frame.evaluate((el) => el.setAttribute('data-before-grant', 'true'))
+  grant++
+  await page.waitForResponse((response) => response.url().endsWith('/api/desk'))
+  await expect(frame).toHaveAttribute('data-before-grant', 'true')
+  await expect(notice).toBeVisible()
+  grant = 0
+  await expect(frame).toHaveCount(0)
+  await expect(shortcut).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeFocused()
+  await page.goto('/#screen=%40panel%3Aobs')
+  await expect(page.locator('#tile-old-scene')).toBeVisible()
+  await expect(page).not.toHaveURL(/screen=/)
+  await expect(frame).toHaveCount(0)
+  const after = await (await request.get('/api/desk', { headers })).json()
+  expect(after.revision).toBe(saved.revision)
+  expect(after.board).toEqual(saved.board)
+})
+
+test('a saved OBS screen follows page buttons, the root pager and browser history', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    if (window === top) localStorage.setItem('language', 'en')
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  let granted = true
+  await page.route('**/api/desk', async (route) => {
+    const desk = await (await route.fetch()).json()
+    await route.fulfill({
+      json: {
+        ...desk,
+        host: granted,
+        panelShortcuts: granted ? ['obs'] : [],
+        unavailablePanels: granted ? [] : ['obs'],
+      },
+    })
+  })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const dialog = page.getByRole('dialog')
+  await page.goto('/')
+  await expect(button('OBS Studio')).toBeVisible()
+  await button('Edit board').click()
+  await button('Page').click()
+  await page.getByLabel('Board name').fill('Production')
+  await button('New folder').click()
+  await button('Screen').click()
+  await dialog.getByRole('radio', { name: 'OBS Studio · Open controls' }).check()
+  await dialog.getByRole('textbox').fill('Live controls')
+  await button('Add screen').click()
+  await page.getByRole('combobox', { name: 'Switch page' }).selectOption('home')
+  await button('Add button').click()
+  await dialog.getByRole('combobox').fill('open folder')
+  await dialog.getByRole('option', { name: /Open folder or page/ }).click()
+  await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Go to production')
+  await dialog.getByLabel('Destination page').selectOption({ label: 'Production' })
+  await button('Apply').click()
+  await button('Save').click()
+  await expect(button('Go to production')).toBeVisible()
+  await expect(page.locator('.panel-shortcut')).toHaveCount(0)
+  await button('Go to production').click()
+  await expect(page.locator('.pager-title')).toHaveText('Production')
+  await expect(button('Live controls')).toBeVisible()
+  expect((await button('Live controls').boundingBox())!.height).toBeLessThan(300)
+  await page.keyboard.press('1')
+  await expect(page).toHaveURL(/#folder=[a-z0-9-]+&screen=[a-z0-9-]+$/)
+  const deepLink = page.url()
+  await expect(page.frameLocator('iframe').getByText(/NEXT_DESK_OBS_PORT/)).toBeVisible()
+  await page.reload()
+  await expect(page.frameLocator('iframe').getByText(/NEXT_DESK_OBS_PORT/)).toBeVisible()
+  await button('Back').click()
+  await expect(button('Live controls')).toBeFocused()
+  await button('Previous page').click()
+  await expect(button('Go to production')).toBeVisible()
+  // The regular picker can also save an independently named key on the home page.
+  await button('Edit board').click()
+  await button('Add button').click()
+  await dialog.getByRole('combobox').fill('@obs "Open controls"')
+  await dialog.getByRole('option', { name: /OBS Studio · Open controls/ }).click()
+  await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Control room')
+  await button('Apply').click()
+  await button('Save').click()
+  await expect(button('Control room')).toBeVisible()
+  await page.reload()
+  await button('Control room').click()
+  await expect(page).toHaveURL(/#screen=[a-z0-9-]+$/)
+  await button('Back').click()
+  await expect(button('Control room')).toBeFocused()
+  await button('Next page').click()
+  await button('Live controls').click()
+  await expect(page).toHaveURL(deepLink)
+  granted = false
+  await expect(button('Live controls')).toBeDisabled()
+  await page.keyboard.press('1')
+  await expect(page.locator('iframe')).toHaveCount(0)
+  await page.goto(deepLink)
+  await expect(button('Live controls')).toBeDisabled()
+  await expect(page).not.toHaveURL(/screen=/)
 })
 
 test('root pager separates folders and handles keyboard, mouse, history and editing', async ({

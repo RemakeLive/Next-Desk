@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('a paired phone drops cached OBS data when read is revoked but audio remains', async ({
+test('an open plugin refreshes grant changes and drops cached data when read is revoked', async ({
   page,
 }) => {
   const scene = 'Private synthetic scene'
@@ -18,30 +18,37 @@ test('a paired phone drops cached OBS data when read is revoked but audio remain
     transitioning: false,
     capabilitiesStale: false,
     collectionEpoch: 0,
+    grantRevision: 1,
   }
   let read = true
   let denied = false
   let refreshedAfterDenial = false
-  await page.addInitScript(() => localStorage.setItem('language', 'en'))
-  await page.route('**/api/desk', (route) =>
-    route.fulfill({
+  let record = false
+  await page.addInitScript(() => {
+    if (window === top) localStorage.setItem('language', 'en')
+  })
+  await page.route('**/api/desk', async (route) => {
+    const snapshot = await (await route.fetch()).json()
+    await route.fulfill({
       json: {
+        ...snapshot,
         board: { title: 'Paired', columns: 4, pads: [], pages: [] },
-        catalogVersion: 'fixture',
-        revision: 1,
         host: false,
         lan: true,
         devices: 1,
-        values: {},
-        obsEnabled: true,
+        panelShortcuts: ['obs'],
+        unavailablePanels: [],
+        pluginGrantVersion: state.grantRevision,
       },
-    }),
-  )
-  await page.route('**/api/catalog', (route) =>
-    route.fulfill({ json: { plugins: [], version: 'fixture' } }),
-  )
-  await page.route('**/api/obs', (route) => {
-    const body = route.request().postDataJSON()
+    })
+  })
+  await page.route('**/api/plugin', (route) => {
+    const { plugin, command, id, args: body } = route.request().postDataJSON()
+    expect({ plugin, command, id }).toEqual({
+      plugin: 'obs',
+      command: 'obs.control',
+      id: '@panel:obs',
+    })
     if (body.op === 'inventory') {
       if (denied) refreshedAfterDenial = true
       return route.fulfill({
@@ -52,16 +59,18 @@ test('a paired phone drops cached OBS data when read is revoked but audio remain
           webSocketVersion: '5.8',
           imageFormats: [],
           cursor: read ? 0 : 2,
-          operations: [...Object.keys(readData), 'SetInputMute'].map((name) => {
+          operations: [...Object.keys(readData), 'SetInputMute', 'StartRecord'].map((name) => {
             const audio = name === 'SetInputMute'
+            const recording = name === 'StartRecord'
+            const permitted = recording ? record : audio || read
             return {
               name,
-              category: audio ? 'inputs' : 'scenes',
-              scope: audio ? 'audio' : 'read',
+              category: recording ? 'record' : audio ? 'inputs' : 'scenes',
+              scope: recording ? 'record' : audio ? 'audio' : 'read',
               since: '5.0',
               input: [],
-              permitted: audio || read,
-              available: audio || read,
+              permitted,
+              available: permitted,
             }
           }),
           events: [
@@ -103,18 +112,35 @@ test('a paired phone drops cached OBS data when read is revoked but audio remain
   })
 
   await page.goto('/')
-  const button = (name: string) => page.getByRole('button', { name, exact: true })
-  await button('OBS Studio').click()
-  await expect(page.getByRole('meter', { name: input })).toHaveCount(1)
-  await expect(page.getByText(source, { exact: true })).toBeVisible()
+  const frame = page.frameLocator('iframe[title="obs"]')
+  await page.getByRole('button', { name: 'OBS Studio', exact: true }).click()
+  const button = (name: string) => frame.getByRole('button', { name, exact: true })
+  await expect(frame.getByRole('meter', { name: input })).toHaveCount(1)
+  await expect(frame.getByText(source, { exact: true })).toBeVisible()
   await button('Operations').click()
-  await expect(page.locator('.executor details pre')).toContainText(scene)
+  await expect(frame.locator('.executor details pre')).toContainText(scene)
+  // No request fails, no page reloads and read remains granted throughout both changes.
+  await button('Outputs').click()
+  const start = frame
+    .getByRole('group', { name: 'Recording' })
+    .getByRole('button', { name: 'Start' })
+  await expect(start).toBeDisabled()
+  record = true
+  state.grantRevision++
+  await expect(start).toBeEnabled()
+  await page.waitForResponse((r) => r.url().endsWith('/api/desk'))
+  await expect(start).toBeEnabled()
+  record = false
+  state.grantRevision++
+  await expect(start).toBeDisabled()
   await button('Scenes').click()
+  await expect(frame.getByText(source, { exact: true })).toBeVisible()
 
   // Keep the OBS panel mounted. The owner removes only the read scope.
   read = false
+  state.grantRevision++
   await expect.poll(() => refreshedAfterDenial, { timeout: 9000 }).toBe(true)
-  const main = page.getByRole('main')
+  const main = frame.getByRole('main')
   await expect(main.getByRole('meter')).toHaveCount(0)
   await expect(main).not.toContainText(source)
   await expect(main).not.toContainText(scene)

@@ -196,17 +196,6 @@ fn check(access: &Access, call: Call) -> Result<Checked, Error> {
     Ok(Checked { request, args })
 }
 
-pub fn check_legacy(access: &Access, body: &Value) -> Result<(), Error> {
-    check(access, legacy(body)).map(|_| ())
-}
-
-fn legacy(body: &Value) -> Call {
-    Call {
-        operation: body["requestType"].as_str().unwrap_or_default().into(),
-        args: body["requestData"].clone(),
-    }
-}
-
 pub fn allowed(rpc: &Value) -> bool {
     matches!(
         rpc.as_str(),
@@ -346,6 +335,7 @@ type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 pub struct Client {
     jobs: Option<mpsc::Sender<Job>>,
     state: Arc<Mutex<State>>,
+    shutdown: watch::Sender<bool>,
 }
 
 struct Job {
@@ -359,6 +349,16 @@ enum JobType {
 }
 
 impl Client {
+    // Cancel pending work (including the owner and CLI) and close the socket.
+    // A re-enabled plugin starts with a fresh client, queue and event history.
+    pub fn disable(&self) {
+        self.shutdown.send_replace(true);
+    }
+
+    pub fn active(&self) -> bool {
+        !*self.shutdown.borrow()
+    }
+
     pub fn configured(&self) -> bool {
         self.jobs.is_some()
     }
@@ -371,24 +371,34 @@ impl Client {
         Self::new(port, std::env::var("NEXT_DESK_OBS_PASSWORD").ok())
     }
 
-    fn new(port: Option<u16>, password: Option<String>) -> Self {
+    pub(crate) fn new(port: Option<u16>, password: Option<String>) -> Self {
         let state = Arc::new(Mutex::new(State::default()));
+        let (shutdown, mut disabled) = watch::channel(false);
         let jobs = port.map(|port| {
             let (tx, rx) = mpsc::channel(8);
-            tokio::spawn(
-                Worker {
-                    port,
-                    password,
-                    socket: None,
-                    state: state.clone(),
-                    sequence: 0,
-                    last_screenshot: None,
+            let worker = Worker {
+                port,
+                password,
+                socket: None,
+                state: state.clone(),
+                disabled: disabled.clone(),
+                sequence: 0,
+                last_screenshot: None,
+            };
+            tokio::spawn(async move {
+                tokio::select! {
+                    biased;
+                    _ = disabled.changed() => {},
+                    _ = worker.run(rx) => {},
                 }
-                .run(rx),
-            );
+            });
             tx
         });
-        Self { jobs, state }
+        Self {
+            jobs,
+            state,
+            shutdown,
+        }
     }
 
     async fn submit(&self, access: Access, command: JobType) -> Result<Value, Error> {
@@ -417,22 +427,11 @@ impl Client {
         }
     }
 
-    pub async fn legacy(&self, access: Access, body: &Value) -> Result<Value, Error> {
-        self.command(
-            access,
-            Command::Call {
-                operation: legacy(body).operation,
-                args: body["requestData"].clone(),
-            },
-        )
-        .await
-    }
-
     pub async fn command(&self, access: Access, command: Command) -> Result<Value, Error> {
-        if !access.active() {
+        if !self.active() || !access.active() {
             return Err(Error::Restricted);
         }
-        match command {
+        let result = match command {
             Command::Inventory => {
                 let has_scope = INVENTORY.scopes.iter().any(|scope| access.permits(scope));
                 let failure = if self.jobs.is_some() && has_scope {
@@ -480,6 +479,11 @@ impl Client {
                 self.submit(access, JobType::Calls(calls, true, self.dispatch_epoch()?))
                     .await
             }
+        };
+        if self.active() {
+            result
+        } else {
+            Err(Error::Restricted)
         }
     }
 }
@@ -489,11 +493,19 @@ struct Worker {
     password: Option<String>,
     socket: Option<Socket>,
     state: Arc<Mutex<State>>,
+    disabled: watch::Receiver<bool>,
     sequence: u64,
     last_screenshot: Option<Instant>,
 }
 
 impl Worker {
+    fn check_access(&self, access: &Access) -> Result<(), Error> {
+        if *self.disabled.borrow() || !access.active() {
+            return Err(Error::Restricted);
+        }
+        Ok(())
+    }
+
     fn disconnect(&mut self) {
         self.socket = None;
         self.state.lock().unwrap().clear();
@@ -518,7 +530,7 @@ impl Worker {
                 jobs.recv().await
             };
             let Some(mut job) = job else { break };
-            if job.reply.is_closed() || !job.access.active() {
+            if job.reply.is_closed() || self.check_access(&job.access).is_err() {
                 let _ = job.reply.send(Err(Error::Restricted));
                 continue;
             }
@@ -553,6 +565,7 @@ impl Worker {
         self.check_collection()?;
         let capabilities_stale = self.state.lock().unwrap().requests.is_empty();
         if capabilities_stale {
+            self.check_access(&access)?;
             tokio::time::timeout(DEADLINE, self.refresh_capabilities())
                 .await
                 .map_err(|_| Error::Offline)??;
@@ -616,6 +629,8 @@ impl Worker {
             one["requestId"] = json!(id);
             (6, 7, one)
         };
+        // A large batch may have been prepared in the same poll as revocation.
+        self.check_access(&access)?;
         let socket = self.socket.as_mut().expect("connected session");
         let response = tokio::time::timeout(DEADLINE, async {
             send(socket, send_op, data).await?;
@@ -628,9 +643,7 @@ impl Worker {
         let response = response
             .unwrap_or(Err(Error::Offline))
             .map_err(|error| if mutating { Error::Uncertain } else { error })?;
-        if !access.active() {
-            return Err(Error::Restricted);
-        }
+        self.check_access(&access)?;
         if batch {
             let rows = response["results"]
                 .as_array()

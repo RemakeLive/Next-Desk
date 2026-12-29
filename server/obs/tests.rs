@@ -228,6 +228,20 @@ fn prevents_unbounded_arguments_unsafe_outputs_and_invalid_adapters() {
 
 type Fake = WebSocketStream<TcpStream>;
 
+#[test]
+fn pairing_offers_only_the_scope_ids_enforced_by_the_host() {
+    let manifest: Value =
+        serde_json::from_str(include_str!("../../plugins/obs/manifest.json")).unwrap();
+    let scopes = manifest["deviceScopes"].as_array().unwrap();
+    let ids: Vec<_> = scopes.iter().map(|s| s["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, INVENTORY.scopes);
+    assert!(
+        scopes
+            .iter()
+            .any(|s| s["id"] == "stream" && s["dangerous"] == true)
+    );
+}
+
 async fn push(socket: &mut Fake, op: u8, data: Value) {
     socket
         .send(Message::text(json!({"op":op,"d":data}).to_string()))
@@ -501,6 +515,15 @@ async fn revoked_grant_cannot_dispatch_and_batch_is_checked_up_front() {
 
 #[tokio::test]
 async fn revocation_cancels_inflight_reply_and_skips_queued_write() {
+    cancel_pending_writes(false).await;
+}
+
+#[tokio::test]
+async fn disabling_the_plugin_cancels_owner_and_queued_writes() {
+    cancel_pending_writes(true).await;
+}
+
+async fn cancel_pending_writes(disable_plugin: bool) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let (observed, write_started) = oneshot::channel();
@@ -518,10 +541,14 @@ async fn revocation_cancels_inflight_reply_and_skips_queued_write() {
         );
     });
     let (revoke, grant) = watch::channel(false);
-    let access = Access::Paired {
-        scopes: Arc::from(["scenes".into()]),
-        expires: Instant::now() + DEADLINE,
-        revoked: grant,
+    let access = if disable_plugin {
+        Access::Owner
+    } else {
+        Access::Paired {
+            scopes: Arc::from(["scenes".into()]),
+            expires: Instant::now() + DEADLINE,
+            revoked: grant,
+        }
     };
     let client = Arc::new(Client::new(Some(port), Some("example".into())));
     let send = |client: Arc<Client>, access, name| {
@@ -539,8 +566,13 @@ async fn revocation_cancels_inflight_reply_and_skips_queued_write() {
     };
     let active = send(client.clone(), access.clone(), "First");
     write_started.await.unwrap();
-    let queued = send(client, access, "Must not dispatch");
-    revoke.send(true).unwrap();
+    let queued = send(client.clone(), access, "Must not dispatch");
+    tokio::task::yield_now().await;
+    if disable_plugin {
+        client.disable();
+    } else {
+        revoke.send(true).unwrap();
+    }
     assert!(matches!(active.await.unwrap(), Err(Error::Restricted)));
     assert!(matches!(queued.await.unwrap(), Err(Error::Restricted)));
     fixture.await.unwrap();

@@ -125,15 +125,16 @@ svg {
   border-radius: 5px;
   border: 1px solid #ffffff20;
 }
-.desk-control.obs-entry {
+.desk-control.panel-shortcut {
   margin-left: 4px;
   padding: 0 12px;
+  max-width: min(24ch, 36vw);
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 10%, var(--background));
   border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--background));
 }
-.desk-control.obs-entry:hover,
-.desk-control.obs-entry:focus-visible {
+.desk-control.panel-shortcut:hover,
+.desk-control.panel-shortcut:focus-visible {
   background: color-mix(in srgb, var(--accent) 20%, var(--background));
   color: var(--accent);
 }
@@ -152,10 +153,7 @@ svg {
   }
 }
 @media (max-width: 420px) {
-  .studio-name {
-    display: none;
-  }
-  .desk-control.obs-entry {
+  .desk-control.panel-shortcut {
     padding: 0 8px;
   }
 }
@@ -305,6 +303,11 @@ svg {
   overflow: auto;
   padding: 2px;
   scrollbar-width: thin;
+}
+/* A new page with a single screen key should keep the usual deck proportions. */
+.pads:not(:has(> :nth-child(5))) {
+  grid-auto-rows: minmax(var(--min), min(100%, 31dvh, 370px));
+  align-content: start;
 }
 /* A horizontal fling must not consume the first tap on the new page. */
 .pads.swiping {

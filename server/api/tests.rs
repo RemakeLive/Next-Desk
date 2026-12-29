@@ -52,7 +52,8 @@ async fn pairing_permissions_and_revocation() {
     let (status, board) = call(LAN, "GET", "desk", Value::Null, token).await;
     assert_eq!(status, 200);
     assert_eq!(board["host"], false);
-    assert_eq!(board["obsEnabled"], false);
+    assert_eq!(board["panelShortcuts"], json!([]));
+    assert_eq!(board["unavailablePanels"], json!(["obs"]));
     assert_eq!(
         call(LAN, "POST", "obs", json!({"op":"events"}), token)
             .await
@@ -78,7 +79,7 @@ async fn pairing_permissions_and_revocation() {
         403
     );
     assert_eq!(call(LAN, "PUT", "desk", json!({}), token).await.0, 403);
-    for route in ["apps", "mixer", "manage"] {
+    for route in ["apps", "mixer", "manage", "devices"] {
         assert_eq!(call(LAN, "GET", route, Value::Null, token).await.0, 403);
     }
     assert_eq!(call(LAN, "POST", "manage", json!({}), token).await.0, 403);
@@ -448,6 +449,7 @@ async fn icons_are_host_registered_and_persist_only_with_referencing_buttons() {
 async fn obs_permissions_require_explicit_grant_and_owner_manages_device() {
     let dir = tempfile::tempdir().unwrap();
     let shared = Desk::load(dir.path().join("desk.json"), vec![LAN.parse().unwrap()]).unwrap();
+    shared.lock().await.obs = Arc::new(obs::Client::new(None, None));
     let call = |addr, method, route, body, token| send(&shared, addr, method, route, body, token);
     assert_eq!(
         call(LOCAL, "POST", "invite", json!({"obsScopes":["owner"]}), "")
@@ -536,6 +538,37 @@ async fn obs_permissions_require_explicit_grant_and_owner_manages_device() {
     let (_, registry) = call(LOCAL, "GET", "obs-devices", Value::Null, "").await;
     let id = registry["devices"][0]["id"].as_str().unwrap();
     assert_ne!(id, bearer);
+    for (version, scopes) in [json!(["read"]), json!(["read", "audio"]), json!(["read"])]
+        .into_iter()
+        .enumerate()
+    {
+        assert_eq!(
+            call(
+                LOCAL,
+                "POST",
+                "obs-devices",
+                json!({"id":id,"scopes":scopes}),
+                ""
+            )
+            .await
+            .0,
+            200
+        );
+        let (_, snapshot) = call(LAN, "GET", "desk", Value::Null, bearer).await;
+        assert_eq!(snapshot["pluginGrantVersion"], version);
+        assert_eq!(snapshot["revision"], 0);
+        let (_, events) = call(LAN, "POST", "obs", json!({"op":"events"}), bearer).await;
+        assert_eq!(events["grantRevision"], version);
+        let (_, inventory) = call(LAN, "POST", "obs", json!({"op":"inventory"}), bearer).await;
+        assert_eq!(inventory["grantRevision"], version);
+        let audio = inventory["operations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["name"] == "SetInputMute")
+            .unwrap();
+        assert_eq!(audio["permitted"], version == 1);
+    }
     let old_grant = shared.lock().await.obs_access(false, Some(bearer)).unwrap();
     assert_eq!(
         call(
@@ -558,6 +591,7 @@ async fn obs_permissions_require_explicit_grant_and_owner_manages_device() {
     );
     let (_, desk) = call(LAN, "GET", "desk", Value::Null, bearer).await;
     assert_eq!(desk["host"], false);
+    assert_eq!(desk["pluginGrantVersion"], 3);
     assert_eq!(
         call(
             LOCAL,
@@ -575,5 +609,253 @@ async fn obs_permissions_require_explicit_grant_and_owner_manages_device() {
             .await
             .0,
         401
+    );
+}
+
+#[tokio::test]
+async fn stale_grant_edits_and_invitations_cannot_restore_permissions() {
+    let dir = tempfile::tempdir().unwrap();
+    let shared = Desk::load(dir.path().join("desk.json"), vec![LAN.parse().unwrap()]).unwrap();
+    let host = |route, body| send(&shared, LOCAL, "POST", route, body, "");
+    let devices = || send(&shared, LOCAL, "GET", "devices", Value::Null, "");
+    let catalog = shared.lock().await.catalog_version.clone();
+    let invite = json!({"catalogVersion":catalog,"grants":{"obs":["read","record"]}});
+    let (status, ticket) = host("invite", invite.clone()).await;
+    assert_eq!(status, 200);
+    let code = ticket["urls"][0]
+        .as_str()
+        .unwrap()
+        .rsplit_once('=')
+        .unwrap()
+        .1;
+    let (status, paired) = send(&shared, LAN, "POST", "pair", json!({"code":code}), "").await;
+    assert_eq!(status, 200);
+    let old = devices().await.1["devices"][0].clone();
+    assert_eq!(old["version"], 0);
+    let edit = json!({"id":old["id"],"version":old["version"],"grants":{"obs":["read"]}});
+    let (status, saved) = host("devices", edit).await;
+    assert_eq!(status, 200);
+    assert_eq!(saved["version"], 1);
+    assert_eq!(host("devices", old.clone()).await.0, 409);
+    let unversioned = json!({"id":old["id"],"grants":old["grants"]});
+    assert_eq!(host("devices", unversioned).await.0, 409);
+    let current = devices().await.1["devices"][0].clone();
+    assert_eq!(current["version"], saved["version"]);
+    assert_eq!(current["grants"]["obs"], json!(["read"]));
+    assert_eq!(host("reload", json!({})).await.0, 200);
+    assert_eq!(host("invite", invite).await.0, 409);
+    let revoke = json!({"id":old["id"],"version":old["version"],"revoke":true});
+    assert_eq!(host("devices", revoke).await.0, 200);
+    let token = paired["token"].as_str().unwrap();
+    assert_eq!(
+        send(&shared, LAN, "GET", "desk", Value::Null, token)
+            .await
+            .0,
+        401
+    );
+}
+
+#[tokio::test]
+async fn obs_shortcuts_and_saved_panels_require_a_matching_grant_and_active_plugin() {
+    let dir = tempfile::tempdir().unwrap();
+    let shared = Desk::load(dir.path().join("desk.json"), vec![LAN.parse().unwrap()]).unwrap();
+    let call = |addr, method, route, body, token| send(&shared, addr, method, route, body, token);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let client = Arc::new(obs::Client::new(
+        Some(listener.local_addr().unwrap().port()),
+        None,
+    ));
+    shared.lock().await.obs = client.clone();
+    let read = json!({"obs":["read"]});
+    for invalid in [
+        json!({"obs":["owner"]}),
+        json!({"fake":["read"]}),
+        json!({"obs":true}),
+    ] {
+        assert_eq!(
+            call(LOCAL, "POST", "invite", json!({"grants":invalid}), "")
+                .await
+                .0,
+            400
+        );
+    }
+    let (_, invite) = call(LOCAL, "POST", "invite", json!({"grants":read}), "").await;
+    let code = invite["urls"][0]
+        .as_str()
+        .unwrap()
+        .rsplit_once('=')
+        .unwrap()
+        .1;
+    let (_, paired) = call(LAN, "POST", "pair", json!({"code":code}), "").await;
+    let token = paired["token"].as_str().unwrap();
+    let (_, desk) = call(LAN, "GET", "desk", Value::Null, token).await;
+    assert_eq!(desk["panelShortcuts"], json!(["obs"]));
+    assert_eq!(desk["unavailablePanels"], json!([]));
+    let descriptor = json!({"plugin":"obs"});
+    assert_eq!(
+        call(LAN, "POST", "panel", descriptor.clone(), token)
+            .await
+            .1,
+        json!({"source":"obs","precompiled":true})
+    );
+    assert!(
+        call(LAN, "POST", "panel", json!({"plugin":"sonora"}), token)
+            .await
+            .1["source"]
+            .is_string()
+    );
+    let mut body = json!({"revision":0,"id":"@panel:obs","plugin":"obs","command":"obs.control","args":{"op":"events"}});
+    assert_eq!(
+        call(LAN, "POST", "plugin", body.clone(), token).await.0,
+        200
+    );
+    body["id"] = json!("@panel:sonora");
+    assert_eq!(
+        call(LAN, "POST", "plugin", body.clone(), token).await.0,
+        403
+    );
+    body["id"] = json!("sonora");
+    assert_eq!(
+        call(LAN, "POST", "plugin", body.clone(), token).await.0,
+        400
+    );
+
+    // A persisted page can be opened from the same phone, but is never a grant.
+    let board = json!({"title":"Desk","pads":[{"id":"page","action":"obs","color":"#112233","label":"Controls"}]});
+    let (status, saved) = call(
+        LOCAL,
+        "PUT",
+        "desk",
+        json!({"revision":0,"board":board}),
+        "",
+    )
+    .await;
+    assert_eq!(status, 200);
+    body["revision"] = saved["revision"].clone();
+    body["id"] = json!("page");
+    assert_eq!(
+        call(LAN, "POST", "plugin", body.clone(), token).await.0,
+        200
+    );
+    let mut denied = body.clone();
+    for operation in [
+        "GetStreamServiceSettings",
+        "CallVendorRequest",
+        "StartRecord",
+    ] {
+        denied["args"] = json!({"op":"call","operation":operation});
+        assert_eq!(
+            call(LAN, "POST", "plugin", denied.clone(), token).await.0,
+            403
+        );
+    }
+    let (_, devices) = call(LOCAL, "GET", "devices", Value::Null, "").await;
+    assert_eq!(devices["devices"][0]["grants"], read);
+    let device = &devices["devices"][0]["id"];
+    let grant =
+        |version, scopes: Value| json!({"id":device,"version":version,"grants":{"obs":scopes}});
+    assert_eq!(
+        call(LAN, "POST", "devices", grant(0, json!(["stream"])), token)
+            .await
+            .0,
+        403
+    );
+    assert_eq!(
+        call(LOCAL, "POST", "devices", grant(0, json!(["owner"])), "")
+            .await
+            .0,
+        400
+    );
+    assert_eq!(
+        call(LOCAL, "POST", "devices", grant(0, json!([])), "")
+            .await
+            .0,
+        200
+    );
+    assert_eq!(
+        call(LAN, "POST", "plugin", body.clone(), token).await.0,
+        403
+    );
+    assert_eq!(
+        call(LAN, "POST", "panel", descriptor.clone(), token)
+            .await
+            .0,
+        403
+    );
+    let (_, revoked) = call(LAN, "GET", "desk", Value::Null, token).await;
+    assert_eq!(revoked["panelShortcuts"], json!([]));
+    assert_eq!(revoked["unavailablePanels"], json!(["obs"]));
+
+    // Remove the page before disabling, as required for all saved plugins.
+    let disable = json!({"op":"disable","id":"obs","version":saved["catalogVersion"]});
+    assert_eq!(
+        call(LOCAL, "POST", "manage", disable.clone(), "").await.0,
+        400
+    );
+    assert!(client.active());
+    let empty = json!({"revision":1,"board":{"title":"Desk","pads":[]}});
+    assert_eq!(call(LOCAL, "PUT", "desk", empty, "").await.0, 200);
+    assert_eq!(
+        call(LOCAL, "POST", "devices", grant(1, json!(["read"])), "")
+            .await
+            .0,
+        200
+    );
+    let (_, ticket) = call(LOCAL, "POST", "invite", json!({"grants":read}), "").await;
+    let pending = ticket["urls"][0]
+        .as_str()
+        .unwrap()
+        .rsplit_once('=')
+        .unwrap()
+        .1;
+    let (status, disabled) = call(LOCAL, "POST", "manage", disable, "").await;
+    assert_eq!(status, 200);
+    assert_eq!(disabled["panelShortcuts"], json!([]));
+    assert!(!client.active());
+    assert_eq!(
+        call(LOCAL, "POST", "devices", grant(3, json!(["read"])), "")
+            .await
+            .0,
+        403
+    );
+    body["id"] = json!("@panel:obs");
+    body["revision"] = disabled["revision"].clone();
+    assert_eq!(call(LOCAL, "POST", "plugin", body, "").await.0, 403);
+    assert_eq!(call(LOCAL, "POST", "panel", descriptor, "").await.0, 403);
+    assert_eq!(
+        call(LOCAL, "POST", "obs", json!({"op":"inventory"}), "")
+            .await
+            .0,
+        403
+    );
+    let enable = json!({"op":"enable","id":"obs","version":disabled["catalogVersion"]});
+    assert_eq!(call(LOCAL, "POST", "manage", enable, "").await.0, 200);
+    assert!(shared.lock().await.obs.active());
+    assert!(!client.active());
+    assert_eq!(
+        call(LAN, "POST", "pair", json!({"code":pending}), "")
+            .await
+            .0,
+        403
+    );
+    assert_eq!(
+        call(LAN, "POST", "obs", json!({"op":"events"}), token)
+            .await
+            .0,
+        403
+    );
+    let (_, restored) = call(LAN, "GET", "desk", Value::Null, token).await;
+    assert_eq!(restored["pluginGrantVersion"], 3);
+    assert_eq!(restored["unavailablePanels"], json!(["obs"]));
+    assert_eq!(
+        call(LOCAL, "POST", "obs", json!({"op":"events"}), "")
+            .await
+            .0,
+        200
+    );
+    assert!(
+        tokio::time::timeout(Duration::from_millis(50), listener.accept())
+            .await
+            .is_err()
     );
 }

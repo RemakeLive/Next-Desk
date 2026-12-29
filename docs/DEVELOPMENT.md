@@ -20,7 +20,7 @@ Find the executable with the embedded interface and the plugins directory in `ta
 
 ### Styling the board and OBS controls
 
-During `vite build`, Vize’s native plugin compiles the Vue components. [WindRust](https://github.com/RemakeLive/windrust) runs in Node using its bundled WASM and generates `virtual:windrust.css` from `src/**/*.vue`. The Rust release binary embeds the resulting assets. Opening the board or OBS controls with the default theme downloads no compiler or WASM.
+During `vite build`, Vize’s native plugin compiles the Vue components. [WindRust](https://github.com/RemakeLive/windrust) runs in Node using its bundled WASM and generates `virtual:windrust.css` from `src/**/*.vue`. The same pass runs separately on Vue files imported by each precompiled plugin. A plugin ships as a lazy JavaScript module containing code and CSS for the sandbox. The Rust release binary embeds the resulting assets. Opening the board or OBS controls with the default theme downloads no compiler or WASM.
 
 Write complete Tailwind-compatible utilities in `class` or as quoted literals in `:class`. The extractor can see both branches of a conditional, array entries and quoted object keys. Use CSS variables for values determined at runtime. Avoid constructing class names such as `'gap-' + size`.
 
@@ -33,7 +33,7 @@ Write complete Tailwind-compatible utilities in `class` or as quoted literals in
 </div>
 ```
 
-Local custom themes load WindRust on demand. Opening an installed plugin page compiles its Vue source in a browser worker with Vize and WindRust using code from [Stage Engine](https://github.com/RemakeLive/stage-engine). The [handbook demo](DEMO.md) precompiles its bundled plugin pages.
+Local custom themes load WindRust on demand. Opening a source-only plugin page compiles its Vue source in a browser worker with Vize and WindRust using code from [Stage Engine](https://github.com/RemakeLive/stage-engine). Rebuild with `npm run package` after changing a precompiled panel or its manifest. Keep the packaged plugin directory and executable together. The [handbook demo](DEMO.md) precompiles its bundled plugin pages.
 
 ## Tests
 

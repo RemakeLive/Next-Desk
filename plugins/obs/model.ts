@@ -1,19 +1,3 @@
-import { tr } from '../registry.ts'
-
-export const obsScopes = {
-  read: () => tr('Consultar estado y medidores', 'Read status and meters'),
-  scenes: () => tr('Cambiar escenas y modo estudio', 'Switch scenes and Studio Mode'),
-  items: () => tr('Controlar elementos de escenas', 'Control scene items'),
-  audio: () => tr('Ajustar y monitorizar audio', 'Adjust and monitor audio'),
-  media: () => tr('Controlar reproducción', 'Control media playback'),
-  transitions: () => tr('Operar transiciones', 'Operate transitions'),
-  record: () => tr('Controlar grabación', 'Control recording'),
-  stream: () => tr('Controlar emisión pública', 'Control public streaming'),
-  replay: () => tr('Controlar repeticiones', 'Control replays'),
-  virtualcam: () => tr('Controlar cámara virtual', 'Control virtual camera'),
-}
-
-export const scopeKeys = Object.keys(obsScopes) as Array<keyof typeof obsScopes>
 export type Data = Record<string, unknown>
 export type Field = {
   name: string
@@ -40,6 +24,7 @@ export type Inventory = {
   transitioning: boolean
   capabilitiesStale: boolean
   collectionEpoch: number
+  grantRevision: number
   connectionError?: { error: string }
   cursor: number
   obsVersion: string
@@ -62,6 +47,7 @@ export type Events = {
   transitioning: boolean
   capabilitiesStale: boolean
   collectionEpoch: number
+  grantRevision: number
   cursor: number
   gap: boolean
   meters?: { inputs: Data[] }

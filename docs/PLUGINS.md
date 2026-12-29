@@ -9,7 +9,7 @@ A plugin can register button commands, supply a page that takes over the grid, o
 | [Sonora](../plugins/sonora/) | Player, search, queue and saved searches. | The [protocol 2 adapter](../server/sonora.rs) uses a Unix socket or Windows named pipe. It returns up to 100 upcoming tracks and 40 search results. The server keeps the link and accepts a temporary ID for up to ten minutes to act on the exact result. |
 | [Serein](../plugins/serein/) | Microphone, listening, voice status and host volume. | The [Linux tray](../server/serein.rs) and native audio operations declared in the manifest. |
 | [Monitor](../plugins/monitor/) | CPU history, memory, disk, cumulative traffic and uptime. | An internal read of aggregate metrics that excludes process names and file paths. |
-| [OBS Studio](../plugins/obs/) | Fourteen saved-button actions and a built-in [OBS panel](OBS.md). | The [OBS client](../server/obs.rs) uses a shared local session. Next Desk validates operations and checks the device's OBS permissions on the host. |
+| [OBS Studio](../plugins/obs/) | Fourteen fixed actions and an [OBS screen](OBS.md) with per-device grants. | The [OBS client](../server/obs.rs) uses a shared local session. Next Desk validates operations and checks the device's OBS permissions on the host. |
 
 [Sonora with a simulated queue](https://remakelive.github.io/Next-Desk/demo.html?scene=sonora)
 
@@ -17,7 +17,7 @@ A plugin can register button commands, supply a page that takes over the grid, o
 
 Go to **Settings → Plugins → Install file**. Select a JSON manifest or select `manifest.json` and `Panel.vue` together. You can bundle both in a single `.ndplugin` JSON file containing `manifest` and `panel` (Vue source text). The [Focus example](../examples/focus.ndplugin) defines a minutes field and a screen with a pause control. Its timer lives only while the screen is open.
 
-The installer compiles the component before asking you to confirm. Install only trusted code. Web packages can use `view`, `blank`, `counter`, `clock`, `timer`, the monitor’s metrics and `monitor.read`. For keyboard input, app launches, the mixer, OBS and other native controls, install the manifest in the host directory. The installer never downloads executables.
+The installer compiles the component before asking you to confirm. Install only trusted code. Web packages can use `view`, `blank`, `counter`, `clock`, `timer`, the monitor’s metrics and `monitor.read`. Use the bundled native adapters for keyboard input, app launches, the mixer and OBS. Browser uploads cannot register native handlers, precompiled panels or device permissions. The installer never downloads executables.
 
 The server stores installations and disabled plugins in `board.json.plugins.json` next to the board. Limits are 64 packages, 256 KiB per manifest, 512 KiB per component and 8 MiB total. IDs must be unique. Disabling or removing a plugin checks all saved folders. If the change would leave an action missing, the current catalog stays active. Paired phones cannot change the catalog.
 
@@ -87,13 +87,21 @@ Use `"widget": "search"` for a string with dictation. Set `"voiceSearch": true` 
 
 ## Compilation and permissions
 
-The [compiler](../src/stage/) adapts class extraction, module linking and background work from [Stage Engine](https://github.com/RemakeLive/stage-engine/tree/0e2be5e2668a47eb3e853eac96a07581fc6c4950/src/compiler) under the [MIT license](../src/stage/LICENSE). Vize and WindRust run in a browser worker when you open the first plugin page. Together the two WASM files weigh about 10.3 MB compressed in this build. The browser caches them by URL and keeps compiled components in memory until reload.
+The [compiler](../src/stage/) adapts class extraction, module linking and background work from [Stage Engine](https://github.com/RemakeLive/stage-engine/tree/0e2be5e2668a47eb3e853eac96a07581fc6c4950/src/compiler) under the [MIT license](../src/stage/LICENSE). Vize and WindRust run in a browser worker when you open the first source-only plugin page. Together the two WASM files weigh about 10.3 MB compressed in this build. The browser caches them by URL and keeps compiled components in memory until reload.
 
 The component mounts in an iframe with `sandbox="allow-scripts"` and a content policy that blocks direct network connections. A `MessageChannel` carries commands and results. Credentials stay on the host. Install only trusted local code. Reloading reads local directories without checking third-party signatures.
 
-In edit mode, **New folder → Screen** turns any plugin with `panel: true` into a button that opens its full view. The host and paired phones use the same grid. Saving the Sonora page grants access to the queue, searches and playback. A single command button only executes its saved parameters. All pages share the board’s permissions.
+In edit mode, **New folder → Screen** turns any plugin with `panel: true` into a button that opens its full view. The host and paired phones use the same grid. Saving the Sonora page grants access to the queue, searches and playback. A single command button only executes its saved parameters. The OBS adapter also enforces its own device grants for screen commands and individual buttons.
 
 The Sonora adapter comes from the [TikTools example](https://github.com/RemakeLive/plugins-example-tiktools/tree/96c25a600adcfa89dceb4d8eee11e3a76a494de8/plugins/sonora) under the [MIT license](../plugins/sonora/LICENSE). You can run Next Desk independently of TikTools.
+
+### Bundled native panels
+
+The [OBS manifest](../plugins/obs/manifest.json) uses the same `panel: true` screen key as Sonora. The frame calls `invoke('obs.control', { op: 'inventory' })` through an internal action. Arguments and results are JSON. Rejected commands expose a message and an optional HTTP status. Use ordinary buttons and local validity checks because the sandbox blocks form submission. Escape closes an open native dialog before leaving the screen.
+
+Only host-verified packages can use `precompile` and `deviceScopes`. Vize bundles local Vue components and icons at build time. WindRust includes their utility classes. The host selects an embedded artifact by ID after checking the bundled manifest and entry component. User uploads cannot supply an artifact or access the host session. Pairing renders the verified scope labels outside the frame. The native adapter owns the allowlist, device checks, limits and revocation.
+
+`panelShortcuts` lists host-approved launchers for the current device. The board hides a shortcut once a matching screen key exists. A saved key uses its normal ID and route, while the temporary launcher uses `@panel:<plugin-id>`. The server verifies either identity on dispatch. Grant changes invalidate pending responses. The screen refreshes its inventory in place while it still has access. Losing all access closes the screen.
 
 ### Serein
 

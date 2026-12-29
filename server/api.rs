@@ -38,7 +38,16 @@ fn obs_failure(error: obs::Error) -> Failure {
 struct ObsGrant {
     id: String,
     scopes: Arc<[String]>,
+    version: u64,
     revoke: tokio::sync::watch::Sender<bool>,
+}
+
+impl ObsGrant {
+    fn replace_scopes(&mut self, scopes: Arc<[String]>) {
+        self.revoke = tokio::sync::watch::channel(false).0;
+        self.scopes = scopes;
+        self.version += 1;
+    }
 }
 
 struct Invite {
@@ -130,7 +139,38 @@ impl Desk {
             reads: Arc::new(tokio::sync::Semaphore::new(4)),
         })))
     }
+    fn grant_version(&self, token: Option<&str>) -> u64 {
+        token
+            .and_then(|t| self.obs_grants.get(t))
+            .map_or(0, |g| g.version)
+    }
+
+    fn device_grants(&self, grants: &Value) -> Result<Arc<[String]>, Failure> {
+        // A manifest may label host-defined scopes, never define permissions.
+        let Some(map) = grants.as_object() else {
+            return Err(invalid("Expected device grants."));
+        };
+        if map
+            .iter()
+            .any(|(id, scopes)| id != "obs" || !scopes.is_array())
+        {
+            return Err(invalid("Unknown or invalid device grant."));
+        }
+        self.obs_scopes(&grants["obs"])
+    }
+
+    fn obs_scopes(&self, value: &Value) -> Result<Arc<[String]>, Failure> {
+        let scopes = obs::parse_scopes(value).map_err(obs_failure)?;
+        if !scopes.is_empty() && !self.catalog.bundled("obs") {
+            return Err(deny());
+        }
+        Ok(scopes)
+    }
+
     fn obs_access(&self, owner: bool, token: Option<&str>) -> Result<obs::Access, Failure> {
+        if !self.catalog.bundled("obs") || !self.obs.active() {
+            return Err(deny());
+        }
         if owner {
             return Ok(obs::Access::Owner);
         }
@@ -146,6 +186,11 @@ impl Desk {
             expires: *expires,
             revoked: grant.revoke.subscribe(),
         })
+    }
+
+    fn panel_shortcut(&self, name: &str, owner: bool, token: Option<&str>) -> bool {
+        // The server grants shortcuts, never a flag supplied by a package.
+        name == "obs" && self.obs.configured() && self.obs_access(owner, token).is_ok()
     }
 
     fn reset_phones(&mut self) {
@@ -231,6 +276,34 @@ fn busy() -> Failure {
     fail(StatusCode::TOO_MANY_REQUESTS, "Espera un instante.")
 }
 
+// CLI calls, panel commands and saved buttons share the same scope checks,
+// queue, event projection and post-await revocation barrier.
+async fn dispatch_obs(
+    desk: tokio::sync::MutexGuard<'_, Desk>,
+    owner: bool,
+    token: Option<&str>,
+    command: obs::Command,
+    legacy: bool,
+) -> Reply {
+    let access = desk.obs_access(owner, token)?;
+    let version = desk.grant_version(token);
+    let client = desk.obs.clone();
+    drop(desk);
+    let poll = matches!(
+        command,
+        obs::Command::Inventory | obs::Command::Events { .. }
+    );
+    let result = client.command(access.clone(), command).await;
+    if !client.active() || !access.active() {
+        return Err(deny());
+    }
+    let mut result = result.map_err(obs_failure)?;
+    if poll {
+        result["grantRevision"] = json!(version);
+    }
+    Ok(Json(if legacy { Value::Null } else { result }))
+}
+
 pub async fn handle(
     State(endpoint): State<Endpoint>,
     Path(route): Path<String>,
@@ -273,6 +346,7 @@ pub async fn handle(
             ObsGrant {
                 id: secret(),
                 scopes,
+                version: 0,
                 revoke,
             },
         );
@@ -293,42 +367,54 @@ pub async fn handle(
     match (method, route.as_str()) {
         (Method::GET, "desk") => {}
         (Method::POST, "obs") => {
-            let access = desk.obs_access(owner, token)?;
             let command =
                 serde_json::from_value(body).map_err(|_| invalid("Invalid OBS command."))?;
-            let client = desk.obs.clone();
-            drop(desk);
-            let result = client.command(access.clone(), command).await;
-            if !access.active() {
-                return Err(deny());
-            }
-            return result.map(Json).map_err(obs_failure);
+            return dispatch_obs(desk, owner, token, command, false).await;
         }
-        (Method::GET, "obs-devices") if owner => {
+        (Method::GET, "devices" | "obs-devices") if owner => {
             let devices: Vec<_> = desk
                 .obs_grants
                 .values()
-                .map(|grant| json!({"id":grant.id,"scopes":&*grant.scopes}))
+                .map(|grant| {
+                    if route == "devices" {
+                        json!({"id":grant.id,"version":grant.version,"grants":{"obs":&*grant.scopes}})
+                    } else {
+                        json!({"id":grant.id,"scopes":&*grant.scopes})
+                    }
+                })
                 .collect();
             return Ok(Json(json!({"devices":devices})));
         }
-        (Method::POST, "obs-devices") if owner => {
+        (Method::POST, "devices" | "obs-devices") if owner => {
             let id = body["id"].as_str().ok_or_else(deny)?;
-            let token = desk
+            let (token, version) = desk
                 .obs_grants
                 .iter()
                 .find(|(_, grant)| grant.id == id)
-                .map(|(token, _)| token.clone())
+                .map(|(token, grant)| (token.clone(), grant.version))
                 .ok_or_else(deny)?;
             if body["revoke"] == true {
                 desk.phones.remove(&token);
                 desk.obs_grants.remove(&token);
             } else {
-                let scopes = obs::parse_scopes(&body["scopes"]).map_err(obs_failure)?;
+                let scopes = if route == "devices" {
+                    if body["version"] != version {
+                        return Err(fail(
+                            StatusCode::CONFLICT,
+                            "Device permissions changed. Reload before saving.",
+                        ));
+                    }
+                    desk.device_grants(&body["grants"])?
+                } else {
+                    desk.obs_scopes(&body["scopes"])?
+                };
                 let grant = desk.obs_grants.get_mut(&token).expect("matched device");
-                let (revoke, _) = tokio::sync::watch::channel(false);
-                grant.revoke = revoke;
-                grant.scopes = scopes;
+                if grant.scopes != scopes {
+                    grant.replace_scopes(scopes);
+                }
+                if route == "devices" {
+                    return Ok(Json(json!({"ok":true,"version":grant.version})));
+                }
             }
             return Ok(Json(json!({"ok":true})));
         }
@@ -396,6 +482,7 @@ pub async fn handle(
         (Method::POST, "panel") => {
             let name = body["plugin"].as_str().ok_or_else(deny)?;
             if !owner
+                && !desk.panel_shortcut(name, owner, token)
                 && !desk
                     .board
                     .all()
@@ -403,8 +490,10 @@ pub async fn handle(
             {
                 return Err(deny());
             }
-            let source = desk.catalog.panels.get(name).ok_or_else(deny)?;
-            return Ok(Json(json!({"source":source})));
+            if desk.catalog.bundled(name) {
+                desk.obs_access(owner, token)?;
+            }
+            return desk.catalog.panel(name).map(Json).ok_or_else(deny);
         }
         // The owner sees the same validated snapshot as the picker, even if
         // the on-disk plugin tree is being edited or a reload was rejected.
@@ -442,13 +531,39 @@ pub async fn handle(
                     .save(&desk.file)
                     .map_err(|_| invalid("No se pudo guardar el catálogo. Límite de 8 MiB."))?;
             }
+            if desk.catalog.bundled("obs") && !registry.bundled("obs") {
+                desk.obs.disable();
+                desk.invite = None;
+                // Even a previously empty grant can have an unsaved edit open.
+                for grant in desk.obs_grants.values_mut() {
+                    grant.replace_scopes(Arc::from([]));
+                }
+            } else if !desk.catalog.bundled("obs") && registry.bundled("obs") {
+                desk.obs = Arc::new(obs::Client::from_env());
+            }
             desk.inventory = inventory;
             desk.catalog = registry;
             desk.catalog_version = secret();
             desk.revision += 1;
         }
         (Method::POST, "invite") if owner && !desk.addresses.is_empty() => {
-            let obs_scopes = obs::parse_scopes(&body["obsScopes"]).map_err(obs_failure)?;
+            let obs_scopes = if let Some(grants) = body.get("grants") {
+                if body
+                    .get("catalogVersion")
+                    .is_some_and(|v| v != &desk.catalog_version)
+                {
+                    return Err(fail(
+                        StatusCode::CONFLICT,
+                        "Plugin catalog changed. Reload before inviting.",
+                    ));
+                }
+                if body.get("obsScopes").is_some() {
+                    return Err(invalid("Ambiguous device grants."));
+                }
+                desk.device_grants(grants)?
+            } else {
+                desk.obs_scopes(&body["obsScopes"])?
+            };
             let code = secret();
             let urls: Vec<_> = desk
                 .addresses
@@ -486,23 +601,18 @@ pub async fn handle(
             if body["revision"] != desk.revision {
                 return Err(fail(StatusCode::CONFLICT, "El panel cambió."));
             }
-            // The local catalog can preview an installed plugin. A remote can
-            // invoke only a saved page or a fixed action with its saved arguments.
+            // Virtual shortcut IDs cannot collide with valid persisted pad IDs.
             let pad = desk.board.all().find(|p| body["id"] == p.id);
-            if pad.is_none() && (!owner || !body["id"].is_null()) {
+            let shortcut = body["id"]
+                .as_str()
+                .and_then(|id| id.strip_prefix("@panel:"))
+                .is_some_and(|id| body["plugin"] == id && desk.panel_shortcut(id, owner, token));
+            if pad.is_none() && !shortcut && (!owner || !body["id"].is_null()) {
                 return Err(deny());
             }
             let command = desk.catalog.resolve(pad, &body).map_err(invalid)?;
-            if let crate::plugins::Request::Obs(body) = &command {
-                let access = desk.obs_access(owner, token)?;
-                obs::check_legacy(&access, body).map_err(obs_failure)?;
-                let client = desk.obs.clone();
-                drop(desk);
-                let result = client.legacy(access.clone(), body).await;
-                if !access.active() {
-                    return Err(deny());
-                }
-                return result.map(|_| Json(Value::Null)).map_err(obs_failure);
+            if let crate::plugins::Request::Obs { command, legacy } = command {
+                return dispatch_obs(desk, owner, token, command, legacy).await;
             }
             // A single volume pad must not expose unrelated audio sessions to a paired device.
             let fixed_desktop = matches!(&command, crate::plugins::Request::Desktop(_))
@@ -568,13 +678,18 @@ pub async fn handle(
         _ => return Err(deny()),
     }
     let mut snapshot = desk.snapshot(owner);
-    snapshot.0["obsEnabled"] = json!(
-        desk.obs.configured()
-            && (owner
-                || token
-                    .and_then(|t| desk.obs_grants.get(t))
-                    .is_some_and(|grant| !grant.scopes.is_empty()))
-    );
+    let mut shortcuts = Vec::new();
+    let mut unavailable = Vec::new();
+    if desk.catalog.bundled("obs") {
+        if desk.panel_shortcut("obs", owner, token) {
+            shortcuts.push("obs");
+        } else if desk.obs_access(owner, token).is_err() {
+            unavailable.push("obs");
+        }
+    }
+    snapshot.0["panelShortcuts"] = json!(shortcuts);
+    snapshot.0["unavailablePanels"] = json!(unavailable);
+    snapshot.0["pluginGrantVersion"] = json!(desk.grant_version(token));
     let sensors = desk
         .board
         .all()

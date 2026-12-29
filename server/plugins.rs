@@ -16,7 +16,10 @@ type Check<T> = Result<T, &'static str>;
 pub enum Request {
     Desktop(crate::desktop::Command),
     Sonora(Value),
-    Obs(Value),
+    Obs {
+        command: crate::obs::Command,
+        legacy: bool,
+    },
     Monitor,
     Serein(crate::serein::Command),
     Native(crate::controls::Action),
@@ -25,7 +28,7 @@ pub enum Request {
 #[derive(Default)]
 pub struct Registry {
     pub manifests: Vec<Value>,
-    pub panels: BTreeMap<String, String>,
+    panels: BTreeMap<String, String>,
     entries: BTreeMap<String, (usize, usize)>,
     pub starter: Vec<u8>,
 }
@@ -44,6 +47,21 @@ fn text(v: &Value) -> bool {
 }
 
 impl Registry {
+    // An installed panel can use a compiled bridge only after register()
+    // verifies both its package and its component against this build.
+    pub fn bundled(&self, id: &str) -> bool {
+        id == "obs" && self.panels.contains_key(id)
+    }
+
+    pub fn panel(&self, id: &str) -> Option<Value> {
+        let source = self.panels.get(id)?;
+        Some(if self.bundled(id) {
+            json!({"source":id, "precompiled":true})
+        } else {
+            json!({"source":source})
+        })
+    }
+
     pub fn installed() -> io::Result<Self> {
         #[cfg(test)]
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("plugins");
@@ -83,6 +101,22 @@ impl Registry {
     }
     fn register(&mut self, m: Value, source: Option<String>) -> Check<()> {
         let id = m["id"].as_str().filter(|id| valid_id(id)).ok_or(INVALID)?;
+        if id == "obs" {
+            let manifest: Value =
+                serde_json::from_str(include_str!("../plugins/obs/manifest.json"))
+                    .map_err(|_| INVALID)?;
+            if m != manifest
+                || m["precompile"] != true
+                || source.as_deref().is_none_or(|s| {
+                    !s.lines()
+                        .eq(include_str!("../plugins/obs/Panel.vue").lines())
+                })
+            {
+                return Err(INVALID);
+            }
+        } else if m.get("precompile").is_some() || m.get("deviceScopes").is_some() {
+            return Err(INVALID);
+        }
         if m["version"] != 1
             || m["panel"] != source.is_some()
             || m.get("description").is_some_and(|d| !text(d))
@@ -138,6 +172,7 @@ impl Registry {
         for (index, a) in m["actions"].as_array().ok_or(INVALID)?.iter().enumerate() {
             let key = a["id"].as_str().ok_or(INVALID)?;
             if matches!(key, "plugin" | "settings")
+                || (id != "obs" && (key == "obs" || key.starts_with("obs.")))
                 || !key.split('.').all(valid_id)
                 || !text(&a["title"])
                 || a.get("description").is_some_and(|d| !text(d))
@@ -163,7 +198,11 @@ impl Registry {
                 }
             }
             let h = a["handler"].as_str().ok_or(INVALID)?;
-            if h == "view" {
+            if h == "obs.control" {
+                if id != "obs" || key != h || a["internal"] != true || a["fields"] != json!([]) {
+                    return Err(INVALID);
+                }
+            } else if h == "view" {
                 if m["panel"] != true {
                     return Err(INVALID);
                 }
@@ -198,7 +237,7 @@ impl Registry {
             {
                 return Err(INVALID);
             }
-            if h == "obs.rpc" && !crate::obs::allowed(&a["rpc"]) {
+            if h == "obs.rpc" && (id != "obs" || !crate::obs::allowed(&a["rpc"])) {
                 return Err(INVALID);
             }
         }
@@ -284,11 +323,20 @@ impl Registry {
                 )
             }
         };
+        if body["command"] == "obs.control" && (scope != Some("obs") || body["plugin"] != "obs") {
+            return Err(INVALID);
+        }
         let (manifest, entry) = self.entry(command)?;
         if scope.is_some_and(|id| manifest["id"] != id)
             || (scope.is_none() && entry["internal"] == true)
         {
             return Err(INVALID);
+        }
+        if entry["handler"] == "obs.control" {
+            return Ok(Request::Obs {
+                command: serde_json::from_value(args.clone()).map_err(|_| INVALID)?,
+                legacy: false,
+            });
         }
         validate_fields(manifest, entry, args)?;
         match entry["handler"].as_str().ok_or(INVALID)? {
@@ -296,9 +344,13 @@ impl Registry {
                 crate::desktop::parse(h, args, scope.is_some()).map(Request::Desktop)
             }
             h if h.starts_with("sonora.") => sonora::request(h, args).map(Request::Sonora),
-            "obs.rpc" => Ok(Request::Obs(
-                json!({"requestType":entry["rpc"],"requestData":args}),
-            )),
+            "obs.rpc" if scope.is_none() => Ok(Request::Obs {
+                command: crate::obs::Command::Call {
+                    operation: entry["rpc"].as_str().ok_or(INVALID)?.to_owned(),
+                    args: args.clone(),
+                },
+                legacy: true,
+            }),
             h if h.starts_with("serein.") && args == &json!({}) => crate::serein::Command::parse(h)
                 .map(Request::Serein)
                 .ok_or(INVALID),
@@ -358,7 +410,7 @@ pub async fn execute(
             Ok(json!({}))
         }
         Request::Sonora(body) => sonora::execute(body).await,
-        Request::Obs(_) => Err(INVALID), // OBS is dispatched with the request's device grant in api.rs.
+        Request::Obs { .. } => Err(INVALID), // Dispatched with the device grant in api.rs.
         Request::Monitor => tokio::task::spawn_blocking(|| crate::metrics::metrics(true, true))
             .await
             .map_err(|_| "Monitor no disponible.")?,
@@ -417,8 +469,12 @@ mod tests {
             .unwrap()["actions"]
             .as_array()
             .unwrap();
-        assert_eq!(catalog.len(), 14);
-        for cmd in catalog {
+        let legacy = catalog
+            .iter()
+            .filter(|cmd| cmd["handler"] == "obs.rpc")
+            .collect::<Vec<_>>();
+        assert_eq!(legacy.len(), 14);
+        for cmd in legacy {
             let args = match cmd["id"].as_str().unwrap() {
                 "obs.scene" => json!({"sceneName":"Example"}),
                 "obs.hotkey" => json!({"hotkeyName":"Test"}),
@@ -426,14 +482,21 @@ mod tests {
             };
             let saved = pad(cmd["id"].as_str().unwrap(), args.clone());
             registry.validate(&saved).unwrap();
-            let Request::Obs(wire) = registry
+            let Request::Obs {
+                command:
+                    crate::obs::Command::Call {
+                        operation,
+                        args: saved_args,
+                    },
+                legacy: true,
+            } = registry
                 .resolve(Some(&saved), &json!({"command":"sonora.next"}))
                 .unwrap()
             else {
                 panic!()
             };
-            assert_eq!(wire["requestType"], cmd["rpc"]);
-            assert_eq!(wire["requestData"], args);
+            assert_eq!(cmd["rpc"], operation);
+            assert_eq!(saved_args, args);
         }
         assert!(registry.validate(&pad("obs.scene", json!({}))).is_err());
         assert!(
@@ -441,6 +504,68 @@ mod tests {
                 .validate(&pad("obs.scene", json!({"sceneName":"a","password":"a"})))
                 .is_err()
         );
+    }
+
+    #[test]
+    fn obs_control_is_internal_typed_and_bound_to_its_own_panel() {
+        let registry = Registry::installed().unwrap();
+        let page = pad("obs", json!({}));
+        registry.validate(&page).unwrap();
+        assert!(registry.validate(&pad("obs.control", json!({}))).is_err());
+        let mut body =
+            json!({"plugin":"obs","command":"obs.control","args":{"op":"events","after":7}});
+        assert!(matches!(
+            registry.resolve(Some(&page), &body),
+            Ok(Request::Obs {
+                command: crate::obs::Command::Events { after: 7 },
+                legacy: false
+            })
+        ));
+        for action in ["sonora", "obs.start-stream"] {
+            assert!(
+                registry
+                    .resolve(Some(&pad(action, json!({}))), &body)
+                    .is_err()
+            );
+        }
+        body["plugin"] = json!("sonora");
+        assert!(registry.resolve(Some(&page), &body).is_err());
+        body["plugin"] = json!("obs");
+        body["args"] = json!({"op":"call","requestType":"GetStats"});
+        assert!(registry.resolve(Some(&page), &body).is_err());
+        body["command"] = json!("obs.start-stream");
+        body["args"] = json!({});
+        assert!(registry.resolve(Some(&page), &body).is_err());
+    }
+
+    #[test]
+    fn untrusted_packages_cannot_register_the_compiled_bridge() {
+        let mut manifest: Value =
+            serde_json::from_str(include_str!("../plugins/obs/manifest.json")).unwrap();
+        let source = include_str!("../plugins/obs/Panel.vue");
+        let register =
+            |m: &Value, panel: &str| Registry::default().register(m.clone(), Some(panel.into()));
+        assert!(register(&manifest, source).is_ok());
+        assert!(register(&manifest, "<template>forged</template>").is_err());
+        manifest["title"]["en"] = json!("forged");
+        assert!(register(&manifest, source).is_err());
+        let title = json!({"en":"Test","es":"Prueba"});
+        let mut other = json!({"id":"other","version":1,"title":title,"panel":true,
+            "messages":{},"fields":{},"actions":[],"precompile":true});
+        assert!(register(&other, source).is_err());
+        other.as_object_mut().unwrap().remove("precompile");
+        other["deviceScopes"] = json!([{"id":"read","title":title}]);
+        assert!(register(&other, source).is_err());
+        other.as_object_mut().unwrap().remove("deviceScopes");
+        for (id, handler) in [
+            ("other.action", "obs.control"),
+            ("other.action", "obs.rpc"),
+            ("obs.control", "clock"),
+        ] {
+            other["actions"] = json!([{"id":id,"title":title,"handler":handler,"fields":[],
+                "internal":true,"rpc":"StartRecord"}]);
+            assert!(register(&other, source).is_err());
+        }
     }
 }
 

@@ -32,6 +32,7 @@ type Extension = Meta & {
   id: string
   panel: boolean
   voiceSearch?: boolean
+  deviceScopes?: { id: string; title: Text; dangerous?: boolean }[]
   version: number
   shortcut?: Text
   fields: Record<string, Field>

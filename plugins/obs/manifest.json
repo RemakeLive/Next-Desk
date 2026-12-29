@@ -2,16 +2,16 @@
   "id": "obs",
   "version": 1,
   "title": {
-    "es": "OBS Studio",
-    "en": "OBS Studio",
-    "de": "OBS Studio",
-    "fr": "OBS Studio",
-    "it": "OBS Studio",
-    "ja": "OBS Studio",
-    "pt-BR": "OBS Studio",
-    "zh-CN": "OBS Studio"
+    "es": "OBS Studio · Abrir controles",
+    "en": "OBS Studio · Open controls",
+    "de": "OBS Studio · Steuerung öffnen",
+    "fr": "OBS Studio · Ouvrir les commandes",
+    "it": "OBS Studio · Apri controlli",
+    "ja": "OBS Studio · コントロールを開く",
+    "pt-BR": "OBS Studio · Abrir controles",
+    "zh-CN": "OBS Studio · 打开控制面板"
   },
-  "panel": false,
+  "panel": true,
   "fields": {
     "sceneName": {
       "type": "string",
@@ -274,18 +274,890 @@
       },
       "handler": "obs.rpc",
       "keywords": "studio vídeo grabar grabación recording"
+    },
+    {
+      "id": "obs.control",
+      "handler": "obs.control",
+      "internal": true,
+      "fields": [],
+      "title": {
+        "es": "OBS Studio · Abrir controles",
+        "en": "OBS Studio · Open controls",
+        "de": "OBS Studio · Steuerung öffnen",
+        "fr": "OBS Studio · Ouvrir les commandes",
+        "it": "OBS Studio · Apri controlli",
+        "ja": "OBS Studio · コントロールを開く",
+        "pt-BR": "OBS Studio · Abrir controles",
+        "zh-CN": "OBS Studio · 打开控制面板"
+      }
     }
   ],
-  "messages": {},
+  "messages": {
+    "input": {
+      "es": "Entrada",
+      "en": "Input",
+      "ja": "入力",
+      "pt-BR": "Entrada",
+      "fr": "Entrée",
+      "it": "Ingresso",
+      "zh-CN": "输入",
+      "de": "Eingang"
+    },
+    "waitingForAudioLevels": {
+      "es": "Esperando niveles de audio",
+      "en": "Waiting for audio levels",
+      "ja": "音声レベルを待機中",
+      "pt-BR": "Aguardando níveis de áudio",
+      "fr": "En attente des niveaux audio",
+      "it": "In attesa dei livelli audio",
+      "zh-CN": "正在等待音频电平",
+      "de": "Warten auf Audiopegel"
+    },
+    "noPermission": {
+      "es": "Sin permiso",
+      "en": "No permission",
+      "ja": "権限なし",
+      "pt-BR": "Sem permissão",
+      "fr": "Autorisation absente",
+      "it": "Autorizzazione mancante",
+      "zh-CN": "无权限",
+      "de": "Keine Berechtigung"
+    },
+    "program": {
+      "es": "Programa",
+      "en": "Program",
+      "ja": "プログラム",
+      "pt-BR": "Programa",
+      "fr": "Programme",
+      "it": "Programma",
+      "zh-CN": "节目",
+      "de": "Programm"
+    },
+    "preview": {
+      "es": "Previsualización",
+      "en": "Preview",
+      "ja": "プレビュー",
+      "pt-BR": "Prévia",
+      "fr": "Aperçu",
+      "it": "Anteprima",
+      "zh-CN": "预览",
+      "de": "Vorschau"
+    },
+    "snapshot": {
+      "es": "Captura",
+      "en": "Snapshot",
+      "ja": "スナップショット",
+      "pt-BR": "Captura",
+      "fr": "Capture",
+      "it": "Istantanea",
+      "zh-CN": "截图",
+      "de": "Schnappschuss"
+    },
+    "enlargeImage": {
+      "es": "Ampliar imagen",
+      "en": "Enlarge image",
+      "ja": "画像を拡大",
+      "pt-BR": "Ampliar imagem",
+      "fr": "Agrandir l’image",
+      "it": "Ingrandisci immagine",
+      "zh-CN": "放大图像",
+      "de": "Bild vergrößern"
+    },
+    "studioMode": {
+      "es": "Modo estudio",
+      "en": "Studio Mode",
+      "ja": "スタジオモード",
+      "pt-BR": "Modo estúdio",
+      "fr": "Mode studio",
+      "it": "Modalità studio",
+      "zh-CN": "工作室模式",
+      "de": "Studiomodus"
+    },
+    "off": {
+      "es": "Desactivada",
+      "en": "Off",
+      "ja": "オフ",
+      "pt-BR": "Desativado",
+      "fr": "Désactivé",
+      "it": "Disattivato",
+      "zh-CN": "关闭",
+      "de": "Aus"
+    },
+    "unavailable": {
+      "es": "No disponible",
+      "en": "Unavailable",
+      "ja": "使用不可",
+      "pt-BR": "Indisponível",
+      "fr": "Indisponible",
+      "it": "Non disponibile",
+      "zh-CN": "不可用",
+      "de": "Nicht verfügbar"
+    },
+    "close": {
+      "es": "Cerrar",
+      "en": "Close",
+      "ja": "閉じる",
+      "pt-BR": "Fechar",
+      "fr": "Fermer",
+      "it": "Chiudi",
+      "zh-CN": "关闭",
+      "de": "Schließen"
+    },
+    "scenes": {
+      "es": "Escenas",
+      "en": "Scenes",
+      "ja": "シーン",
+      "pt-BR": "Cenas",
+      "fr": "Scènes",
+      "it": "Scene",
+      "zh-CN": "场景",
+      "de": "Szenen"
+    },
+    "audio": {
+      "es": "Audio",
+      "en": "Audio",
+      "ja": "音声",
+      "pt-BR": "Áudio",
+      "fr": "Audio",
+      "it": "Audio",
+      "zh-CN": "音频",
+      "de": "Audio"
+    },
+    "outputs": {
+      "es": "Salidas",
+      "en": "Outputs",
+      "ja": "出力",
+      "pt-BR": "Saídas",
+      "fr": "Sorties",
+      "it": "Uscite",
+      "zh-CN": "输出",
+      "de": "Ausgaben"
+    },
+    "operations": {
+      "es": "Operaciones",
+      "en": "Operations",
+      "ja": "操作",
+      "pt-BR": "Operações",
+      "fr": "Opérations",
+      "it": "Operazioni",
+      "zh-CN": "操作",
+      "de": "Vorgänge"
+    },
+    "recording": {
+      "es": "Grabación",
+      "en": "Recording",
+      "ja": "録画",
+      "pt-BR": "Gravação",
+      "fr": "Enregistrement",
+      "it": "Registrazione",
+      "zh-CN": "录制",
+      "de": "Aufnahme"
+    },
+    "streaming": {
+      "es": "Emisión",
+      "en": "Streaming",
+      "ja": "配信",
+      "pt-BR": "Transmissão",
+      "fr": "Diffusion",
+      "it": "Diretta",
+      "zh-CN": "直播",
+      "de": "Streaming"
+    },
+    "replayBuffer": {
+      "es": "Repetición",
+      "en": "Replay buffer",
+      "ja": "リプレイバッファ",
+      "pt-BR": "Buffer de replay",
+      "fr": "Tampon de rediffusion",
+      "it": "Buffer replay",
+      "zh-CN": "回放缓冲",
+      "de": "Wiederholungspuffer"
+    },
+    "virtualCamera": {
+      "es": "Cámara virtual",
+      "en": "Virtual camera",
+      "ja": "仮想カメラ",
+      "pt-BR": "Câmera virtual",
+      "fr": "Caméra virtuelle",
+      "it": "Videocamera virtuale",
+      "zh-CN": "虚拟摄像头",
+      "de": "Virtuelle Kamera"
+    },
+    "active": {
+      "es": "Activa",
+      "en": "Active",
+      "ja": "稼働中",
+      "pt-BR": "Ativo",
+      "fr": "Actif",
+      "it": "Attivo",
+      "zh-CN": "运行中",
+      "de": "Aktiv"
+    },
+    "inactive": {
+      "es": "Inactiva",
+      "en": "Inactive",
+      "ja": "停止中",
+      "pt-BR": "Inativo",
+      "fr": "Inactif",
+      "it": "Inattivo",
+      "zh-CN": "未启用",
+      "de": "Inaktiv"
+    },
+    "restricted": {
+      "es": "Restringida",
+      "en": "Restricted",
+      "ja": "制限あり",
+      "pt-BR": "Restrita",
+      "fr": "Restreint",
+      "it": "Limitata",
+      "zh-CN": "受限",
+      "de": "Eingeschränkt"
+    },
+    "invalidField": {
+      "es": "Campo inválido",
+      "en": "Invalid field",
+      "ja": "無効なフィールド",
+      "pt-BR": "Campo inválido",
+      "fr": "Champ invalide",
+      "it": "Campo non valido",
+      "zh-CN": "字段无效",
+      "de": "Ungültiges Feld"
+    },
+    "obsControls": {
+      "es": "Controles de OBS",
+      "en": "OBS controls",
+      "ja": "OBS 操作",
+      "pt-BR": "Controles do OBS",
+      "fr": "Contrôles OBS",
+      "it": "Controlli OBS",
+      "zh-CN": "OBS 控件",
+      "de": "OBS-Steuerung"
+    },
+    "changingSceneCollection": {
+      "es": "Cambiando colección de escenas",
+      "en": "Changing scene collection",
+      "ja": "シーンコレクションを変更中",
+      "pt-BR": "Alterando a coleção de cenas",
+      "fr": "Changement de collection de scènes",
+      "it": "Cambio della raccolta di scene",
+      "zh-CN": "正在切换场景集合",
+      "de": "Szenensammlung wird gewechselt"
+    },
+    "disconnected": {
+      "es": "Desconectado",
+      "en": "Disconnected",
+      "ja": "未接続",
+      "pt-BR": "Desconectado",
+      "fr": "Déconnecté",
+      "it": "Disconnesso",
+      "zh-CN": "未连接",
+      "de": "Getrennt"
+    },
+    "refresh": {
+      "es": "Actualizar",
+      "en": "Refresh",
+      "ja": "更新",
+      "pt-BR": "Atualizar",
+      "fr": "Actualiser",
+      "it": "Aggiorna",
+      "zh-CN": "刷新",
+      "de": "Aktualisieren"
+    },
+    "setupRequired": {
+      "es": "Activa OBS WebSocket en el equipo y configura NEXT_DESK_OBS_PORT.",
+      "en": "Enable OBS WebSocket on the host and set NEXT_DESK_OBS_PORT.",
+      "ja": "ホストで OBS WebSocket を有効にして NEXT_DESK_OBS_PORT を設定してください。",
+      "pt-BR": "Ative o OBS WebSocket no host e defina NEXT_DESK_OBS_PORT.",
+      "fr": "Activez OBS WebSocket sur l’hôte et définissez NEXT_DESK_OBS_PORT.",
+      "it": "Attiva OBS WebSocket sul computer host e imposta NEXT_DESK_OBS_PORT.",
+      "zh-CN": "请在主机上启用 OBS WebSocket 并设置 NEXT_DESK_OBS_PORT。",
+      "de": "Aktiviere OBS WebSocket auf dem Host und setze NEXT_DESK_OBS_PORT."
+    },
+    "transitions": {
+      "es": "Transiciones",
+      "en": "Transitions",
+      "ja": "トランジション",
+      "pt-BR": "Transições",
+      "fr": "Transitions",
+      "it": "Transizioni",
+      "zh-CN": "转场",
+      "de": "Übergänge"
+    },
+    "transition": {
+      "es": "Transición",
+      "en": "Transition",
+      "ja": "トランジション",
+      "pt-BR": "Transição",
+      "fr": "Transition",
+      "it": "Transizione",
+      "zh-CN": "转场",
+      "de": "Übergang"
+    },
+    "durationMs": {
+      "es": "Duración (ms)",
+      "en": "Duration (ms)",
+      "ja": "時間 (ms)",
+      "pt-BR": "Duração (ms)",
+      "fr": "Durée (ms)",
+      "it": "Durata (ms)",
+      "zh-CN": "时长（毫秒）",
+      "de": "Dauer (ms)"
+    },
+    "runTransition": {
+      "es": "Aplicar transición",
+      "en": "Run transition",
+      "ja": "トランジションを実行",
+      "pt-BR": "Executar transição",
+      "fr": "Lancer la transition",
+      "it": "Avvia transizione",
+      "zh-CN": "执行转场",
+      "de": "Übergang starten"
+    },
+    "itemsAndSources": {
+      "es": "Elementos y fuentes",
+      "en": "Items and sources",
+      "ja": "項目とソース",
+      "pt-BR": "Itens e fontes",
+      "fr": "Éléments et sources",
+      "it": "Elementi e sorgenti",
+      "zh-CN": "项目和来源",
+      "de": "Elemente und Quellen"
+    },
+    "scene": {
+      "es": "Escena",
+      "en": "Scene",
+      "ja": "シーン",
+      "pt-BR": "Cena",
+      "fr": "Scène",
+      "it": "Scena",
+      "zh-CN": "场景",
+      "de": "Szene"
+    },
+    "visible": {
+      "es": "Visible",
+      "en": "Visible",
+      "ja": "表示",
+      "pt-BR": "Visível",
+      "fr": "Visible",
+      "it": "Visibile",
+      "zh-CN": "可见",
+      "de": "Sichtbar"
+    },
+    "locked": {
+      "es": "Bloqueado",
+      "en": "Locked",
+      "ja": "ロック",
+      "pt-BR": "Bloqueado",
+      "fr": "Verrouillé",
+      "it": "Bloccato",
+      "zh-CN": "已锁定",
+      "de": "Gesperrt"
+    },
+    "transform": {
+      "es": "Transformar",
+      "en": "Transform",
+      "ja": "変換",
+      "pt-BR": "Transformar",
+      "fr": "Transformer",
+      "it": "Trasforma",
+      "zh-CN": "变换",
+      "de": "Transformieren"
+    },
+    "filters": {
+      "es": "Filtros",
+      "en": "Filters",
+      "ja": "フィルター",
+      "pt-BR": "Filtros",
+      "fr": "Filtres",
+      "it": "Filtri",
+      "zh-CN": "滤镜",
+      "de": "Filter"
+    },
+    "noSourcesInThisScene": {
+      "es": "Sin fuentes en esta escena",
+      "en": "No sources in this scene",
+      "ja": "このシーンにソースはありません",
+      "pt-BR": "Nenhuma fonte nesta cena",
+      "fr": "Aucune source dans cette scène",
+      "it": "Nessuna sorgente in questa scena",
+      "zh-CN": "此场景中没有来源",
+      "de": "Keine Quellen in dieser Szene"
+    },
+    "addScene": {
+      "es": "Añadir escena",
+      "en": "Add scene",
+      "ja": "シーンを追加",
+      "pt-BR": "Adicionar cena",
+      "fr": "Ajouter une scène",
+      "it": "Aggiungi scena",
+      "zh-CN": "添加场景",
+      "de": "Szene hinzufügen"
+    },
+    "addSource": {
+      "es": "Añadir fuente",
+      "en": "Add source",
+      "ja": "ソースを追加",
+      "pt-BR": "Adicionar fonte",
+      "fr": "Ajouter une source",
+      "it": "Aggiungi sorgente",
+      "zh-CN": "添加来源",
+      "de": "Quelle hinzufügen"
+    },
+    "addExistingSource": {
+      "es": "Añadir fuente existente",
+      "en": "Add existing source",
+      "ja": "既存のソースを追加",
+      "pt-BR": "Adicionar fonte existente",
+      "fr": "Ajouter une source existante",
+      "it": "Aggiungi sorgente esistente",
+      "zh-CN": "添加现有来源",
+      "de": "Vorhandene Quelle hinzufügen"
+    },
+    "inputMeters": {
+      "es": "Medidores de entrada",
+      "en": "Input meters",
+      "ja": "入力レベル",
+      "pt-BR": "Medidores de entrada",
+      "fr": "Niveaux des entrées",
+      "it": "Livelli degli ingressi",
+      "zh-CN": "输入电平",
+      "de": "Eingangspegel"
+    },
+    "mixerAndMonitoring": {
+      "es": "Mezcla y monitorización",
+      "en": "Mixer and monitoring",
+      "ja": "ミキサーとモニター",
+      "pt-BR": "Mixer e monitoramento",
+      "fr": "Mixage et écoute",
+      "it": "Mixer e monitoraggio",
+      "zh-CN": "混音与监听",
+      "de": "Mischer und Abhören"
+    },
+    "goTo": {
+      "es": "Ir a ",
+      "en": "Go to ",
+      "ja": "移動先 ",
+      "pt-BR": "Ir para ",
+      "fr": "Aller à ",
+      "it": "Vai a ",
+      "zh-CN": "前往 ",
+      "de": "Gehe zu "
+    },
+    "mute": {
+      "es": "Silenciar",
+      "en": "Mute",
+      "ja": "ミュート",
+      "pt-BR": "Silenciar",
+      "fr": "Couper le son",
+      "it": "Disattiva audio",
+      "zh-CN": "静音",
+      "de": "Stummschalten"
+    },
+    "volumeDB": {
+      "es": "Volumen (dB)",
+      "en": "Volume (dB)",
+      "ja": "音量 (dB)",
+      "pt-BR": "Volume (dB)",
+      "fr": "Volume (dB)",
+      "it": "Volume (dB)",
+      "zh-CN": "音量（dB）",
+      "de": "Lautstärke (dB)"
+    },
+    "monitoring": {
+      "es": "Monitorización",
+      "en": "Monitoring",
+      "ja": "モニタリング",
+      "pt-BR": "Monitoramento",
+      "fr": "Écoute",
+      "it": "Monitoraggio",
+      "zh-CN": "监听",
+      "de": "Abhören"
+    },
+    "monitorOnly": {
+      "es": "Solo monitor",
+      "en": "Monitor only",
+      "ja": "モニターのみ",
+      "pt-BR": "Somente monitorar",
+      "fr": "Écoute seule",
+      "it": "Solo monitoraggio",
+      "zh-CN": "仅监听",
+      "de": "Nur abhören"
+    },
+    "monitorAndOutput": {
+      "es": "Monitor y salida",
+      "en": "Monitor and output",
+      "ja": "モニターと出力",
+      "pt-BR": "Monitorar e enviar",
+      "fr": "Écoute et sortie",
+      "it": "Monitoraggio e uscita",
+      "zh-CN": "监听和输出",
+      "de": "Abhören und Ausgabe"
+    },
+    "tracks": {
+      "es": "Pistas",
+      "en": "Tracks",
+      "ja": "トラック",
+      "pt-BR": "Faixas",
+      "fr": "Pistes",
+      "it": "Tracce",
+      "zh-CN": "轨道",
+      "de": "Spuren"
+    },
+    "syncOffset": {
+      "es": "Sincronización",
+      "en": "Sync offset",
+      "ja": "同期オフセット",
+      "pt-BR": "Deslocamento de sincronização",
+      "fr": "Décalage de synchronisation",
+      "it": "Scarto di sincronizzazione",
+      "zh-CN": "同步偏移",
+      "de": "Synchronisationsversatz"
+    },
+    "start": {
+      "es": "Iniciar",
+      "en": "Start",
+      "ja": "開始",
+      "pt-BR": "Iniciar",
+      "fr": "Démarrer",
+      "it": "Avvia",
+      "zh-CN": "开始",
+      "de": "Starten"
+    },
+    "stop": {
+      "es": "Detener",
+      "en": "Stop",
+      "ja": "停止",
+      "pt-BR": "Parar",
+      "fr": "Arrêter",
+      "it": "Ferma",
+      "zh-CN": "停止",
+      "de": "Stoppen"
+    },
+    "mediaPlayback": {
+      "es": "Reproducción",
+      "en": "Media playback",
+      "ja": "メディア再生",
+      "pt-BR": "Reprodução de mídia",
+      "fr": "Lecture multimédia",
+      "it": "Riproduzione multimediale",
+      "zh-CN": "媒体播放",
+      "de": "Medienwiedergabe"
+    },
+    "play": {
+      "es": "Reproducir",
+      "en": "Play",
+      "ja": "再生",
+      "pt-BR": "Reproduzir",
+      "fr": "Lire",
+      "it": "Riproduci",
+      "zh-CN": "播放",
+      "de": "Abspielen"
+    },
+    "pause": {
+      "es": "Pausar",
+      "en": "Pause",
+      "ja": "一時停止",
+      "pt-BR": "Pausar",
+      "fr": "Mettre en pause",
+      "it": "Metti in pausa",
+      "zh-CN": "暂停",
+      "de": "Pausieren"
+    },
+    "seek": {
+      "es": "Ir a posición",
+      "en": "Seek",
+      "ja": "再生位置を移動",
+      "pt-BR": "Ir para posição",
+      "fr": "Choisir la position",
+      "it": "Vai a posizione",
+      "zh-CN": "跳转",
+      "de": "Position setzen"
+    },
+    "category": {
+      "es": "Categoría",
+      "en": "Category",
+      "ja": "カテゴリ",
+      "pt-BR": "Categoria",
+      "fr": "Catégorie",
+      "it": "Categoria",
+      "zh-CN": "类别",
+      "de": "Kategorie"
+    },
+    "all": {
+      "es": "Todas",
+      "en": "All",
+      "ja": "すべて",
+      "pt-BR": "Tudo",
+      "fr": "Tout",
+      "it": "Tutte",
+      "zh-CN": "全部",
+      "de": "Alle"
+    },
+    "search": {
+      "es": "Buscar",
+      "en": "Search",
+      "ja": "検索",
+      "pt-BR": "Buscar",
+      "fr": "Rechercher",
+      "it": "Cerca",
+      "zh-CN": "搜索",
+      "de": "Suchen"
+    },
+    "operation": {
+      "es": "Operación",
+      "en": "Operation",
+      "ja": "操作",
+      "pt-BR": "Operação",
+      "fr": "Opération",
+      "it": "Operazione",
+      "zh-CN": "操作",
+      "de": "Vorgang"
+    },
+    "noMatches": {
+      "es": "Sin resultados",
+      "en": "No matches",
+      "ja": "該当なし",
+      "pt-BR": "Nenhum resultado",
+      "fr": "Aucun résultat",
+      "it": "Nessuna corrispondenza",
+      "zh-CN": "无匹配项",
+      "de": "Keine Treffer"
+    },
+    "events": {
+      "es": "Eventos",
+      "en": "Events",
+      "ja": "イベント",
+      "pt-BR": "Eventos",
+      "fr": "Événements",
+      "it": "Eventi",
+      "zh-CN": "事件",
+      "de": "Ereignisse"
+    },
+    "operationUnavailable": {
+      "es": "Operación no disponible con la versión o permiso actual.",
+      "en": "This operation is unavailable with the current version or permissions.",
+      "ja": "現在のバージョンまたは権限ではこの操作を使用できません。",
+      "pt-BR": "Operação indisponível com a versão ou permissões atuais.",
+      "fr": "Cette opération est indisponible avec la version ou les autorisations actuelles.",
+      "it": "Operazione non disponibile con la versione o le autorizzazioni correnti.",
+      "zh-CN": "当前版本或权限不支持此操作。",
+      "de": "Dieser Vorgang ist mit der aktuellen Version oder Berechtigung nicht verfügbar."
+    },
+    "run": {
+      "es": "Ejecutar",
+      "en": "Run",
+      "ja": "実行",
+      "pt-BR": "Executar",
+      "fr": "Exécuter",
+      "it": "Esegui",
+      "zh-CN": "执行",
+      "de": "Ausführen"
+    },
+    "addToBatch": {
+      "es": "Añadir al lote",
+      "en": "Add to batch",
+      "ja": "バッチに追加",
+      "pt-BR": "Adicionar ao lote",
+      "fr": "Ajouter au lot",
+      "it": "Aggiungi al gruppo",
+      "zh-CN": "添加到批次",
+      "de": "Zum Stapel hinzufügen"
+    },
+    "chooseAnOperation": {
+      "es": "Elige una operación",
+      "en": "Choose an operation",
+      "ja": "操作を選択",
+      "pt-BR": "Escolha uma operação",
+      "fr": "Choisir une opération",
+      "it": "Scegli un’operazione",
+      "zh-CN": "选择操作",
+      "de": "Vorgang auswählen"
+    },
+    "remove": {
+      "es": "Quitar",
+      "en": "Remove",
+      "ja": "削除",
+      "pt-BR": "Remover",
+      "fr": "Retirer",
+      "it": "Rimuovi",
+      "zh-CN": "移除",
+      "de": "Entfernen"
+    },
+    "runBatch": {
+      "es": "Ejecutar lote",
+      "en": "Run batch",
+      "ja": "バッチを実行",
+      "pt-BR": "Executar lote",
+      "fr": "Exécuter le lot",
+      "it": "Esegui gruppo",
+      "zh-CN": "执行批次",
+      "de": "Stapel ausführen"
+    },
+    "recentEvents": {
+      "es": "Eventos recientes",
+      "en": "Recent events",
+      "ja": "最近のイベント",
+      "pt-BR": "Eventos recentes",
+      "fr": "Événements récents",
+      "it": "Eventi recenti",
+      "zh-CN": "近期事件",
+      "de": "Letzte Ereignisse"
+    }
+  },
   "icon": "Video",
   "notice": {
-    "es": "Activa OBS con NEXT_DESK_OBS_PORT. Los móviles vinculados podrán usar este botón.",
-    "en": "Set NEXT_DESK_OBS_PORT on the host. Paired phones can also use this button.",
-    "de": "Lege NEXT_DESK_OBS_PORT auf dem Computer fest. Auch gekoppelte Handys können diese Taste nutzen.",
-    "fr": "Définissez NEXT_DESK_OBS_PORT sur l’ordinateur. Les téléphones associés pourront aussi utiliser ce bouton.",
-    "it": "Imposta NEXT_DESK_OBS_PORT sul computer. Anche i telefoni associati possono usare questo pulsante.",
-    "ja": "ホストでNEXT_DESK_OBS_PORTを設定してください。ペアリング済みのスマホからもこのボタンを使えます。",
-    "pt-BR": "Defina NEXT_DESK_OBS_PORT no computador. Os celulares pareados também poderão usar este botão.",
-    "zh-CN": "请在主机上设置 NEXT_DESK_OBS_PORT。已配对的手机也能使用此按钮。"
-  }
+    "es": "Activa OBS con NEXT_DESK_OBS_PORT y concede a cada móvil solo los permisos necesarios.",
+    "en": "Set NEXT_DESK_OBS_PORT on the host and grant each phone only the permissions it needs.",
+    "de": "Lege NEXT_DESK_OBS_PORT auf dem Host fest und gewähre jedem Handy nur die benötigten Berechtigungen.",
+    "fr": "Définissez NEXT_DESK_OBS_PORT sur l’hôte et accordez à chaque téléphone les autorisations nécessaires uniquement.",
+    "it": "Imposta NEXT_DESK_OBS_PORT sul computer e concedi a ciascun telefono solo le autorizzazioni necessarie.",
+    "ja": "ホストで NEXT_DESK_OBS_PORT を設定し、各スマホには必要な権限のみを付与してください。",
+    "pt-BR": "Defina NEXT_DESK_OBS_PORT no computador e conceda a cada celular apenas as permissões necessárias.",
+    "zh-CN": "请在主机上设置 NEXT_DESK_OBS_PORT，并仅授予每部手机所需的权限。"
+  },
+  "precompile": true,
+  "keywords": "OBS Studio control panel screen monitor mixer escenas pantalla mezclador",
+  "shortcut": {
+    "es": "OBS Studio",
+    "en": "OBS Studio",
+    "de": "OBS Studio",
+    "fr": "OBS Studio",
+    "it": "OBS Studio",
+    "ja": "OBS Studio",
+    "pt-BR": "OBS Studio",
+    "zh-CN": "OBS Studio"
+  },
+  "deviceScopes": [
+    {
+      "id": "read",
+      "title": {
+        "es": "Consultar estado y medidores",
+        "en": "Read status and meters",
+        "ja": "状態とレベルを取得",
+        "pt-BR": "Ver estado e níveis",
+        "fr": "Voir l’état et les niveaux",
+        "it": "Leggi stato e livelli",
+        "zh-CN": "读取状态和电平",
+        "de": "Status und Pegel anzeigen"
+      }
+    },
+    {
+      "id": "scenes",
+      "title": {
+        "es": "Cambiar escenas y modo estudio",
+        "en": "Switch scenes and Studio Mode",
+        "ja": "シーンとスタジオモードを切り替え",
+        "pt-BR": "Alternar cenas e modo estúdio",
+        "fr": "Changer les scènes et le mode studio",
+        "it": "Cambia scene e modalità studio",
+        "zh-CN": "切换场景和工作室模式",
+        "de": "Szenen und Studiomodus umschalten"
+      }
+    },
+    {
+      "id": "items",
+      "title": {
+        "es": "Controlar elementos de escenas",
+        "en": "Control scene items",
+        "ja": "シーン項目を操作",
+        "pt-BR": "Controlar itens de cena",
+        "fr": "Contrôler les éléments de scène",
+        "it": "Controlla elementi scena",
+        "zh-CN": "控制场景项",
+        "de": "Szenenelemente steuern"
+      }
+    },
+    {
+      "id": "audio",
+      "title": {
+        "es": "Ajustar y monitorizar audio",
+        "en": "Adjust and monitor audio",
+        "ja": "音声の調整とモニター",
+        "pt-BR": "Ajustar e monitorar áudio",
+        "fr": "Régler et écouter le son",
+        "it": "Regola e monitora audio",
+        "zh-CN": "调节和监听音频",
+        "de": "Audio einstellen und abhören"
+      }
+    },
+    {
+      "id": "media",
+      "title": {
+        "es": "Controlar reproducción",
+        "en": "Control media playback",
+        "ja": "メディア再生を操作",
+        "pt-BR": "Controlar reprodução",
+        "fr": "Contrôler la lecture",
+        "it": "Controlla riproduzione",
+        "zh-CN": "控制媒体播放",
+        "de": "Medienwiedergabe steuern"
+      }
+    },
+    {
+      "id": "transitions",
+      "title": {
+        "es": "Operar transiciones",
+        "en": "Operate transitions",
+        "ja": "トランジションを操作",
+        "pt-BR": "Controlar transições",
+        "fr": "Contrôler les transitions",
+        "it": "Controlla transizioni",
+        "zh-CN": "控制转场",
+        "de": "Übergänge steuern"
+      }
+    },
+    {
+      "id": "record",
+      "title": {
+        "es": "Controlar grabación",
+        "en": "Control recording",
+        "ja": "録画を操作",
+        "pt-BR": "Controlar gravação",
+        "fr": "Contrôler les enregistrements",
+        "it": "Controlla registrazione",
+        "zh-CN": "控制录制",
+        "de": "Aufnahme steuern"
+      }
+    },
+    {
+      "id": "stream",
+      "title": {
+        "es": "Controlar emisión pública",
+        "en": "Control public streaming",
+        "ja": "公開配信を操作",
+        "pt-BR": "Controlar transmissão pública",
+        "fr": "Contrôler la diffusion publique",
+        "it": "Controlla diretta pubblica",
+        "zh-CN": "控制公开直播",
+        "de": "Öffentlichen Stream steuern"
+      },
+      "dangerous": true
+    },
+    {
+      "id": "replay",
+      "title": {
+        "es": "Controlar repeticiones",
+        "en": "Control replays",
+        "ja": "リプレイを操作",
+        "pt-BR": "Controlar replays",
+        "fr": "Contrôler les rediffusions",
+        "it": "Controlla replay",
+        "zh-CN": "控制回放",
+        "de": "Wiederholungen steuern"
+      }
+    },
+    {
+      "id": "virtualcam",
+      "title": {
+        "es": "Controlar cámara virtual",
+        "en": "Control virtual camera",
+        "ja": "仮想カメラを操作",
+        "pt-BR": "Controlar câmera virtual",
+        "fr": "Contrôler la caméra virtuelle",
+        "it": "Controlla videocamera virtuale",
+        "zh-CN": "控制虚拟摄像头",
+        "de": "Virtuelle Kamera steuern"
+      }
+    }
+  ]
 }

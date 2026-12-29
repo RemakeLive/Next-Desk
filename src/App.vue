@@ -4,7 +4,6 @@ import { ink } from './theme.ts'
 import { ref, computed, defineAsyncComponent, watch, nextTick } from 'vue'
 import { Button, TextField } from '@remakelive/ui'
 import {
-  Aperture,
   Search,
   Smartphone,
   WifiOff,
@@ -41,6 +40,7 @@ import {
   type Board,
 } from './deck.ts'
 import PadFace from './PadFace.vue'
+import { iconFor } from './icons.ts'
 import { Tabs } from '@remakelive/ui/advanced'
 import { tr, title, handler, catalog, extensions } from './registry.ts'
 import { useReorder } from './reorder.ts'
@@ -50,10 +50,7 @@ const FolderEditor = defineAsyncComponent(() => import('./FolderEditor.vue'))
 const ActionPicker = defineAsyncComponent(() => import('./ActionPicker.vue'))
 const PadEditor = defineAsyncComponent(() => import('./PadEditor.vue'))
 const PluginPage = defineAsyncComponent(() => import('./PluginPage.vue'))
-const ObsPanel = defineAsyncComponent(() => import('./obs/ObsPanel.vue'))
 import PairDevice from './PairDevice.vue'
-const showObs = ref(false)
-const obsButton = ref<HTMLButtonElement>()
 const editButton = ref<HTMLButtonElement>()
 const openLan = ref(false)
 const {
@@ -69,7 +66,8 @@ const {
   navigate,
   back,
   view,
-  invoke,
+  panelShortcuts,
+  unavailable,
   reloadPlugins,
   network,
   tiles,
@@ -92,26 +90,28 @@ const {
   showBack,
   toggleSwipe,
   toggleShortcuts,
-} = useDesk(showObs)
+} = useDesk()
 const index = ref(0)
 watch(modal, (value) => {
   if (value !== 'settings') openLan.value = false
 })
-watch(showObs, (active) => {
-  if (!active) nextTick(() => obsButton.value?.focus())
-})
+watch(
+  view,
+  (screen, previous) => {
+    if (!screen && previous && !modal.value) {
+      const source = document.getElementById('tile-' + previous.id)
+      if (source && !source.matches(':disabled')) source.focus()
+      else document.getElementById('tile-' + settingsId)?.focus()
+    }
+  },
+  { flush: 'post' },
+)
 watch(editing, (active) => {
   if (!active)
     nextTick(() => {
       if (!modal.value && document.activeElement === document.body) editButton.value?.focus()
     })
 })
-watch(
-  () => desk.value?.obsEnabled,
-  (enabled) => {
-    if (!enabled) showObs.value = false
-  },
-)
 if (scene === 'search')
   watch(
     current,
@@ -302,9 +302,8 @@ function label(pad: Pad) {
 }
 </script>
 <template>
-  <ObsPanel v-if="desk?.obsEnabled && showObs" :api="api" @close="showObs = false" />
   <PluginPage
-    v-else-if="desk && view"
+    v-if="desk && view"
     :key="view.id"
     :show-back="showBack"
     :swipe="swipe"
@@ -312,8 +311,8 @@ function label(pad: Pad) {
     :plugin="view.name"
     :action="view.action"
     :config="view.config"
-    :invoke="invoke"
-    :api="api"
+    :invoke="view.invoke"
+    :api="view.api"
     @back="back"
   />
   <main v-else-if="board && desk && current" class="workspace">
@@ -367,14 +366,17 @@ function label(pad: Pad) {
           }}</span>
         </button>
         <button
-          v-if="desk.obsEnabled"
-          ref="obsButton"
-          class="desk-control obs-entry"
-          aria-label="OBS Studio"
-          @click="showObs = true"
+          v-for="shortcut in panelShortcuts"
+          :id="'tile-' + shortcut.id"
+          :key="shortcut.id"
+          class="desk-control panel-shortcut"
+          :aria-label="shortcut.label"
+          :title="shortcut.label"
+          :disabled="working"
+          @click="run(shortcut)"
         >
-          <Aperture :size="19" />
-          <span>OBS<span class="studio-name"> Studio</span></span>
+          <component :is="iconFor(catalog.get(shortcut.action)?.icon)" :size="19" />
+          <span class="truncate">{{ shortcut.label }}</span>
         </button>
       </div>
     </nav>
@@ -538,7 +540,7 @@ function label(pad: Pad) {
             @lostpointercapture="finish"
             @keydown.alt.left.prevent="move(i, i - 1)"
             @keydown.alt.right.prevent="move(i, i + 1)"
-            :disabled="(editing && working) || (!editing && isDisplay(pad))"
+            :disabled="editing ? working : isDisplay(pad) || unavailable(pad)"
             :class="{
               located: highlighted === pad.id,
               solid: catalog.get(pad.action)?.keyStyle === 'solid',
@@ -550,6 +552,11 @@ function label(pad: Pad) {
             }"
             :style="{ '--tone': pad.color, '--ink': ink(pad.color) }"
             :aria-label="label(pad)"
+            :aria-description="
+              !editing && unavailable(pad)
+                ? tr('Acción no autorizada', 'Action not authorized')
+                : undefined
+            "
             :title="
               pad.id === settingsId || pad.id === backId
                 ? label(pad)
@@ -697,6 +704,7 @@ function label(pad: Pad) {
     />
     <PairDevice
       v-if="modal === 'pair' && desk.host"
+      :catalog-version="desk.catalogVersion"
       :devices="desk.devices"
       :api="api"
       :now="now"

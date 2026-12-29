@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { Camera, ChevronDown, Maximize2, MonitorOff, Scan } from '@lucide/vue'
-import Dialog from '../Dialog.vue'
-import { tr } from '../registry.ts'
+import { computed, ref, nextTick } from 'vue'
+import { Camera, ChevronDown, Maximize2, MonitorOff, Scan, X } from '@lucide/vue'
 import type { Data } from './model.ts'
 
 const props = defineProps<{
+  messages: Record<string, string>
   program: string
   preview: string
   studio: boolean
@@ -15,23 +14,30 @@ const props = defineProps<{
   canCapture: boolean
   ready: (name: string) => boolean
 }>()
+const t = props.messages
 const emit = defineEmits<{
   select: [operation: string, name: string]
   snapshot: [name: string]
 }>()
 const zoom = ref('')
+const dialog = ref<HTMLDialogElement>()
+async function enlarge(name: string) {
+  zoom.value = name
+  await nextTick()
+  dialog.value?.showModal()
+}
 const enlarged = computed(() => props.shots.get(zoom.value))
 const monitors = computed(() => [
   {
     id: 'program',
-    title: tr('Programa', 'Program'),
+    title: t.program,
     name: props.program,
     operation: 'SetCurrentProgramScene',
     enabled: true,
   },
   {
     id: 'preview',
-    title: tr('Previsualización', 'Preview'),
+    title: t.preview,
     name: props.preview,
     operation: 'SetCurrentPreviewScene',
     enabled: props.studio,
@@ -57,13 +63,13 @@ const monitors = computed(() => [
         <button
           type="button"
           class="snapshot flex items-center justify-center gap-1.5"
-          :aria-label="tr('Captura', 'Snapshot')"
-          :title="tr('Captura', 'Snapshot') + ' · ' + (bus.name || bus.title)"
+          :aria-label="t.snapshot"
+          :title="t.snapshot + ' · ' + (bus.name || bus.title)"
           :disabled="!bus.name || !bus.enabled || !canCapture || busy"
           @click="emit('snapshot', bus.name)"
         >
           <Camera :size="16" aria-hidden="true" />
-          <span>{{ tr('Captura', 'Snapshot') }}</span>
+          <span>{{ t.snapshot }}</span>
         </button>
       </div>
       <div class="screen relative grid place-items-center">
@@ -71,8 +77,8 @@ const monitors = computed(() => [
           v-if="bus.name && shots.has(bus.name) && bus.enabled"
           class="frame"
           type="button"
-          :aria-label="tr('Ampliar imagen', 'Enlarge image') + ' · ' + bus.name"
-          @click="zoom = bus.name"
+          :aria-label="t.enlargeImage + ' · ' + bus.name"
+          @click="enlarge(bus.name)"
         >
           <img :src="shots.get(bus.name)?.url" :alt="bus.name" />
           <span class="stamp flex items-center gap-1.5 tabular-nums">
@@ -83,13 +89,11 @@ const monitors = computed(() => [
         <div v-else class="legend grid justify-items-center gap-2">
           <template v-if="!bus.enabled">
             <MonitorOff :size="22" aria-hidden="true" />
-            <span>{{ tr('Modo estudio', 'Studio Mode') }} · {{ tr('Desactivada', 'Off') }}</span>
+            <span>{{ t.studioMode }} · {{ t.off }}</span>
           </template>
           <template v-else>
             <Scan :size="27" aria-hidden="true" />
-            <span>{{
-              !bus.name || !canCapture ? tr('No disponible', 'Unavailable') : '640 × 360'
-            }}</span>
+            <span>{{ !bus.name || !canCapture ? t.unavailable : '640 × 360' }}</span>
           </template>
         </div>
       </div>
@@ -109,15 +113,22 @@ const monitors = computed(() => [
         <ChevronDown class="chevron" :size="16" aria-hidden="true" />
       </div>
     </div>
-    <Dialog
+    <dialog
+      ref="dialog"
       v-if="zoom && enlarged"
       class="zoom"
-      :title="tr('Captura', 'Snapshot') + ' · ' + zoom"
+      aria-labelledby="caption"
       @close="zoom = ''"
     >
+      <div class="flex items-center justify-between gap-2">
+        <h3 id="caption">{{ t.snapshot }} · {{ zoom }}</h3>
+        <button type="button" :aria-label="t.close" @click="dialog?.close()">
+          <X :size="20" />
+        </button>
+      </div>
       <img :src="enlarged.url" :alt="zoom" />
       <p class="tabular-nums">{{ enlarged.received }}</p>
-    </Dialog>
+    </dialog>
   </div>
 </template>
 
@@ -258,7 +269,18 @@ h2::before {
   color: var(--quiet);
   pointer-events: none;
 }
+.zoom::backdrop {
+  background: #000a;
+}
+.zoom button {
+  min-width: 44px;
+  min-height: 44px;
+}
 .zoom {
+  background: var(--panel);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 12px;
   width: min(94vw, 830px);
   padding: 16px;
   overflow-wrap: anywhere;

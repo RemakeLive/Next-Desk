@@ -2,7 +2,6 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   Aperture,
-  ArrowLeft,
   ArrowRightLeft,
   ArrowUpRight,
   AudioLines,
@@ -35,7 +34,7 @@ import {
 } from '@lucide/vue'
 import ObsMonitors from './ObsMonitors.vue'
 import ObsMeters from './ObsMeters.vue'
-import { tr } from '../registry.ts'
+import ObsNumber from './ObsNumber.vue'
 import {
   fieldValue,
   label,
@@ -49,17 +48,21 @@ import {
   type Operation,
 } from './model.ts'
 
-const props = defineProps<{ api: <T>(route: string, body: unknown) => Promise<T> }>()
-const emit = defineEmits<{ close: [] }>()
+defineOptions({ inheritAttrs: false })
+const props = defineProps<{
+  invoke: <T>(command: string, args: Data) => Promise<T>
+  messages: Record<string, string>
+}>()
+const t = props.messages
 const inventory = ref<Inventory>()
 const error = ref('')
 const busy = ref(false)
 const section = ref<'scenes' | 'audio' | 'outputs' | 'catalog'>('scenes')
 const tabs = [
-  ['scenes', tr('Escenas', 'Scenes'), Layers],
-  ['audio', tr('Audio', 'Audio'), AudioLines],
-  ['outputs', tr('Salidas', 'Outputs'), Radio],
-  ['catalog', tr('Operaciones', 'Operations'), SquareTerminal],
+  ['scenes', t.scenes, Layers],
+  ['audio', t.audio, AudioLines],
+  ['outputs', t.outputs, Radio],
+  ['catalog', t.operations, SquareTerminal],
 ] as const
 const data = ref<Record<string, Data>>({})
 const editorScene = ref('')
@@ -69,8 +72,8 @@ const shots = ref(new Map<string, { url: string; received: string }>())
 const imageFormat = computed(() =>
   inventory.value?.imageFormats.find((format) => ['png', 'jpeg', 'jpg', 'webp'].includes(format)),
 )
-const backButton = ref<HTMLButtonElement>()
 const tabsBar = ref<HTMLElement>()
+const operationForm = ref<HTMLFormElement>()
 const operationHeading = ref<HTMLHeadingElement>()
 const mixerInput = ref<HTMLSelectElement>()
 const levels = ref<Record<string, number>>({})
@@ -134,7 +137,7 @@ const ready = (name: string) => dispatchReady.value && byName.value.get(name)?.a
 
 const outputs = [
   {
-    label: tr('Grabación', 'Recording'),
+    label: t.recording,
     icon: CircleDot,
     read: 'GetRecordStatus',
     start: 'StartRecord',
@@ -142,7 +145,7 @@ const outputs = [
     extras: ['PauseRecord', 'ResumeRecord', 'SplitRecordFile', 'CreateRecordChapter'],
   },
   {
-    label: tr('Emisión', 'Streaming'),
+    label: t.streaming,
     icon: Radio,
     read: 'GetStreamStatus',
     start: 'StartStream',
@@ -150,7 +153,7 @@ const outputs = [
     extras: ['SendStreamCaption'],
   },
   {
-    label: tr('Repetición', 'Replay buffer'),
+    label: t.replayBuffer,
     icon: RotateCcw,
     read: 'GetReplayBufferStatus',
     start: 'StartReplayBuffer',
@@ -158,7 +161,7 @@ const outputs = [
     extras: ['SaveReplayBuffer'],
   },
   {
-    label: tr('Cámara virtual', 'Virtual camera'),
+    label: t.virtualCamera,
     icon: Video,
     read: 'GetVirtualCamStatus',
     start: 'StartVirtualCam',
@@ -186,11 +189,7 @@ const inputReads = [
 ]
 const outputState = (name: string) => (ready(name) ? data.value[name]?.outputActive : undefined)
 const outputLabel = (name: string) =>
-  outputState(name) === true
-    ? tr('Activa', 'Active')
-    : outputState(name) === false
-      ? tr('Inactiva', 'Inactive')
-      : '—'
+  outputState(name) === true ? t.active : outputState(name) === false ? t.inactive : '—'
 
 function mix(name: string) {
   selectedInput.value = name
@@ -209,9 +208,9 @@ function showSection(id: typeof section.value) {
 }
 
 function operationState(entry: Operation) {
-  if (entry.reason) return tr('Restringida', 'Restricted')
-  if (!entry.permitted) return tr('Sin permiso', 'No permission')
-  if (!entry.available) return tr('No disponible', 'Unavailable')
+  if (entry.reason) return t.restricted
+  if (!entry.permitted) return t.noPermission
+  if (!entry.available) return t.unavailable
   return ''
 }
 
@@ -225,8 +224,8 @@ let generation = 0
 async function request<T>(body: Data) {
   const sent = generation
   try {
-    const reply = await props.api<T>('obs', body)
-    if (sent !== generation) throw Error(tr('No disponible', 'Unavailable'))
+    const reply = await props.invoke<T>('obs.control', body)
+    if (sent !== generation) throw Error(t.unavailable)
     return reply
   } catch (failure) {
     if (sent === generation && (failure as { status?: number })?.status === 403) {
@@ -323,6 +322,45 @@ async function refreshInput() {
   )
 }
 
+async function refreshEvents(current: Inventory) {
+  const reply = await request<Events>({ op: 'events', after: cursor })
+  if (reply.grantRevision !== current.grantRevision) {
+    resetCollection()
+    inventory.value = undefined
+    await connect()
+    return
+  }
+  const moved = reply.collectionEpoch !== current.collectionEpoch
+  current.connected = reply.connected
+  current.transitioning = reply.transitioning
+  current.capabilitiesStale = reply.capabilitiesStale
+  current.collectionEpoch = reply.collectionEpoch
+  cursor = reply.cursor
+  if (moved) resetCollection()
+  if (!reply.connected) levels.value = {}
+  if (reply.events.length)
+    recentEvents.value = [...reply.events.reverse(), ...recentEvents.value].slice(0, 15)
+  if (reply.events.length || reply.gap) refreshNeeded = true
+  if (reply.meters) {
+    levels.value = Object.fromEntries(
+      records(reply.meters.inputs).map((entry) => {
+        const channels = Array.isArray(entry.inputLevelsMul) ? entry.inputLevelsMul : []
+        const peak = Math.max(
+          0,
+          ...channels.map((channel) => (Array.isArray(channel) ? Number(channel[1] ?? 0) : 0)),
+        )
+        return [nameOf(entry.inputName), Math.min(1, peak)]
+      }),
+    )
+  }
+  if (reply.connected && !reply.transitioning && (moved || reply.capabilitiesStale)) {
+    await connect()
+  } else if (dispatchReady.value && refreshNeeded && Date.now() - lastRefresh > 900) {
+    refreshNeeded = false
+    await refresh()
+  }
+}
+
 async function tick() {
   if (stopped) return
   if (!busy.value && !polling && inventory.value?.configured !== false) {
@@ -333,38 +371,7 @@ async function tick() {
       } else if (
         inventory.value.operations.some((entry) => entry.permitted && entry.scope === 'read')
       ) {
-        const reply = await request<Events>({ op: 'events', after: cursor })
-        const moved = reply.collectionEpoch !== inventory.value.collectionEpoch
-        inventory.value.connected = reply.connected
-        inventory.value.transitioning = reply.transitioning
-        inventory.value.capabilitiesStale = reply.capabilitiesStale
-        inventory.value.collectionEpoch = reply.collectionEpoch
-        cursor = reply.cursor
-        if (moved) resetCollection()
-        if (!reply.connected) levels.value = {}
-        if (reply.events.length)
-          recentEvents.value = [...reply.events.reverse(), ...recentEvents.value].slice(0, 15)
-        if (reply.events.length || reply.gap) refreshNeeded = true
-        if (reply.meters) {
-          levels.value = Object.fromEntries(
-            records(reply.meters.inputs).map((entry) => {
-              const channels = Array.isArray(entry.inputLevelsMul) ? entry.inputLevelsMul : []
-              const peak = Math.max(
-                0,
-                ...channels.map((channel) =>
-                  Array.isArray(channel) ? Number(channel[1] ?? 0) : 0,
-                ),
-              )
-              return [nameOf(entry.inputName), Math.min(1, peak)]
-            }),
-          )
-        }
-        if (reply.connected && !reply.transitioning && (moved || reply.capabilitiesStale)) {
-          await connect()
-        } else if (dispatchReady.value && refreshNeeded && Date.now() - lastRefresh > 900) {
-          refreshNeeded = false
-          await refresh()
-        }
+        await refreshEvents(inventory.value)
       } else if (Date.now() - lastConnect > 3500) {
         await connect()
       }
@@ -386,6 +393,17 @@ async function call(name: string, args: Data = {}, update = !name.startsWith('Ge
     if (submitted) result.value = undefined
     const reply = await request<{ data: Data }>({ op: 'call', operation: name, args })
     if (submitted === form.value) result.value = reply.data
+    // Reflect an acknowledged edit before re-enabling its input. Otherwise the next
+    // change can compare equal to stale DOM state and the browser skips it.
+    if (name === 'SetCurrentSceneTransitionDuration' && data.value.GetCurrentSceneTransition)
+      data.value.GetCurrentSceneTransition.transitionDuration = args.transitionDuration
+    if (
+      name === 'SetInputVolume' &&
+      args.inputName === selectedInput.value &&
+      typeof args.inputVolumeDb === 'number' &&
+      data.value.GetInputVolume
+    )
+      data.value.GetInputVolume.inputVolumeDb = args.inputVolumeDb
     if (name === 'GetSourceScreenshot' && typeof reply.data.imageData === 'string') {
       const scene = String(args.sourceName)
       // The time is local receipt time, never an inferred OBS frame timestamp.
@@ -436,14 +454,32 @@ function argumentsFor(op: Operation): Data {
   return args
 }
 
+function operationKey(event: KeyboardEvent) {
+  if (event.isComposing || event.target instanceof HTMLTextAreaElement) return
+  if (event.repeat) {
+    event.preventDefault()
+    return
+  }
+  if (event.target instanceof HTMLInputElement) {
+    event.preventDefault()
+    void submitForm()
+  }
+}
+
 async function submitForm(enqueue = false) {
-  if (!active.value || !ready(active.value.name)) return
+  if (
+    !active.value ||
+    !ready(active.value.name) ||
+    busy.value ||
+    !operationForm.value?.reportValidity()
+  )
+    return
   try {
     const args = argumentsFor(active.value)
     if (enqueue) queued.value.push({ operation: active.value.name, args })
     else await call(active.value.name, args)
   } catch (failure) {
-    error.value = tr('Campo inválido', 'Invalid field') + ' · ' + message(failure)
+    error.value = t.invalidField + ' · ' + message(failure)
   }
 }
 
@@ -464,23 +500,8 @@ async function sendBatch() {
   }
 }
 
-function commitLevel(event: Event) {
-  const input = event.currentTarget as HTMLInputElement
-  const value = input.valueAsNumber
-  if (!Number.isFinite(value) || !input.validity.valid) {
-    input.value = String(data.value.GetInputVolume?.inputVolumeDb ?? '')
-    return
-  }
+function commitLevel(value: number) {
   void call('SetInputVolume', { inputName: selectedInput.value, inputVolumeDb: value })
-}
-
-function commitDuration(event: Event) {
-  const input = event.currentTarget as HTMLInputElement
-  if (!Number.isFinite(input.valueAsNumber) || !input.validity.valid) {
-    input.value = String(data.value.GetCurrentSceneTransition?.transitionDuration ?? '')
-    return
-  }
-  void call('SetCurrentSceneTransitionDuration', { transitionDuration: input.valueAsNumber })
 }
 
 function chooseScene() {
@@ -534,7 +555,6 @@ watch([query, category], () => {
   if (!filtered.value.some((op) => op.name === operation.value)) setOperation('')
 })
 onMounted(async () => {
-  backButton.value?.focus()
   await connect()
   void tick()
 })
@@ -549,20 +569,10 @@ onUnmounted(() => {
   <main class="obs-workspace">
     <header class="obs-bar">
       <div class="brand flex items-center gap-2">
-        <button
-          ref="backButton"
-          type="button"
-          class="tool"
-          :title="tr('Atrás', 'Back')"
-          :aria-label="tr('Atrás', 'Back')"
-          @click="emit('close')"
-        >
-          <ArrowLeft :size="19" />
-        </button>
         <Aperture :size="22" aria-hidden="true" />
         <h1>OBS Studio</h1>
       </div>
-      <nav ref="tabsBar" class="obs-tabs" :aria-label="tr('Controles de OBS', 'OBS controls')">
+      <nav ref="tabsBar" class="obs-tabs" :aria-label="t.obsControls">
         <button
           v-for="[id, title, icon] in tabs"
           :key="id"
@@ -582,18 +592,18 @@ onUnmounted(() => {
         >
           {{
             inventory?.transitioning
-              ? tr('Cambiando colección de escenas', 'Changing scene collection')
+              ? t.changingSceneCollection
               : inventory?.connected
                 ? 'v' + inventory.obsVersion
-                : tr('Desconectado', 'Disconnected')
+                : t.disconnected
           }}
         </span>
         <button
           type="button"
           class="tool"
           :disabled="busy"
-          :title="tr('Actualizar', 'Refresh')"
-          :aria-label="tr('Actualizar', 'Refresh')"
+          :title="t.refresh"
+          :aria-label="t.refresh"
           @click="connect"
         >
           <RefreshCw :size="16" />
@@ -604,20 +614,16 @@ onUnmounted(() => {
     <div v-if="error" class="notice flex items-center gap-2" role="alert">
       <CircleAlert :size="17" aria-hidden="true" />
       <p class="flex-1">{{ error }}</p>
-      <button type="button" class="tool" :aria-label="tr('Cerrar', 'Close')" @click="error = ''">
+      <button type="button" class="tool" :aria-label="t.close" @click="error = ''">
         <X :size="16" />
       </button>
     </div>
     <p v-if="inventory && !inventory.configured" class="notice">
-      {{
-        tr(
-          'Activa OBS WebSocket en el equipo y configura NEXT_DESK_OBS_PORT.',
-          'Enable OBS WebSocket on the host and set NEXT_DESK_OBS_PORT.',
-        )
-      }}
+      {{ t.setupRequired }}
     </p>
     <section v-if="section === 'scenes'" class="obs-deck grid">
       <ObsMonitors
+        :messages="t"
         :key="inventory?.collectionEpoch"
         :program="program"
         :preview="preview"
@@ -633,9 +639,9 @@ onUnmounted(() => {
 
       <section class="obs-card transitions">
         <div class="bar flex items-center justify-between gap-2">
-          <h2>{{ tr('Transiciones', 'Transitions') }}</h2>
+          <h2>{{ t.transitions }}</h2>
           <label class="obs-switch flex items-center gap-2">
-            {{ tr('Modo estudio', 'Studio Mode') }}
+            {{ t.studioMode }}
             <input
               type="checkbox"
               :checked="studio"
@@ -650,7 +656,7 @@ onUnmounted(() => {
         </div>
         <div class="obs-transition-controls grid items-end gap-3">
           <label>
-            {{ tr('Transición', 'Transition') }}
+            {{ t.transition }}
             <select
               :value="data.GetSceneTransitionList?.currentSceneTransitionName"
               :disabled="!ready('SetCurrentSceneTransition') || busy"
@@ -670,15 +676,18 @@ onUnmounted(() => {
             </select>
           </label>
           <label>
-            {{ tr('Duración (ms)', 'Duration (ms)') }}
-            <input
+            {{ t.durationMs }}
+            <ObsNumber
+              :key="inventory?.collectionEpoch"
               type="number"
               min="50"
               max="20000"
               step="1"
               :value="data.GetCurrentSceneTransition?.transitionDuration"
               :disabled="!ready('SetCurrentSceneTransitionDuration') || busy"
-              @change="commitDuration"
+              @commit="
+                (value) => call('SetCurrentSceneTransitionDuration', { transitionDuration: value })
+              "
             />
           </label>
           <label class="lever flex items-center gap-3"
@@ -702,16 +711,16 @@ onUnmounted(() => {
             @click="call('TriggerStudioModeTransition')"
           >
             <ArrowRightLeft :size="17" aria-hidden="true" />
-            {{ tr('Aplicar transición', 'Run transition') }}
+            {{ t.runTransition }}
           </button>
         </div>
       </section>
 
       <section class="obs-card sources">
         <div class="bar flex items-center justify-between gap-3">
-          <h2>{{ tr('Elementos y fuentes', 'Items and sources') }}</h2>
+          <h2>{{ t.itemsAndSources }}</h2>
           <label class="scene-choice grid items-center gap-2">
-            {{ tr('Escena', 'Scene') }}
+            {{ t.scene }}
             <select v-model="editorScene" :disabled="!scenes.length" @change="chooseScene">
               <option
                 v-for="scene in scenes"
@@ -732,10 +741,10 @@ onUnmounted(() => {
         >
           <Layers :size="16" aria-hidden="true" />
           <strong class="flex-1" :title="String(item.sourceName)">{{ item.sourceName }}</strong>
-          <label class="item-tool" :title="tr('Visible', 'Visible')">
+          <label class="item-tool" :title="t.visible">
             <input
               type="checkbox"
-              :aria-label="tr('Visible', 'Visible')"
+              :aria-label="t.visible"
               :checked="item.sceneItemEnabled === true"
               :disabled="!ready('SetSceneItemEnabled') || busy"
               @change="
@@ -749,10 +758,10 @@ onUnmounted(() => {
             <Eye v-if="item.sceneItemEnabled" :size="17" aria-hidden="true" />
             <EyeOff v-else :size="17" aria-hidden="true" />
           </label>
-          <label class="item-tool" :title="tr('Bloqueado', 'Locked')">
+          <label class="item-tool" :title="t.locked">
             <input
               type="checkbox"
-              :aria-label="tr('Bloqueado', 'Locked')"
+              :aria-label="t.locked"
               :checked="item.sceneItemLocked === true"
               :disabled="!ready('SetSceneItemLocked') || busy"
               @change="
@@ -769,74 +778,71 @@ onUnmounted(() => {
           <button
             type="button"
             class="tool"
-            :aria-label="tr('Transformar', 'Transform')"
-            :title="tr('Transformar', 'Transform')"
+            :aria-label="t.transform"
+            :title="t.transform"
             :disabled="!ready('SetSceneItemTransform')"
             @click="
               go('SetSceneItemTransform', { sceneName: editorScene, sceneItemId: item.sceneItemId })
             "
           >
-            <Scan :size="17" aria-hidden="true" /><span>{{ tr('Transformar', 'Transform') }}</span>
+            <Scan :size="17" aria-hidden="true" /><span>{{ t.transform }}</span>
           </button>
           <button
             type="button"
             class="tool"
-            :aria-label="tr('Filtros', 'Filters')"
-            :title="tr('Filtros', 'Filters')"
+            :aria-label="t.filters"
+            :title="t.filters"
             :disabled="!ready('GetSourceFilterList')"
             @click="go('GetSourceFilterList', { sourceName: item.sourceName })"
           >
-            <SlidersHorizontal :size="16" aria-hidden="true" /><span>{{
-              tr('Filtros', 'Filters')
-            }}</span>
+            <SlidersHorizontal :size="16" aria-hidden="true" /><span>{{ t.filters }}</span>
           </button>
         </div>
         <p v-if="!sceneItems.length" class="availability">
           {{
             !ready('GetSceneItemList') || editorSceneItems?.failed
-              ? tr('No disponible', 'Unavailable')
+              ? t.unavailable
               : editorSceneItems
-                ? tr('Sin fuentes en esta escena', 'No sources in this scene')
+                ? t.noSourcesInThisScene
                 : '—'
           }}
         </p>
         <div class="source-actions flex flex-wrap gap-2">
           <button type="button" :disabled="!ready('CreateScene')" @click="go('CreateScene')">
-            <Plus :size="16" aria-hidden="true" />{{ tr('Añadir escena', 'Add scene') }}
+            <Plus :size="16" aria-hidden="true" />{{ t.addScene }}
           </button>
           <button
             type="button"
             :disabled="!ready('CreateInput')"
             @click="go('CreateInput', { sceneName: editorScene })"
           >
-            <Plus :size="16" aria-hidden="true" />{{ tr('Añadir fuente', 'Add source') }}
+            <Plus :size="16" aria-hidden="true" />{{ t.addSource }}
           </button>
           <button
             type="button"
             :disabled="!ready('CreateSceneItem')"
             @click="go('CreateSceneItem', { sceneName: editorScene })"
           >
-            <ListPlus :size="17" aria-hidden="true" />{{
-              tr('Añadir fuente existente', 'Add existing source')
-            }}
+            <ListPlus :size="17" aria-hidden="true" />{{ t.addExistingSource }}
           </button>
         </div>
       </section>
       <div class="rail">
         <section class="obs-card meter-summary">
           <div class="bar flex items-center justify-between">
-            <h2>{{ tr('Medidores de entrada', 'Input meters') }}</h2>
+            <h2>{{ t.inputMeters }}</h2>
             <button
               type="button"
               class="tool"
-              :aria-label="tr('Mezcla y monitorización', 'Mixer and monitoring')"
-              :title="tr('Mezcla y monitorización', 'Mixer and monitoring')"
+              :aria-label="t.mixerAndMonitoring"
+              :title="t.mixerAndMonitoring"
               @click="showSection('audio')"
             >
               <ArrowUpRight :size="17" />
             </button>
           </div>
           <ObsMeters
+            :messages="t"
             :levels="levels"
             :inputs="inputNames"
             :permitted="canReadMeters"
@@ -846,12 +852,12 @@ onUnmounted(() => {
 
         <section class="obs-card output-summary">
           <div class="bar flex items-center justify-between">
-            <h2>{{ tr('Salidas', 'Outputs') }}</h2>
+            <h2>{{ t.outputs }}</h2>
             <button
               type="button"
               class="tool"
-              :aria-label="tr('Ir a ', 'Go to ') + tr('Salidas', 'Outputs')"
-              :title="tr('Salidas', 'Outputs')"
+              :aria-label="t.goTo + t.outputs"
+              :title="t.outputs"
               @click="showSection('outputs')"
             >
               <ArrowUpRight :size="17" />
@@ -877,9 +883,10 @@ onUnmounted(() => {
       <section class="obs-card">
         <div class="bar flex items-center gap-2">
           <AudioLines :size="17" aria-hidden="true" />
-          <h2>{{ tr('Medidores de entrada', 'Input meters') }}</h2>
+          <h2>{{ t.inputMeters }}</h2>
         </div>
         <ObsMeters
+          :messages="t"
           :levels="levels"
           :inputs="inputNames"
           :selected="selectedInput"
@@ -890,11 +897,11 @@ onUnmounted(() => {
       <section class="obs-card">
         <div class="bar flex items-center gap-2">
           <Headphones :size="17" aria-hidden="true" />
-          <h2>{{ tr('Mezcla y monitorización', 'Mixer and monitoring') }}</h2>
+          <h2>{{ t.mixerAndMonitoring }}</h2>
         </div>
         <div class="controls grid gap-3">
           <label
-            >{{ tr('Entrada', 'Input') }}
+            >{{ t.input }}
             <select ref="mixerInput" v-model="selectedInput" :disabled="!inputNames.length">
               <option value="">—</option>
               <option
@@ -921,30 +928,32 @@ onUnmounted(() => {
                   "
                 />
                 <VolumeX v-if="data.GetInputMute?.inputMuted" :size="17" aria-hidden="true" />
-                <Volume2 v-else :size="17" aria-hidden="true" />{{ tr('Silenciar', 'Mute') }}</label
+                <Volume2 v-else :size="17" aria-hidden="true" />{{ t.mute }}</label
               >
               <label
-                >{{ tr('Volumen (dB)', 'Volume (dB)') }}
-                <input
+                >{{ t.volumeDB }}
+                <ObsNumber
+                  :key="selectedInput"
                   type="number"
                   min="-100"
                   max="26"
                   step="any"
                   :value="data.GetInputVolume?.inputVolumeDb"
                   :disabled="!ready('SetInputVolume') || busy"
-                  @change="commitLevel"
+                  @commit="commitLevel"
               /></label>
             </div>
-            <input
+            <ObsNumber
+              :key="selectedInput"
               v-if="typeof data.GetInputVolume?.inputVolumeDb === 'number'"
               type="range"
               min="-100"
               max="26"
               step="0.5"
-              :aria-label="tr('Volumen (dB)', 'Volume (dB)')"
+              :aria-label="t.volumeDB"
               :value="data.GetInputVolume.inputVolumeDb"
               :disabled="!ready('SetInputVolume') || busy"
-              @change="commitLevel"
+              @commit="commitLevel"
             />
             <label
               class="obs-switch flex items-center gap-2"
@@ -960,10 +969,10 @@ onUnmounted(() => {
                   })
                 "
               />
-              {{ tr('Monitorización', 'Monitoring') }}</label
+              {{ t.monitoring }}</label
             >
             <label v-else
-              >{{ tr('Monitorización', 'Monitoring') }}
+              >{{ t.monitoring }}
               <select
                 :value="data.GetInputAudioMonitorType?.monitorType"
                 :disabled="!ready('SetInputAudioMonitorType') || busy"
@@ -974,12 +983,12 @@ onUnmounted(() => {
                   })
                 "
               >
-                <option value="OBS_MONITORING_TYPE_NONE">{{ tr('Desactivada', 'Off') }}</option>
+                <option value="OBS_MONITORING_TYPE_NONE">{{ t.off }}</option>
                 <option value="OBS_MONITORING_TYPE_MONITOR_ONLY">
-                  {{ tr('Solo monitor', 'Monitor only') }}
+                  {{ t.monitorOnly }}
                 </option>
                 <option value="OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT">
-                  {{ tr('Monitor y salida', 'Monitor and output') }}
+                  {{ t.monitorAndOutput }}
                 </option>
               </select>
             </label>
@@ -988,13 +997,13 @@ onUnmounted(() => {
                 :disabled="!ready('SetInputAudioTracks')"
                 @click="go('SetInputAudioTracks', { inputName: selectedInput })"
               >
-                {{ tr('Pistas', 'Tracks') }}
+                {{ t.tracks }}
               </button>
               <button
                 :disabled="!ready('SetInputAudioSyncOffset')"
                 @click="go('SetInputAudioSyncOffset', { inputName: selectedInput })"
               >
-                {{ tr('Sincronización', 'Sync offset') }}
+                {{ t.syncOffset }}
               </button>
             </div>
           </template>
@@ -1024,7 +1033,7 @@ onUnmounted(() => {
               class="start"
               @click="go(out.start)"
             >
-              <Play :size="14" aria-hidden="true" />{{ tr('Iniciar', 'Start')
+              <Play :size="14" aria-hidden="true" />{{ t.start
               }}<ChevronRight :size="14" aria-hidden="true" />
             </button>
             <button
@@ -1032,7 +1041,7 @@ onUnmounted(() => {
               class="stop"
               @click="call(out.stop)"
             >
-              <Square :size="13" aria-hidden="true" />{{ tr('Detener', 'Stop') }}
+              <Square :size="13" aria-hidden="true" />{{ t.stop }}
             </button>
             <button
               v-for="name in out.extras"
@@ -1048,11 +1057,11 @@ onUnmounted(() => {
       <section class="obs-card">
         <div class="bar flex items-center gap-2">
           <MonitorPlay :size="17" aria-hidden="true" />
-          <h2>{{ tr('Reproducción', 'Media playback') }}</h2>
+          <h2>{{ t.mediaPlayback }}</h2>
         </div>
         <div class="controls grid gap-3">
           <label
-            >{{ tr('Entrada', 'Input') }}
+            >{{ t.input }}
             <select v-model="selectedInput" :disabled="!inputNames.length">
               <option value="">—</option>
               <option
@@ -1070,9 +1079,9 @@ onUnmounted(() => {
           <div class="flex flex-wrap gap-2">
             <button
               v-for="[text, action] in [
-                [tr('Reproducir', 'Play'), 'PLAY'],
-                [tr('Pausar', 'Pause'), 'PAUSE'],
-                [tr('Detener', 'Stop'), 'STOP'],
+                [t.play, 'PLAY'],
+                [t.pause, 'PAUSE'],
+                [t.stop, 'STOP'],
               ]"
               :key="action"
               :disabled="!selectedInput || !ready('TriggerMediaInputAction') || busy"
@@ -1093,7 +1102,7 @@ onUnmounted(() => {
               :disabled="!selectedInput || !ready('SetMediaInputCursor')"
               @click="go('SetMediaInputCursor', { inputName: selectedInput })"
             >
-              {{ tr('Ir a posición', 'Seek') }}
+              {{ t.seek }}
             </button>
           </div>
         </div>
@@ -1104,7 +1113,7 @@ onUnmounted(() => {
       <section class="obs-card inventory">
         <div class="bar flex items-center gap-2">
           <SquareTerminal :size="17" aria-hidden="true" />
-          <h2 class="flex-1">{{ tr('Operaciones', 'Operations') }}</h2>
+          <h2 class="flex-1">{{ t.operations }}</h2>
           <span class="count tabular-nums"
             >{{ filtered.length }} / {{ inventory?.operations.length ?? 0 }}</span
           >
@@ -1112,20 +1121,20 @@ onUnmounted(() => {
         <div class="controls grid gap-2">
           <div class="search-fields grid grid-cols-2 gap-2">
             <label
-              >{{ tr('Categoría', 'Category') }}
+              >{{ t.category }}
               <select v-model="category">
-                <option value="">{{ tr('Todas', 'All') }}</option>
+                <option value="">{{ t.all }}</option>
                 <option v-for="opt in categories" :key="opt">{{ opt }}</option>
               </select></label
             >
-            <label>{{ tr('Buscar', 'Search') }} <input v-model="query" type="search" /></label>
+            <label>{{ t.search }} <input v-model="query" type="search" /></label>
           </div>
           <select
             v-if="filtered.length"
             size="11"
             class="obs-operations"
             :value="operation"
-            :aria-label="tr('Operación', 'Operation')"
+            :aria-label="t.operation"
             @change="setOperation(($event.target as HTMLSelectElement).value)"
           >
             <option
@@ -1138,10 +1147,10 @@ onUnmounted(() => {
               }}{{ operationState(entry) ? ' · ' + operationState(entry) : '' }}
             </option>
           </select>
-          <p v-else class="availability">{{ tr('Sin resultados', 'No matches') }}</p>
+          <p v-else class="availability">{{ t.noMatches }}</p>
         </div>
         <details>
-          <summary>{{ tr('Eventos', 'Events') }} · {{ inventory?.events.length ?? 0 }}</summary>
+          <summary>{{ t.events }} · {{ inventory?.events.length ?? 0 }}</summary>
           <ul>
             <li v-for="event in inventory?.events" :key="event.name">
               {{ event.name }} · {{ event.scope }}
@@ -1150,20 +1159,15 @@ onUnmounted(() => {
         </details>
       </section>
       <div class="obs-card executor">
-        <form v-if="active" @submit.prevent="submitForm()">
+        <!-- The sandbox blocks form submission. Validate locally and send only through invoke. -->
+        <form v-if="active" ref="operationForm" @submit.prevent @keydown.enter="operationKey">
           <div class="bar flex items-center justify-between gap-2">
             <h2 ref="operationHeading" tabindex="-1">{{ label(active.name) }}</h2>
             <span v-if="active.available" class="state">v{{ active.since }}</span>
           </div>
           <div class="controls grid gap-3">
             <p v-if="!active.available || active.reason" class="state">
-              {{
-                active.reason ||
-                tr(
-                  'Operación no disponible con la versión o permiso actual.',
-                  'This operation is unavailable with the current version or permissions.',
-                )
-              }}
+              {{ active.reason || t.operationUnavailable }}
             </p>
             <label
               v-for="field in active.input.filter((f) => !f.name.includes('.'))"
@@ -1196,23 +1200,26 @@ onUnmounted(() => {
               />
             </label>
             <div class="flex flex-wrap gap-2">
-              <button type="submit" class="primary-action" :disabled="!ready(active.name) || busy">
-                {{ tr('Ejecutar', 'Run') }}
+              <button
+                type="button"
+                @click="submitForm()"
+                class="primary-action"
+                :disabled="!ready(active.name) || busy"
+              >
+                {{ t.run }}
               </button>
               <button
                 type="button"
                 :disabled="!ready(active.name) || queued.length >= 16 || busy"
                 @click="submitForm(true)"
               >
-                <ListPlus :size="17" aria-hidden="true" />{{ tr('Añadir al lote', 'Add to batch') }}
+                <ListPlus :size="17" aria-hidden="true" />{{ t.addToBatch }}
               </button>
             </div>
           </div>
         </form>
         <div v-else class="choose flex items-center justify-center gap-2">
-          <Search :size="17" aria-hidden="true" />{{
-            tr('Elige una operación', 'Choose an operation')
-          }}
+          <Search :size="17" aria-hidden="true" />{{ t.chooseAnOperation }}
         </div>
         <div v-if="queued.length" class="batch controls">
           <ol>
@@ -1221,7 +1228,7 @@ onUnmounted(() => {
               <button
                 type="button"
                 class="tool"
-                :aria-label="tr('Quitar', 'Remove')"
+                :aria-label="t.remove"
                 @click="queued.splice(index, 1)"
               >
                 <X :size="16" />
@@ -1229,18 +1236,44 @@ onUnmounted(() => {
             </li>
           </ol>
           <button :disabled="busy || !dispatchReady" @click="sendBatch">
-            {{ tr('Ejecutar lote', 'Run batch') }}
+            {{ t.runBatch }}
           </button>
         </div>
         <pre v-if="result">{{ JSON.stringify(result, null, 2) }}</pre>
         <details v-if="recentEvents.length">
-          <summary>{{ tr('Eventos recientes', 'Recent events') }}</summary>
+          <summary>{{ t.recentEvents }}</summary>
           <pre>{{ JSON.stringify(recentEvents, null, 2) }}</pre>
         </details>
       </div>
     </section>
   </main>
 </template>
+<style>
+h1,
+h2,
+p,
+fieldset {
+  margin: 0;
+}
+button,
+input,
+select {
+  border: 0;
+  background: transparent;
+}
+button {
+  padding: 0;
+  touch-action: manipulation;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+svg {
+  flex: none;
+}
+</style>
+
 <style scoped>
 .obs-workspace {
   --panel: #1b1e23;
