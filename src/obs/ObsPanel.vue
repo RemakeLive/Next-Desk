@@ -30,6 +30,7 @@ const tabs = [
 ] as const
 const data = ref<Record<string, Data>>({})
 const editorScene = ref('')
+const editorSceneItems = ref<{ scene: string; items: Data[] }>()
 const selectedInput = ref('')
 const shots = ref<Record<string, string>>({})
 const levels = ref<Record<string, number>>({})
@@ -69,14 +70,22 @@ const filtered = computed(
 const active = computed(() => byName.value.get(operation.value))
 const studio = computed(() => data.value.GetStudioModeEnabled?.studioModeEnabled === true)
 const scenes = computed(() => records(data.value.GetSceneList?.scenes))
-const sceneItems = computed(() => records(data.value.GetSceneItemList?.sceneItems))
+const sceneItems = computed(() =>
+  editorSceneItems.value?.scene === editorScene.value ? editorSceneItems.value.items : [],
+)
 const inputs = computed(() => records(data.value.GetInputList?.inputs))
 const transitions = computed(() => records(data.value.GetSceneTransitionList?.transitions))
 const program = computed(() => nameOf(data.value.GetSceneList?.currentProgramSceneName))
 const preview = computed(() => nameOf(data.value.GetSceneList?.currentPreviewSceneName))
 const programLabel = computed(() => tr('Programa', 'Program'))
 const previewLabel = computed(() => tr('Previsualización', 'Preview'))
-const ready = (name: string) => byName.value.get(name)?.available === true
+const dispatchReady = computed(
+  () =>
+    inventory.value?.connected &&
+    !inventory.value.transitioning &&
+    !inventory.value.capabilitiesStale,
+)
+const ready = (name: string) => dispatchReady.value && byName.value.get(name)?.available === true
 
 const outputs = [
   {
@@ -132,14 +141,30 @@ function message(failure: unknown) {
   return failure instanceof Error ? failure.message : String(failure)
 }
 
+function resetCollection() {
+  data.value = {}
+  levels.value = {}
+  shots.value = {}
+  editorScene.value = ''
+  editorSceneItems.value = undefined
+  selectedInput.value = ''
+  queued.value = []
+  form.value = {}
+  result.value = undefined
+  pendingTBar = undefined
+}
+
 async function connect() {
   lastConnect = Date.now()
   busy.value = true
   try {
+    const previousEpoch = inventory.value?.collectionEpoch
     inventory.value = await props.api<Inventory>('obs', { op: 'inventory' })
+    if (previousEpoch !== undefined && previousEpoch !== inventory.value.collectionEpoch)
+      resetCollection()
     cursor = inventory.value.cursor
     error.value = inventory.value.connectionError?.error ?? ''
-    if (inventory.value.connected) await refresh()
+    if (dispatchReady.value) await refresh()
   } catch (failure) {
     error.value = message(failure)
   } finally {
@@ -149,12 +174,20 @@ async function connect() {
 
 async function refresh() {
   const calls: Call[] = quickReads.filter(ready).map((operation) => ({ operation, args: {} }))
-  if (editorScene.value && ready('GetSceneItemList')) {
-    calls.push({ operation: 'GetSceneItemList', args: { sceneName: editorScene.value } })
+  const scene = editorScene.value
+  if (scene && ready('GetSceneItemList')) {
+    calls.push({ operation: 'GetSceneItemList', args: { sceneName: scene } })
   }
   if (calls.length) {
     const { results } = await props.api<{ results: BatchRow[] }>('obs', { op: 'batch', calls })
-    for (const row of results) if (row.ok && row.data) data.value[row.operation] = row.data
+    for (const row of results) {
+      if (row.operation === 'GetSceneItemList') {
+        if (editorScene.value === scene)
+          editorSceneItems.value = { scene, items: records(row.data?.sceneItems) }
+      } else if (row.ok && row.data) {
+        data.value[row.operation] = row.data
+      }
+    }
   }
   if (!editorScene.value && program.value) {
     editorScene.value = program.value
@@ -195,8 +228,13 @@ async function tick() {
         inventory.value.operations.some((entry) => entry.permitted && entry.scope === 'read')
       ) {
         const reply = await props.api<Events>('obs', { op: 'events', after: cursor })
+        const moved = reply.collectionEpoch !== inventory.value.collectionEpoch
         inventory.value.connected = reply.connected
+        inventory.value.transitioning = reply.transitioning
+        inventory.value.capabilitiesStale = reply.capabilitiesStale
+        inventory.value.collectionEpoch = reply.collectionEpoch
         cursor = reply.cursor
+        if (moved) resetCollection()
         if (!reply.connected) levels.value = {}
         if (reply.events.length)
           recentEvents.value = [...reply.events.reverse(), ...recentEvents.value].slice(0, 15)
@@ -215,10 +253,14 @@ async function tick() {
             }),
           )
         }
-        if (reply.connected && refreshNeeded && Date.now() - lastRefresh > 900) {
+        if (reply.connected && !reply.transitioning && (moved || reply.capabilitiesStale)) {
+          await connect()
+        } else if (dispatchReady.value && refreshNeeded && Date.now() - lastRefresh > 900) {
           refreshNeeded = false
           await refresh()
         }
+      } else if (Date.now() - lastConnect > 3500) {
+        await connect()
       }
     } catch (failure) {
       error.value = message(failure)
@@ -283,7 +325,7 @@ function argumentsFor(op: Operation): Data {
 }
 
 async function submitForm(enqueue = false) {
-  if (!active.value?.available) return
+  if (!active.value || !ready(active.value.name)) return
   try {
     const args = argumentsFor(active.value)
     if (enqueue) queued.value.push({ operation: active.value.name, args })
@@ -294,7 +336,7 @@ async function submitForm(enqueue = false) {
 }
 
 async function sendBatch() {
-  if (busy.value || !queued.value.length) return
+  if (busy.value || !dispatchReady.value || !queued.value.length) return
   const calls = queued.value
   queued.value = []
   busy.value = true
@@ -310,6 +352,7 @@ async function sendBatch() {
 }
 
 function chooseScene() {
+  editorSceneItems.value = undefined
   refreshNeeded = true
 }
 
@@ -374,7 +417,13 @@ onUnmounted(() => {
       </Button>
       <h1>OBS Studio</h1>
       <span class="obs-status" role="status">
-        {{ inventory?.connected ? 'v' + inventory.obsVersion : tr('Desconectado', 'Disconnected') }}
+        {{
+          inventory?.transitioning
+            ? tr('Cambiando colección de escenas', 'Changing scene collection')
+            : inventory?.connected
+              ? 'v' + inventory.obsVersion
+              : tr('Desconectado', 'Disconnected')
+        }}
       </span>
       <Button class="subtle" :disabled="busy" @click="connect">
         <template #icon><RefreshCw :size="16" /></template>{{ tr('Actualizar', 'Refresh') }}
@@ -854,13 +903,13 @@ onUnmounted(() => {
             />
           </label>
           <div class="obs-actions">
-            <Button type="submit" :disabled="!active.available || busy">{{
+            <Button type="submit" :disabled="!ready(active.name) || busy">{{
               tr('Ejecutar', 'Run')
             }}</Button>
             <Button
               type="button"
               class="subtle"
-              :disabled="!active.available || queued.length >= 16 || busy"
+              :disabled="!ready(active.name) || queued.length >= 16 || busy"
               @click="submitForm(true)"
               >{{ tr('Añadir al lote', 'Add to batch') }}</Button
             >
@@ -880,7 +929,7 @@ onUnmounted(() => {
               </button>
             </li>
           </ol>
-          <Button :disabled="busy" @click="sendBatch">{{
+          <Button :disabled="busy || !dispatchReady" @click="sendBatch">{{
             tr('Ejecutar lote', 'Run batch')
           }}</Button>
         </div>

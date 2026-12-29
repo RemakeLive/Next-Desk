@@ -1,6 +1,6 @@
 import { preferences, showcase, scene } from './preferences.ts'
 import { catalog, tr, handler, install, type RemoteCatalog } from './registry.ts'
-import { computed, watch, onMounted, onUnmounted, ref } from 'vue'
+import { computed, watch, onMounted, onUnmounted, ref, type Ref } from 'vue'
 import {
   layout,
   padLabel,
@@ -16,7 +16,7 @@ import {
 
 import { installSwipe } from './swipe.js'
 import { backId, folder, isScreen } from './folders.ts'
-export function useDesk() {
+export function useDesk(shortcutsSuspended: Readonly<Ref<boolean>>) {
   const desk = ref<Desk>()
   const now = ref(Date.now())
   const feedback = ref('')
@@ -431,6 +431,7 @@ export function useDesk() {
     }
   }
   function keydown(event: KeyboardEvent) {
+    if (shortcutsSuspended.value) return
     if (
       !event.repeat &&
       !modal.value &&

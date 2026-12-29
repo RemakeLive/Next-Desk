@@ -12,6 +12,7 @@ const exec = promisify(execFile)
 const screenshot =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aClEAAAAASUVORK5CYII='
 type Payload = { requestType: string; requestId?: string; requestData?: Record<string, unknown> }
+const dummyStreamKey = 'synthetic-obs-secret-never-export'
 
 async function obsFixture() {
   let program = 'Desk A'
@@ -21,6 +22,7 @@ async function obsFixture() {
   const operations: string[] = []
   const transitions: unknown[] = []
   const clients = new Set<Socket>()
+  const emitters = new Set<(op: number, data: unknown) => void>()
   const server = createServer()
   server.on('upgrade', (request, socket) => {
     counts += 1
@@ -46,6 +48,8 @@ async function obsFixture() {
           : Buffer.from([129, 126, bytes.length >> 8, bytes.length & 255])
       socket.write(Buffer.concat([header, bytes]))
     }
+    emitters.add(push)
+    socket.on('close', () => emitters.delete(push))
     const supported = [
       'GetVersion',
       'GetSceneList',
@@ -56,10 +60,12 @@ async function obsFixture() {
       'GetSceneItemList',
       'GetRecordStatus',
       'GetStreamStatus',
+      'GetStreamServiceSettings',
       'GetVirtualCamStatus',
       'GetReplayBufferStatus',
       'SetCurrentProgramScene',
       'SetCurrentSceneTransitionDuration',
+      'SetInputSettings',
       'GetSourceScreenshot',
       'GetStats',
     ]
@@ -80,7 +86,7 @@ async function obsFixture() {
           responseData = {
             currentProgramSceneName: program,
             currentPreviewSceneName: 'Desk A',
-            scenes: ['Desk A', 'Desk B'].map((sceneName) => ({ sceneName })),
+            scenes: ['Desk A', 'B: Slides'].map((sceneName) => ({ sceneName })),
           }
           break
         case 'GetStudioModeEnabled':
@@ -98,11 +104,24 @@ async function obsFixture() {
           break
         case 'GetSceneItemList':
           responseData = {
-            sceneItems: [{ sourceName: 'Synthetic tone', sceneItemId: 1, sceneItemEnabled: true }],
+            sceneItems: [
+              {
+                sourceName:
+                  requestData?.sceneName === 'B: Slides' ? 'Synthetic slides' : 'Synthetic tone',
+                sceneItemId: 1,
+                sceneItemEnabled: true,
+              },
+            ],
           }
           break
         case 'GetStats':
           responseData = { activeFps: 60 }
+          break
+        case 'GetStreamServiceSettings':
+          responseData = {
+            streamServiceType: 'rtmp_custom',
+            streamServiceSettings: { key: dummyStreamKey },
+          }
           break
         case 'GetCurrentSceneTransition':
           responseData = { transitionName: 'Cut', transitionDuration: 300 }
@@ -113,6 +132,9 @@ async function obsFixture() {
           responseData = { imageData: screenshot }
           break
         case 'SetCurrentProgramScene':
+          if (requestData?.sceneName === 'Missing') {
+            return { requestType, requestId, requestStatus: { result: false, code: 600 } }
+          }
           program = String(requestData?.sceneName)
           push(5, { eventType: 'CurrentProgramSceneChanged', eventData: { sceneName: program } })
           break
@@ -181,6 +203,9 @@ async function obsFixture() {
     operations,
     transitions,
     transportErrors,
+    event: (name: string, data = {}) => {
+      for (const push of emitters) push(5, { eventType: name, eventData: data })
+    },
     stop: () => {
       closing = true
       const stopped = new Promise<void>((resolve) => server.close(() => resolve()))
@@ -209,9 +234,12 @@ test('OBS panel and CLI use the same host session and permission policy', async 
       NEXT_DESK_FILE: join(temp, 'board.json'),
       NEXT_DESK_PLUGINS: 'target/e2e/plugins',
     },
-    stdio: ['ignore', 'pipe', 'inherit'],
+    stdio: ['ignore', 'pipe', 'pipe'],
   })
   const exit = once(dispatch, 'exit')
+  const logs: Buffer[] = []
+  dispatch.stdout.on('data', (chunk: Buffer) => logs.push(chunk))
+  dispatch.stderr.on('data', (chunk: Buffer) => logs.push(chunk))
   try {
     const [output] = await once(dispatch.stdout, 'data')
     const port = /http:\/\/127\.0\.0\.1:(\d+)/.exec(String(output))?.[1]
@@ -220,20 +248,37 @@ test('OBS panel and CLI use the same host session and permission policy', async 
     await page.addInitScript(() => localStorage.setItem('language', 'en'))
     await page.goto(url)
     await page.getByRole('button', { name: 'OBS Studio', exact: true }).click()
+    await page.keyboard.press('Control+k')
+    await expect(page.getByRole('searchbox')).toHaveCount(0)
     const program = page.getByRole('combobox', { name: 'Program', exact: true })
     await expect(program).toHaveValue('Desk A')
     await expect(page.getByRole('spinbutton', { name: 'Duration (ms)' })).toHaveValue('300')
-    await program.selectOption('Desk B')
-    await expect(program).toHaveValue('Desk B')
+    await program.selectOption('B: Slides')
+    await expect(program).toHaveValue('B: Slides')
     await expect.poll(() => fixture.operations.includes('SetCurrentProgramScene')).toBeTruthy()
-    await expect(page.locator('.obs-pictures > div').first()).toContainText('Desk B')
+    await expect(page.locator('.obs-pictures > div').first()).toContainText('B: Slides')
     await page.getByRole('button', { name: 'Snapshot', exact: true }).first().click()
-    await expect(page.getByRole('img', { name: 'Desk B' })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'B: Slides' })).toBeVisible()
     await expect(page.getByText('Synthetic tone', { exact: true })).toBeVisible()
+    const editor = page
+      .locator('.obs-card')
+      .filter({ has: page.getByRole('heading', { name: 'Items and sources' }) })
+    await editor.getByRole('combobox').selectOption('B: Slides')
+    await expect(editor.getByText('Synthetic tone', { exact: true })).toHaveCount(0)
+    await expect(editor.getByText('Synthetic slides', { exact: true })).toBeVisible()
     await page.screenshot({ path: info.outputPath('obs-scenes.png'), fullPage: true })
     await page.setViewportSize({ width: 390, height: 844 })
     await page.screenshot({ path: info.outputPath('obs-mobile.png'), fullPage: true })
     await page.getByRole('button', { name: 'Operations', exact: true }).click()
+    await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('inputs')
+    await page.getByRole('searchbox').fill('Set Input Settings')
+    await page.getByLabel('Operation', { exact: true }).selectOption('SetInputSettings')
+    const settings = page.locator('textarea')
+    await settings.press('Control+a')
+    await settings.press('Backspace')
+    await settings.pressSequentially('{"q":"A1"}')
+    await expect(settings).toHaveValue('{"q":"A1"}')
+    await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('general')
     await page.getByRole('searchbox').fill('Get Stats')
     await page.getByLabel('Operation', { exact: true }).selectOption('GetStats')
     await page.getByRole('button', { name: 'Add to batch' }).click()
@@ -256,7 +301,72 @@ test('OBS panel and CLI use the same host session and permission policy', async 
     expect(inventory.events).toHaveLength(60)
     expect(
       JSON.parse((await cli(['call', 'GetSceneList'])).stdout).data.currentProgramSceneName,
-    ).toBe('Desk B')
+    ).toBe('B: Slides')
+    const batch = ['B: Slides', 'Missing', 'Desk A'].map((sceneName) => ({
+      operation: 'SetCurrentProgramScene',
+      args: { sceneName },
+    }))
+    const failed = await cli(['batch', JSON.stringify(batch)]).catch((error) => error)
+    expect(failed.code).toBe(1)
+    const { results } = JSON.parse(failed.stdout)
+    expect(results.map((row: { status: string }) => row.status)).toEqual([
+      'succeeded',
+      'failed',
+      'skipped',
+    ])
+    expect(
+      JSON.parse((await cli(['call', 'GetSceneList'])).stdout).data.currentProgramSceneName,
+    ).toBe('B: Slides')
+    expect(JSON.parse((await cli(['call', 'GetStreamStatus'])).stdout).data.outputActive).toBe(
+      false,
+    )
+    expect(
+      inventory.operations.find((op: { name: string }) => op.name === 'GetStreamServiceSettings')
+        .scope,
+    ).toBe('blocked')
+    const beforeMixed = fixture.operations.filter((name) => name === 'GetStats').length
+    const mixed = JSON.stringify([
+      { operation: 'GetStats' },
+      { operation: 'GetStreamServiceSettings' },
+    ])
+    await expect(cli(['batch', mixed])).rejects.toMatchObject({
+      code: 1,
+      stderr: expect.not.stringContaining(dummyStreamKey),
+    })
+    expect(fixture.operations.filter((name) => name === 'GetStats')).toHaveLength(beforeMixed)
+    fixture.event('VendorEvent', { vendorName: 'Synthetic', eventData: { key: dummyStreamKey } })
+    fixture.event('InputSettingsChanged', {
+      inputName: 'Synthetic tone',
+      inputSettings: { key: dummyStreamKey, marker: 'redaction-fixture' },
+    })
+    await expect
+      .poll(async () => (await cli(['events', '0'])).stdout)
+      .toContain('redaction-fixture')
+    expect((await cli(['events', '0'])).stdout).not.toContain(dummyStreamKey)
+    const exported = await exec(process.execPath, ['scripts/desk.mjs', 'export'], {
+      env: { ...process.env, NEXT_DESK_PORT: port },
+    })
+    expect(exported.stdout).not.toContain(dummyStreamKey)
+    expect(fixture.operations).not.toContain('GetStreamServiceSettings')
+
+    // Polling the local cache still observes life-cycle changes. While OBS is
+    // paused, neither the panel nor the CLI sends another OBS request.
+    await page.getByRole('button', { name: 'Scenes', exact: true }).click()
+    fixture.event('CurrentSceneCollectionChanging', { sceneCollectionName: 'Synthetic collection' })
+    await expect(page.getByRole('status')).toHaveText('Changing scene collection')
+    await expect(program).toBeDisabled()
+    const pausedCount = fixture.operations.length
+    await expect(cli(['call', 'GetStats'])).rejects.toMatchObject({ code: 1 })
+    await expect(
+      cli(['call', 'SetCurrentProgramScene', '{"sceneName":"Desk A"}']),
+    ).rejects.toMatchObject({ code: 1 })
+    await page.waitForTimeout(1050)
+    expect(fixture.operations).toHaveLength(pausedCount)
+    fixture.event('CurrentSceneCollectionChanged', { sceneCollectionName: 'Synthetic collection' })
+    await expect(program).toBeEnabled()
+    await expect(program).toHaveValue('B: Slides')
+    expect(fixture.operations.slice(pausedCount)).toContain('GetVersion')
+    expect(fixture.operations.slice(pausedCount)).not.toContain('SetCurrentProgramScene')
     await expect(cli(['call', 'CallVendorRequest', '{}'])).rejects.toMatchObject({ code: 1 })
     expect(fixture.operations).not.toContain('CallVendorRequest')
     expect(fixture.connections()).toBe(1)
@@ -267,6 +377,7 @@ test('OBS panel and CLI use the same host session and permission policy', async 
     await rm(temp, { recursive: true, force: true })
   }
   expect(fixture.transportErrors).toEqual([])
+  expect(Buffer.concat(logs).toString()).not.toContain(dummyStreamKey)
 })
 
 test('synthetic browser preview receives both tracks and revokes playback', async ({ page }) => {

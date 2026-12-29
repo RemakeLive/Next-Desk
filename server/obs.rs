@@ -3,7 +3,7 @@ mod schema;
 mod tests;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use futures_util::{SinkExt, StreamExt};
+use futures_util::{FutureExt, SinkExt, StreamExt};
 use schema::{INVENTORY, Request};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -34,6 +34,7 @@ pub enum Error {
     Authentication,
     Protocol,
     Unavailable,
+    Transitioning,
     Restricted,
     Invalid(String),
     Rejected(i64),
@@ -48,7 +49,7 @@ impl Error {
             Self::Restricted => Status::FORBIDDEN,
             Self::Unavailable => Status::NOT_IMPLEMENTED,
             Self::Busy => Status::TOO_MANY_REQUESTS,
-            Self::Rejected(_) | Self::Uncertain => Status::CONFLICT,
+            Self::Rejected(_) | Self::Uncertain | Self::Transitioning => Status::CONFLICT,
             _ => Status::SERVICE_UNAVAILABLE,
         }
     }
@@ -61,6 +62,7 @@ impl Error {
             Self::Authentication => "OBS authentication failed. Check the host configuration.",
             Self::Protocol => "OBS returned an invalid protocol message.",
             Self::Unavailable => "This operation is unavailable on the connected OBS version.",
+            Self::Transitioning => "OBS is changing scene collections. Wait for it to finish.",
             Self::Restricted => "This OBS operation is restricted.",
             Self::Invalid(message) => message,
             Self::Rejected(_) => "OBS rejected the operation.",
@@ -73,6 +75,7 @@ impl Error {
             "error": self.message(),
             "obsCode": match self { Self::Rejected(code) => Some(*code), _ => None },
             "uncertain": matches!(self, Self::Uncertain),
+            "transitioning": matches!(self, Self::Transitioning),
         })
     }
 }
@@ -229,6 +232,8 @@ pub fn allowed(rpc: &Value) -> bool {
 #[derive(Default)]
 struct State {
     connected: bool,
+    transitioning: bool,
+    collection_epoch: u64,
     version: String,
     obs_version: String,
     requests: HashSet<String>,
@@ -256,8 +261,21 @@ impl State {
         if event.scope == "blocked" {
             return;
         }
+        if matches!(
+            event.name.as_str(),
+            "CurrentSceneCollectionChanging" | "CurrentSceneCollectionChanged"
+        ) {
+            self.transitioning = event.name == "CurrentSceneCollectionChanging";
+            self.collection_epoch += 1;
+            self.requests.clear();
+            self.meters = None;
+            self.last_meters = None;
+        }
         let now = Instant::now();
         let meter = event.name == "InputVolumeMeters";
+        if meter && self.transitioning {
+            return;
+        }
         if meter
             && self
                 .last_meters
@@ -287,7 +305,7 @@ impl State {
             json!({"name":r.name, "category":r.category, "since":r.since,
                 "scope":r.scope, "reason":r.reason, "deprecated":r.deprecated, "compatibility":r.compatibility,
                 "input":r.input, "output":r.output, "permitted":permitted,
-                "available":self.connected && permitted && self.requests.contains(&r.name)})
+                "available":self.connected && !self.transitioning && permitted && self.requests.contains(&r.name)})
         }).collect();
         let events: Vec<_> = INVENTORY
             .events
@@ -298,6 +316,7 @@ impl State {
             })
             .collect();
         json!({"revision":INVENTORY.revision, "configured":configured, "connected":self.connected,
+            "transitioning":self.transitioning,"capabilitiesStale":self.requests.is_empty(),"collectionEpoch":self.collection_epoch,
             "obsVersion":self.obs_version,"webSocketVersion":self.version,
             "imageFormats":self.formats,"operations":operations,"events":events,
             "scopes":INVENTORY.scopes,"cursor":self.sequence})
@@ -316,6 +335,7 @@ impl State {
             .filter(|(seq, _)| *seq > after && access.permits("read"))
             .map(|(_, data)| data);
         json!({"connected":self.connected,"cursor":self.sequence,"events":events,"meters":meters,
+            "transitioning":self.transitioning,"capabilitiesStale":self.requests.is_empty(),"collectionEpoch":self.collection_epoch,
             "gap":after > self.sequence || self.events.len() == MAX_EVENTS &&
                 self.events.front().is_some_and(|(first, _, _)| after.saturating_add(1) < *first)})
     }
@@ -335,7 +355,7 @@ struct Job {
 }
 enum JobType {
     Ensure,
-    Calls(Vec<Checked>, bool),
+    Calls(Vec<Checked>, bool, u64),
 }
 
 impl Client {
@@ -388,6 +408,15 @@ impl Client {
         result.await.map_err(|_| Error::Offline)?
     }
 
+    fn dispatch_epoch(&self) -> Result<u64, Error> {
+        let state = self.state.lock().unwrap();
+        if state.transitioning {
+            Err(Error::Transitioning)
+        } else {
+            Ok(state.collection_epoch)
+        }
+    }
+
     pub async fn legacy(&self, access: Access, body: &Value) -> Result<Value, Error> {
         self.command(
             access,
@@ -432,7 +461,11 @@ impl Client {
             }
             Command::Call { operation, args } => {
                 let call = check(&access, Call { operation, args })?;
-                self.submit(access, JobType::Calls(vec![call], false)).await
+                self.submit(
+                    access,
+                    JobType::Calls(vec![call], false, self.dispatch_epoch()?),
+                )
+                .await
             }
             Command::Batch { calls } => {
                 if calls.is_empty() || calls.len() > MAX_BATCH {
@@ -444,7 +477,8 @@ impl Client {
                     .into_iter()
                     .map(|call| check(&access, call))
                     .collect::<Result<Vec<_>, _>>()?;
-                self.submit(access, JobType::Calls(calls, true)).await
+                self.submit(access, JobType::Calls(calls, true, self.dispatch_epoch()?))
+                    .await
             }
         }
     }
@@ -469,7 +503,7 @@ impl Worker {
         loop {
             let job = if let Some(socket) = &mut self.socket {
                 tokio::select! {
-                    job = jobs.recv() => job,
+                    biased;
                     message = socket.next() => {
                         match envelope(message) {
                             Ok((5, data)) => self.state.lock().unwrap().record(data),
@@ -478,6 +512,7 @@ impl Worker {
                         }
                         continue;
                     }
+                    job = jobs.recv() => job,
                 }
             } else {
                 jobs.recv().await
@@ -501,7 +536,8 @@ impl Worker {
                     | Error::Protocol
                     | Error::Uncertain
                     | Error::Restricted)
-            ) {
+            ) && !self.state.lock().unwrap().transitioning
+            {
                 self.disconnect();
             }
             let _ = job.reply.send(result);
@@ -514,7 +550,15 @@ impl Worker {
                 .await
                 .map_err(|_| Error::Offline)??;
         }
-        let JobType::Calls(mut commands, batch) = command else {
+        self.check_collection()?;
+        let capabilities_stale = self.state.lock().unwrap().requests.is_empty();
+        if capabilities_stale {
+            tokio::time::timeout(DEADLINE, self.refresh_capabilities())
+                .await
+                .map_err(|_| Error::Offline)??;
+        }
+        self.check_collection()?;
+        let JobType::Calls(mut commands, batch, epoch) = command else {
             return Ok(empty());
         };
         let screenshot_count = commands
@@ -531,6 +575,9 @@ impl Worker {
         }
         {
             let state = self.state.lock().unwrap();
+            if epoch != state.collection_epoch {
+                return Err(Error::Transitioning);
+            }
             for command in &mut commands {
                 if !access.permits(&command.request.scope) {
                     return Err(Error::Restricted);
@@ -574,9 +621,13 @@ impl Worker {
             send(socket, send_op, data).await?;
             receive(socket, receive_op, Some(&id), &self.state).await
         })
-        .await
-        .unwrap_or(Err(Error::Offline))
-        .map_err(|error| if mutating { Error::Uncertain } else { error })?;
+        .await;
+        if matches!(response, Ok(Err(Error::Offline))) {
+            self.disconnect();
+        }
+        let response = response
+            .unwrap_or(Err(Error::Offline))
+            .map_err(|error| if mutating { Error::Uncertain } else { error })?;
         if !access.active() {
             return Err(Error::Restricted);
         }
@@ -584,7 +635,11 @@ impl Worker {
             let rows = response["results"]
                 .as_array()
                 .filter(|rows| rows.len() <= commands.len())
-                .ok_or(Error::Protocol)?;
+                .ok_or(if mutating {
+                    Error::Uncertain
+                } else {
+                    Error::Protocol
+                })?;
             let mut results = Vec::new();
             for (index, command) in commands.iter().enumerate() {
                 match rows.get(index) {
@@ -594,7 +649,7 @@ impl Worker {
                             .is_some_and(|last: &Value| last["ok"] != true) =>
                     {
                         results.push(
-                            json!({"operation":command.request.name,"ok":false,"skipped":true}),
+                            json!({"operation":command.request.name,"ok":false,"skipped":true,"status":"skipped"}),
                         )
                     }
                     None => {
@@ -606,9 +661,9 @@ impl Worker {
                     }
                     Some(row) => match validated_reply(command.request, row, &access) {
                         Ok(value) => results
-                            .push(json!({"operation":command.request.name,"ok":true,"data":value})),
+                            .push(json!({"operation":command.request.name,"ok":true,"data":value,"status":"succeeded"})),
                         Err(Error::Rejected(code)) => results.push(
-                            json!({"operation":command.request.name,"ok":false,"obsCode":code}),
+                            json!({"operation":command.request.name,"ok":false,"obsCode":code,"status":"failed"}),
                         ),
                         Err(error) => return Err(if mutating { Error::Uncertain } else { error }),
                     },
@@ -630,6 +685,27 @@ impl Worker {
     fn id(&mut self) -> String {
         self.sequence += 1;
         format!("next-desk-{}", self.sequence)
+    }
+
+    fn check_collection(&mut self) -> Result<(), Error> {
+        // A job can win just before an event arrives. Drain messages already
+        // readable before sending either a capability probe or a user RPC.
+        let socket = self.socket.as_mut().ok_or(Error::Offline)?;
+        for _ in 0..128 {
+            let Some(message) = socket.next().now_or_never() else {
+                return if self.state.lock().unwrap().transitioning {
+                    Err(Error::Transitioning)
+                } else {
+                    Ok(())
+                };
+            };
+            match envelope(message) {
+                Ok((5, data)) => self.state.lock().unwrap().record(data),
+                Ok((7 | 9, _)) | Err(Error::Busy) => {}
+                _ => return Err(Error::Offline),
+            }
+        }
+        Err(Error::Busy)
     }
 
     async fn connect(&mut self) -> Result<(), Error> {
@@ -669,14 +745,22 @@ impl Worker {
         if identified["negotiatedRpcVersion"] != 1 {
             return Err(Error::Protocol);
         }
+        self.state.lock().unwrap().connected = true;
+        self.socket = Some(socket);
+        Ok(())
+    }
+
+    async fn refresh_capabilities(&mut self) -> Result<(), Error> {
+        let epoch = self.state.lock().unwrap().collection_epoch;
         let id = self.id();
+        let socket = self.socket.as_mut().ok_or(Error::Offline)?;
         send(
-            &mut socket,
+            socket,
             6,
             json!({"requestType":"GetVersion","requestId":id}),
         )
         .await?;
-        let reply = receive(&mut socket, 7, Some(&id), &self.state).await?;
+        let reply = receive(socket, 7, Some(&id), &self.state).await?;
         let version = validated_reply(
             schema::request("GetVersion").unwrap(),
             &reply,
@@ -692,19 +776,20 @@ impl Worker {
         };
         {
             let mut state = self.state.lock().unwrap();
-            state.requests = string_list("availableRequests").collect();
-            if !state.requests.contains("GetVersion") {
-                return Err(Error::Protocol);
+            if state.transitioning || state.collection_epoch != epoch {
+                return Err(Error::Transitioning);
             }
+            state.requests = string_list("availableRequests").collect();
+            // GetVersion just answered successfully. Older servers can omit
+            // this entry or the whole list. Keep other unadvertised RPCs disabled.
+            state.requests.insert("GetVersion".into());
             state.version = version["obsWebSocketVersion"]
                 .as_str()
                 .ok_or(Error::Protocol)?
                 .into();
             state.obs_version = version["obsVersion"].as_str().unwrap_or_default().into();
             state.formats = string_list("supportedImageFormats").collect();
-            state.connected = true;
         }
-        self.socket = Some(socket);
         Ok(())
     }
 }

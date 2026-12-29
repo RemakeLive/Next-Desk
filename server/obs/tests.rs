@@ -191,14 +191,14 @@ fn prevents_unbounded_arguments_unsafe_outputs_and_invalid_adapters() {
         json!({
             "inputKind":"synthetic",
             "inputSettings":{"password":"private","local_file":"/etc/private","server":"internal",
-                "text":"kept", "loose":["https://private.invalid","C:\\Private\\file"]},
+                "text":"kept", "loose":["https://private.invalid","C:\\Private\\file","C:/Private/file"]},
             "unrecognized": "private",
         }),
         false,
     );
     assert_eq!(
         data,
-        json!({"inputKind":"synthetic","inputSettings":{"text":"kept","loose":[null,null]}})
+        json!({"inputKind":"synthetic","inputSettings":{"text":"kept","loose":[null,null,null]}})
     );
     let (_sender, revoked) = watch::channel(false);
     let paired = Access::Paired {
@@ -213,6 +213,17 @@ fn prevents_unbounded_arguments_unsafe_outputs_and_invalid_adapters() {
         validated_reply(transition, &response, &paired).unwrap(),
         json!({"transitionDuration":300})
     );
+    let mut state = State::default();
+    state.record(json!({"eventType":"InputCreated","eventData":{
+        "inputName":"A: Camera",
+        "inputSettings":{"text":"private source text"},
+        "defaultInputSettings":{"text":"private default text"}
+    }}));
+    assert_eq!(state.poll(&paired, 0)["events"], json!([]));
+    let owner_events = state.poll(&Access::Owner, 0)["events"].to_string();
+    assert!(owner_events.contains("A: Camera"));
+    assert!(owner_events.contains("private source text"));
+    assert!(owner_events.contains("private default text"));
 }
 
 type Fake = WebSocketStream<TcpStream>;
@@ -243,6 +254,12 @@ async fn handshake(listener: &TcpListener) -> Fake {
 }
 
 async fn handshake_with(listener: &TcpListener, operations: &[&str]) -> Fake {
+    let mut socket = identify_fixture(listener).await;
+    answer_capabilities(&mut socket, operations).await;
+    socket
+}
+
+async fn identify_fixture(listener: &TcpListener) -> Fake {
     let (stream, _) = listener.accept().await.unwrap();
     let mut socket = accept_async(stream).await.unwrap();
     push(
@@ -255,16 +272,24 @@ async fn handshake_with(listener: &TcpListener, operations: &[&str]) -> Fake {
     let (op, identify) = pull(&mut socket).await;
     assert_eq!(op, 1);
     assert_eq!(identify["rpcVersion"], 1);
+    assert_ne!(
+        identify["eventSubscriptions"].as_u64().unwrap() & (1 << 1),
+        0
+    );
     assert_eq!(
         identify["authentication"],
         "99aB3D6Mc8GejkK5DrCl3q5S2LBRLFWUF0d3eWMrxLc="
     );
     push(&mut socket, 2, json!({"negotiatedRpcVersion":1})).await;
-    let (op, version) = pull(&mut socket).await;
+    socket
+}
+
+async fn answer_capabilities(socket: &mut Fake, operations: &[&str]) {
+    let (op, version) = pull(socket).await;
     assert_eq!(op, 6);
     assert_eq!(version["requestType"], "GetVersion");
     answer(
-        &mut socket,
+        socket,
         &version,
         json!({
             "obsWebSocketVersion":"5.8.0","obsVersion":"32-test","rpcVersion":1,
@@ -273,7 +298,6 @@ async fn handshake_with(listener: &TcpListener, operations: &[&str]) -> Fake {
         }),
     )
     .await;
-    socket
 }
 
 async fn answer(socket: &mut Fake, request: &Value, data: Value) {
@@ -291,10 +315,14 @@ async fn uses_one_authenticated_session_for_calls_events_and_batches() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let fake = tokio::spawn(async move {
-        let mut socket = handshake(&listener).await;
+        let mut socket = handshake_with(
+            &listener,
+            &["GetStreamStatus", "SetCurrentProgramScene", "GetSceneList"],
+        )
+        .await;
         let (op, one) = pull(&mut socket).await;
         assert_eq!(op, 6);
-        assert_eq!(one["requestType"], "GetStats");
+        assert_eq!(one["requestType"], "GetStreamStatus");
         push(
             &mut socket,
             5,
@@ -304,11 +332,11 @@ async fn uses_one_authenticated_session_for_calls_events_and_batches() {
         push(
             &mut socket,
             7,
-            json!({"requestId":"not-our-request","requestType":"GetStats",
-            "requestStatus":{"result":true},"responseData":{"activeFps":1}}),
+            json!({"requestId":"not-our-request","requestType":"GetStreamStatus",
+            "requestStatus":{"result":true},"responseData":{"outputActive":true}}),
         )
         .await;
-        answer(&mut socket, &one, json!({"activeFps":60})).await;
+        answer(&mut socket, &one, json!({"outputActive":false})).await;
         let (op, batch) = pull(&mut socket).await;
         assert_eq!(op, 8);
         assert_ne!(one["requestId"], batch["requestId"]);
@@ -326,19 +354,25 @@ async fn uses_one_authenticated_session_for_calls_events_and_batches() {
         .await
         .unwrap();
     assert_eq!(inventory["connected"], true);
+    let (_held, revoked) = watch::channel(false);
+    let reader = Access::Paired {
+        scopes: Arc::from(["read".into()]),
+        expires: Instant::now() + DEADLINE,
+        revoked,
+    };
     let result = client
         .command(
-            Access::Owner,
+            reader.clone(),
             Command::Call {
-                operation: "GetStats".into(),
+                operation: "GetStreamStatus".into(),
                 args: empty(),
             },
         )
         .await
         .unwrap();
-    assert_eq!(result["data"]["activeFps"], 60);
+    assert_eq!(result["data"]["outputActive"], false);
     let events = client
-        .command(Access::Owner, Command::Events { after: 0 })
+        .command(reader, Command::Events { after: 0 })
         .await
         .unwrap();
     assert_eq!(events["events"][0]["data"]["sceneName"], "Synthetic");
@@ -571,4 +605,184 @@ async fn every_available_operation_dispatches_in_order_against_a_synthetic_peer(
         }
     }
     fixture.await.unwrap();
+}
+
+async fn collection_event(socket: &mut Fake, name: &str) {
+    push(
+        socket,
+        5,
+        json!({"eventType":name,"eventData":{"sceneCollectionName":"Synthetic"}}),
+    )
+    .await;
+}
+
+async fn wait_for_collection(client: &Client, epoch: u64) {
+    tokio::time::timeout(Duration::from_secs(3), async {
+        loop {
+            if client.state.lock().unwrap().collection_epoch == epoch {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn pauses_dispatch_and_refreshes_capabilities_after_collection_change() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (release, wait) = oneshot::channel();
+    let fake = tokio::spawn(async move {
+        let mut socket = handshake(&listener).await;
+        collection_event(&mut socket, "CurrentSceneCollectionChanging").await;
+        tokio::select! {
+            msg = socket.next() => panic!("command sent while changing: {msg:?}"),
+            _ = wait => {}
+        }
+        collection_event(&mut socket, "CurrentSceneCollectionChanged").await;
+        answer_capabilities(&mut socket, &["GetStats"]).await;
+        let (op, call) = pull(&mut socket).await;
+        assert_eq!(op, 6);
+        assert_eq!(call["requestType"], "GetStats");
+        answer(&mut socket, &call, json!({"activeFps":60})).await;
+    });
+    let client = Client::new(Some(port), Some("example".into()));
+    client
+        .command(Access::Owner, Command::Inventory)
+        .await
+        .unwrap();
+    wait_for_collection(&client, 1).await;
+    let paused = client
+        .command(Access::Owner, Command::Inventory)
+        .await
+        .unwrap();
+    assert_eq!(paused["transitioning"], true);
+    for op in ["GetStats", "SetCurrentProgramScene"] {
+        let args = if op.starts_with("Get") {
+            empty()
+        } else {
+            json!({"sceneName":"Synthetic"})
+        };
+        assert!(matches!(
+            client
+                .command(
+                    Access::Owner,
+                    Command::Call {
+                        operation: op.into(),
+                        args
+                    }
+                )
+                .await,
+            Err(Error::Transitioning)
+        ));
+    }
+    assert!(matches!(
+        client
+            .command(
+                Access::Owner,
+                Command::Batch {
+                    calls: vec![Call {
+                        operation: "GetStats".into(),
+                        args: empty(),
+                    }]
+                }
+            )
+            .await,
+        Err(Error::Transitioning)
+    ));
+    release.send(()).unwrap();
+    wait_for_collection(&client, 2).await;
+    let resumed = client
+        .command(Access::Owner, Command::Inventory)
+        .await
+        .unwrap();
+    assert_eq!(resumed["transitioning"], false);
+    assert!(
+        resumed["operations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["name"] == "GetVersion" && r["available"] == true)
+    );
+    assert!(matches!(
+        client
+            .command(
+                Access::Owner,
+                Command::Call {
+                    operation: "GetSceneList".into(),
+                    args: empty()
+                }
+            )
+            .await,
+        Err(Error::Unavailable)
+    ));
+    let reply = client
+        .command(
+            Access::Owner,
+            Command::Call {
+                operation: "GetStats".into(),
+                args: empty(),
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(reply["data"]["activeFps"], 60);
+    fake.await.unwrap();
+}
+
+#[tokio::test]
+async fn reconnect_during_collection_change_uses_only_identify_and_never_replays_write() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (release, wait) = oneshot::channel();
+    let fake = tokio::spawn(async move {
+        let mut socket = handshake(&listener).await;
+        let (_, write) = pull(&mut socket).await;
+        assert_eq!(write["requestType"], "SetCurrentProgramScene");
+        collection_event(&mut socket, "CurrentSceneCollectionChanging").await;
+        socket.close(None).await.unwrap();
+        let mut socket = identify_fixture(&listener).await;
+        tokio::select! {
+            msg = socket.next() => panic!("RPC sent before collection settled: {msg:?}"),
+            _ = wait => {}
+        }
+        collection_event(&mut socket, "CurrentSceneCollectionChanged").await;
+        answer_capabilities(&mut socket, &["GetStats"]).await;
+        let (_, read) = pull(&mut socket).await;
+        assert_eq!(read["requestType"], "GetStats");
+        answer(&mut socket, &read, json!({"activeFps":60})).await;
+    });
+    let client = Client::new(Some(port), Some("example".into()));
+    let write = client
+        .command(
+            Access::Owner,
+            Command::Call {
+                operation: "SetCurrentProgramScene".into(),
+                args: json!({"sceneName":"Synthetic"}),
+            },
+        )
+        .await;
+    assert!(matches!(write, Err(Error::Uncertain)));
+    let resumed_transport = client
+        .command(Access::Owner, Command::Inventory)
+        .await
+        .unwrap();
+    assert_eq!(resumed_transport["connected"], true);
+    assert_eq!(resumed_transport["transitioning"], true);
+    release.send(()).unwrap();
+    wait_for_collection(&client, 2).await;
+    let reply = client
+        .command(
+            Access::Owner,
+            Command::Call {
+                operation: "GetStats".into(),
+                args: empty(),
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(reply["data"]["activeFps"], 60);
+    fake.await.unwrap();
 }

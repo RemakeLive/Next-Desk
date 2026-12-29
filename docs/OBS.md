@@ -16,6 +16,10 @@ The [complete machine-readable inventory](../server/obs/inventory.json) is gener
 
 The host validates each operation and arguments before dispatch. A queued operation whose grant has expired or been revoked is dropped. Revoking a grant also discards its pending responses. A command already sent to OBS may complete. Inspect OBS before retrying an uncertain write. Next Desk reconnects on demand and never automatically replays writes. The existing LAN transport uses HTTP on a trusted private network. OBS credentials remain local regardless of the device grant.
 
+A default paired phone can still read its board. OBS status and meters require the separate read grant. Stream-service settings are restricted even with that grant. A batch is validated in full before dispatch. Results distinguish `succeeded`, `failed` and `skipped`. A write batch halts on the first failure. Earlier successful operations stay applied.
+
+The host pauses all OBS requests during a scene-collection change. The panel checks the host's cached status and refreshes OBS capabilities and state after completion. Pending commands tied to the previous collection are dropped. If the connection closes during the change, the host can identify again and listen for completion before sending requests. If it missed that completion event, restart Next Desk after confirming in OBS that the switch has finished.
+
 Still images are owner-only, limited to PNG/JPEG/WebP at up to 960×540 and one request per 650 ms across the host. Payloads and event history are bounded, meter events are coalesced, and known secret fields and paths are removed from results. Source, filter and transition setting edits apply patches; manage credentials and full replacements inside OBS.
 
 ## Continuous preview

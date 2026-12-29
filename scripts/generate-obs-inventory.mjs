@@ -106,7 +106,12 @@ const pairedEvents = {
 }
 const restrictedEvents = new Set(['VendorEvent', 'CustomEvent'])
 const compatibility = new Set(['GetInputAudioMonitorType', 'SetInputAudioMonitorType'])
-const ownerEvents = new Set(['InputSettingsChanged', 'RecordFileChanged', 'ReplayBufferSaved'])
+const ownerEvents = new Set([
+  'InputCreated',
+  'InputSettingsChanged',
+  'RecordFileChanged',
+  'ReplayBufferSaved',
+])
 const fractional = new Set(['inputVolumeMul', 'inputVolumeDb', 'inputAudioBalance', 'position'])
 const scopes = new Map(
   Object.entries(paired).flatMap(([scope, names]) => names.map((name) => [name, scope])),

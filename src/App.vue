@@ -48,6 +48,7 @@ const PadEditor = defineAsyncComponent(() => import('./PadEditor.vue'))
 const PluginPage = defineAsyncComponent(() => import('./PluginPage.vue'))
 const ObsPanel = defineAsyncComponent(() => import('./obs/ObsPanel.vue'))
 import PairDevice from './PairDevice.vue'
+const showObs = ref(false)
 const {
   desk,
   board,
@@ -84,9 +85,8 @@ const {
   showBack,
   toggleSwipe,
   toggleShortcuts,
-} = useDesk()
+} = useDesk(showObs)
 const index = ref(0)
-const showObs = ref(false)
 watch(
   () => desk.value?.obsEnabled,
   (enabled) => {

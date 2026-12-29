@@ -52,7 +52,11 @@ async function obs(args) {
   if (op === 'inventory' && !first) return request('obs', { op })
   if (op === 'call' && first && args.length <= 3)
     return request('obs', { op, operation: first, args: await obsData(second) })
-  if (op === 'batch' && first && !second) return request('obs', { op, calls: await obsData(first) })
+  if (op === 'batch' && first && !second) {
+    const result = await request('obs', { op, calls: await obsData(first) })
+    if (result.results.some((row) => !row.ok)) process.exitCode = 1
+    return result
+  }
   if (op === 'events' && !second) {
     const after = Number(first ?? 0)
     if (Number.isSafeInteger(after) && after >= 0) return request('obs', { op, after })

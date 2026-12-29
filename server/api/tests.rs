@@ -49,6 +49,30 @@ async fn pairing_permissions_and_revocation() {
         .1;
     let (_, auth) = call(LAN, "POST", "pair", json!({"code":code}), "").await;
     let token = auth["token"].as_str().unwrap();
+    let (status, board) = call(LAN, "GET", "desk", Value::Null, token).await;
+    assert_eq!(status, 200);
+    assert_eq!(board["host"], false);
+    assert_eq!(board["obsEnabled"], false);
+    assert_eq!(
+        call(LAN, "POST", "obs", json!({"op":"events"}), token)
+            .await
+            .0,
+        403
+    );
+    for operation in ["GetStreamStatus", "GetStreamServiceSettings"] {
+        assert_eq!(
+            call(
+                LAN,
+                "POST",
+                "obs",
+                json!({"op":"call","operation":operation}),
+                token
+            )
+            .await
+            .0,
+            403
+        );
+    }
     assert_eq!(
         call(LAN, "POST", "pair", json!({"code":code}), "").await.0,
         403
@@ -451,6 +475,18 @@ async fn obs_permissions_require_explicit_grant_and_owner_manages_device() {
     )
     .await;
     let bearer = paired["token"].as_str().unwrap();
+    assert_eq!(
+        call(
+            LAN,
+            "POST",
+            "obs",
+            json!({"op":"call","operation":"GetStreamServiceSettings"}),
+            bearer
+        )
+        .await
+        .0,
+        403,
+    );
     assert_eq!(
         call(LAN, "POST", "obs", json!({"op":"events"}), bearer)
             .await

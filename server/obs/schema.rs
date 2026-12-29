@@ -310,6 +310,7 @@ fn private_text(s: &str) -> bool {
     s.starts_with(['/', '\\', '~'])
         || s.contains("://")
         || s.as_bytes().get(1) == Some(&b':')
+            && matches!(s.as_bytes().get(2), Some(b'/' | b'\\'))
             && s.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
 }
 

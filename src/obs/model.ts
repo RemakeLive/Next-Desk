@@ -37,6 +37,9 @@ export type Operation = {
 export type Inventory = {
   configured: boolean
   connected: boolean
+  transitioning: boolean
+  capabilitiesStale: boolean
+  collectionEpoch: number
   connectionError?: { error: string }
   cursor: number
   obsVersion: string
@@ -51,10 +54,14 @@ export type BatchRow = {
   data?: Data
   ok: boolean
   skipped?: boolean
+  status: 'succeeded' | 'failed' | 'skipped'
   obsCode?: number
 }
 export type Events = {
   connected: boolean
+  transitioning: boolean
+  capabilitiesStale: boolean
+  collectionEpoch: number
   cursor: number
   gap: boolean
   meters?: { inputs: Data[] }

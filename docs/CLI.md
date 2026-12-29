@@ -51,4 +51,4 @@ node desk.mjs obs batch '[{"operation":"GetRecordStatus"},{"operation":"GetStrea
 node desk.mjs obs events 0
 ```
 
-Pass `@file.json` or `-` to read arguments or a batch from disk or standard input. Use the returned cursor with `obs events` to poll incrementally. Each batch accepts up to 16 operations. Read-only batches continue after a rejected request. A batch containing a write stops at the first rejection and reports skipped operations. The CLI prints OBS status codes when available and flags uncertain writes after a transport failure.
+Pass `@file.json` or `-` to read arguments or a batch from disk or standard input. Use the returned cursor with `obs events` to poll incrementally. Each batch accepts up to 16 operations. Read-only batches continue after a rejected request. A batch containing a write stops at the first rejection and reports skipped operations. The CLI prints batch rows to stdout and exits nonzero if a row fails or is skipped. It prints OBS status codes when available and flags uncertain writes after a transport failure.
