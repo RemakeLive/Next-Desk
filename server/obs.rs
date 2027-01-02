@@ -1,3 +1,7 @@
+#[cfg(target_os = "linux")]
+mod preview;
+#[cfg(target_os = "linux")]
+pub(crate) mod rtc;
 mod schema;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -122,7 +126,7 @@ impl Access {
         }
     }
 
-    async fn invalidated(&mut self) {
+    pub(crate) async fn invalidated(&mut self) {
         match self {
             Self::Owner => std::future::pending().await,
             Self::Paired {
@@ -178,6 +182,19 @@ fn empty() -> Value {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Command {
+    #[cfg(target_os = "linux")]
+    PreviewStart {
+        #[serde(rename = "collectionEpoch")]
+        collection_epoch: u64,
+    },
+    #[cfg(target_os = "linux")]
+    PreviewFrame {
+        session: String,
+    },
+    #[cfg(target_os = "linux")]
+    PreviewStop {
+        session: String,
+    },
     Inventory,
     Call {
         #[serde(rename = "collectionEpoch")]
@@ -194,6 +211,8 @@ pub enum Command {
     Events {
         #[serde(default)]
         after: u64,
+        #[serde(default, rename = "waitMs")]
+        wait_ms: u16,
     },
 }
 
@@ -236,6 +255,7 @@ pub fn allowed(rpc: &Value) -> bool {
 
 #[derive(Default)]
 struct State {
+    changed: Arc<tokio::sync::Notify>,
     connected: bool,
     transitioning: bool,
     collection_epoch: u64,
@@ -256,6 +276,7 @@ impl State {
         if self.connected {
             self.collection_epoch += 1;
         }
+        self.changed.notify_waiters();
         self.connected = false;
         self.version.clear();
         self.obs_version.clear();
@@ -308,6 +329,7 @@ impl State {
                 self.events.pop_front();
             }
             self.events.push_back((self.sequence, event, data));
+            self.changed.notify_waiters();
         }
     }
 
@@ -356,6 +378,9 @@ impl State {
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 pub struct Client {
+    subscriptions: tokio::sync::Semaphore,
+    #[cfg(target_os = "linux")]
+    preview: preview::Preview,
     jobs: Option<mpsc::Sender<Job>>,
     state: Arc<Mutex<State>>,
     shutdown: watch::Sender<bool>,
@@ -392,7 +417,13 @@ impl Client {
             .ok()
             .and_then(|s| s.parse().ok())
             .filter(|p| *p != 0);
-        Self::new(port, std::env::var("NEXT_DESK_OBS_PASSWORD").ok())
+        let client = Self::new(port, std::env::var("NEXT_DESK_OBS_PASSWORD").ok());
+        #[cfg(target_os = "linux")]
+        let client = Self {
+            preview: preview::Preview::from_env(),
+            ..client
+        };
+        client
     }
 
     pub(crate) fn new(port: Option<u16>, password: Option<String>) -> Self {
@@ -419,6 +450,9 @@ impl Client {
             tx
         });
         Self {
+            #[cfg(target_os = "linux")]
+            preview: preview::Preview::default(),
+            subscriptions: tokio::sync::Semaphore::new(32),
             jobs,
             state,
             shutdown,
@@ -467,6 +501,10 @@ impl Client {
         // oneshot. Only the worker can mark a write as possibly dispatched.
         let write_started = Arc::<AtomicBool>::default();
         let result = match command {
+            #[cfg(target_os = "linux")]
+            Command::PreviewStart { .. }
+            | Command::PreviewStop { .. }
+            | Command::PreviewFrame { .. } => self.preview(&access, command).await,
             Command::Inventory => {
                 let has_scope = INVENTORY.scopes.iter().any(|scope| access.permits(scope));
                 let failure = if self.jobs.is_some() && has_scope {
@@ -482,14 +520,52 @@ impl Client {
                     .lock()
                     .unwrap()
                     .describe(&access, self.jobs.is_some());
+                #[cfg(target_os = "linux")]
+                if self.can_preview(&access) {
+                    data["programPreview"] = json!(true);
+                }
+                data["eventSocket"] = json!(access.permits("read") && self.configured());
+                #[cfg(target_os = "linux")]
+                if matches!(access, Access::Owner) && self.av_enabled() {
+                    data["programAV"] = json!(true);
+                    data["programRTC"] = json!(rtc::available().await);
+                }
                 if let Some(failure) = failure {
                     data["connectionError"] = failure;
                 }
                 Ok(data)
             }
-            Command::Events { after } => {
+            Command::Events { after, wait_ms } => {
                 if !access.permits("read") {
                     return Err(Error::Restricted);
+                }
+                if wait_ms > 0 {
+                    let _permit = self.subscriptions.try_acquire().map_err(|_| Error::Busy)?;
+                    let mut shutdown = self.shutdown.subscribe();
+                    let mut grant = access.clone();
+                    // Arm while holding the state lock. A meter never queues another wake.
+                    let pending = {
+                        let state = self.state.lock().unwrap();
+                        (state.connected
+                            && !state.transitioning
+                            && after <= state.sequence
+                            && state
+                                .events
+                                .back()
+                                .is_none_or(|(sequence, _, _)| *sequence <= after))
+                        .then(|| state.changed.clone().notified_owned())
+                    };
+                    if let Some(changed) = pending {
+                        if *shutdown.borrow() {
+                            return Err(Error::Restricted);
+                        }
+                        tokio::select! {
+                          _=changed=>{},
+                          _=tokio::time::sleep(Duration::from_millis(wait_ms.min(3000) as u64))=>{},
+                          _=grant.invalidated()=>return Err(Error::Restricted),
+                          _=shutdown.changed()=>return Err(Error::Restricted),
+                        }
+                    }
                 }
                 Ok(self.state.lock().unwrap().poll(&access, after))
             }

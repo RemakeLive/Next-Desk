@@ -963,3 +963,85 @@ async fn obs_shortcuts_and_saved_panels_require_a_matching_grant_and_active_plug
             .is_err()
     );
 }
+
+#[tokio::test]
+async fn channel_tickets_are_scoped_single_use_and_revocable() {
+    let dir = tempfile::tempdir().unwrap();
+    let shared = Desk::load(dir.path().join("desk.json"), vec![LAN.parse().unwrap()]).unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    shared.lock().await.obs = Arc::new(obs::Client::new(
+        Some(listener.local_addr().unwrap().port()),
+        None,
+    ));
+    let post = |addr, route, body, token| send(&shared, addr, "POST", route, body, token);
+    let events = json!({"revision":0,"id":"@panel:obs","plugin":"obs","feed":"events","after":0});
+    let program =
+        json!({"revision":0,"id":"@panel:obs","plugin":"obs","feed":"program","collectionEpoch":0});
+    assert_eq!(post(LAN, "channel", events.clone(), "").await.0, 401);
+    let mut rtc = program.clone();
+    rtc["transport"] = json!("rtc");
+    assert_eq!(post(LAN, "channel", rtc.clone(), "").await.0, 401);
+    assert_eq!(post(LOCAL, "channel", rtc.clone(), "").await.0, 403);
+    assert_eq!(post(LOCAL, "channel", program.clone(), "").await.0, 403);
+    for (field, value) in [
+        ("revision", json!(2)),
+        ("id", json!("@panel:sonora")),
+        ("plugin", json!("unknown")),
+        ("feed", json!("rpc")),
+    ] {
+        let mut invalid = events.clone();
+        invalid[field] = value;
+        assert_eq!(post(LOCAL, "channel", invalid, "").await.0, 403);
+    }
+    let (_, invite) = post(LOCAL, "invite", json!({"grants":{"obs":["read"]}}), "").await;
+    let code = invite["urls"][0]
+        .as_str()
+        .unwrap()
+        .rsplit_once('=')
+        .unwrap()
+        .1;
+    let (_, paired) = post(LAN, "pair", json!({"code":code}), "").await;
+    let token = paired["token"].as_str().unwrap();
+    assert_eq!(post(LAN, "channel", program, token).await.0, 403);
+    assert_eq!(post(LAN, "channel", rtc, token).await.0, 403);
+    let issue = async || {
+        let (status, result) = post(LAN, "channel", events.clone(), token).await;
+        assert_eq!(status, 200);
+        result["ticket"].as_str().unwrap().to_owned()
+    };
+    let upgrade = async |key: &str, origin: &str| {
+        let request = Request::builder()
+            .uri("/channel")
+            .header("host", LAN)
+            .header("origin", format!("http://{origin}"))
+            .header("connection", "Upgrade")
+            .header("upgrade", "websocket")
+            .header("sec-websocket-version", "13")
+            .header("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")
+            .header("sec-websocket-protocol", format!("desk.v1, ticket.{key}"))
+            .body(Body::empty())
+            .unwrap();
+        let response = crate::router(Endpoint::new(shared.clone(), LAN.parse().unwrap()))
+            .oneshot(request)
+            .await
+            .unwrap();
+        if response.status() == 101 {
+            assert_eq!(response.headers()["sec-websocket-protocol"], "desk.v1");
+        }
+        response.status().as_u16()
+    };
+    let key = issue().await;
+    assert_eq!(upgrade(&key, LOCAL).await, 403);
+    assert_eq!(upgrade(&key, LAN).await, 101);
+    assert_eq!(upgrade(&key, LAN).await, 403);
+    let key = issue().await;
+    shared
+        .lock()
+        .await
+        .obs_grants
+        .get_mut(token)
+        .unwrap()
+        .replace_scopes(Arc::from([]));
+    assert_eq!(upgrade(&key, LAN).await, 403);
+    assert_eq!(post(LAN, "channel", events, token).await.0, 403);
+}

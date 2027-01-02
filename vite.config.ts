@@ -135,7 +135,8 @@ export default defineConfig({
     strictPort: true,
     cors: false,
     proxy: {
-      '/api/': {
+      '^/(api/|channel$)': {
+        ws: true,
         target: rustOrigin,
         changeOrigin: true,
         bypass(req) {

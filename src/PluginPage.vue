@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { bridgeFeed } from './stage/feed.ts'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import VoiceButton from './VoiceButton.vue'
 import { ArrowLeft } from '@lucide/vue'
 import { theme, themeVars } from './theme.ts'
 import { compilePanel } from './stage/host.ts'
 import { language, localize, tr, extensions, locales } from './registry.ts'
 const props = defineProps<{
+  issue: (args: Record<string, unknown>) => Promise<{ ticket: string }>
   plugin: string
+  instance: string
   swipe: boolean
   showBack: boolean
   parentName: string
@@ -24,6 +27,25 @@ const failure = ref('')
 let port: MessagePort | undefined
 let artifact: Awaited<ReturnType<typeof compilePanel>> | undefined
 let loaded = false
+let bundled = false
+const layoutKey = 'desk.layout.' + JSON.stringify([props.plugin, props.instance])
+function preference(value?: string) {
+  if (!bundled) return
+  try {
+    if (value !== undefined) {
+      if (value.length <= 1024) localStorage.setItem(layoutKey, value)
+      return
+    }
+    return localStorage.getItem(layoutKey)?.slice(0, 1024)
+  } catch {
+    /* Private browsing can disable storage. */
+  }
+}
+const feeds = new Map<string, () => void>()
+function disconnect() {
+  for (const close of feeds.values()) close()
+}
+watch(() => props.issue, disconnect, { flush: 'sync' })
 const extension = extensions.get(props.plugin)!
 function mount() {
   if (!frame.value || !artifact || !loaded || port) return
@@ -32,9 +54,35 @@ function mount() {
   )
   const channel = new MessageChannel()
   port = channel.port1
-  port.onmessage = async ({ data }) => {
+  port.onmessage = async ({ data, ports }) => {
+    if (ports.length) {
+      const kind = data?.feed
+      if (!bundled || !['events', 'program'].includes(kind) || ports.length !== 1) {
+        for (const p of ports) {
+          p.postMessage(null)
+          p.close()
+        }
+        return
+      }
+      feeds.get(kind)?.()
+      feeds.set(
+        kind,
+        bridgeFeed(
+          ports[0],
+          () => props.issue(data),
+          () => feeds.delete(kind),
+          kind === 'program' && data.transport === 'rtc',
+        ),
+      )
+      return
+    }
+    if (typeof data?.layout === 'string') {
+      preference(data.layout)
+      return
+    }
     if (data?.back) return emit('back')
     if (data?.failed) {
+      disconnect()
       failure.value = String(data.failed)
       return
     }
@@ -63,6 +111,7 @@ function mount() {
   frame.value.contentWindow!.postMessage(
     {
       artifact,
+      layout: preference(),
       swipe: props.swipe,
       lang: language.value,
       messages,
@@ -90,6 +139,7 @@ onMounted(async () => {
   try {
     backButton.value?.focus()
     const { source, precompiled } = await props.api<{ source: string; precompiled?: boolean }>()
+    bundled = precompiled === true
     artifact = await compilePanel(props.plugin, source, precompiled)
     mount()
   } catch (e) {
@@ -97,6 +147,7 @@ onMounted(async () => {
   }
 })
 onUnmounted(() => {
+  disconnect()
   port?.close()
   port = undefined
 })

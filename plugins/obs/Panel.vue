@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   Aperture,
   ArrowRightLeft,
@@ -16,6 +16,7 @@ import {
   LockKeyhole,
   LockKeyholeOpen,
   MonitorPlay,
+  Minus,
   Pause,
   Play,
   Plus,
@@ -32,7 +33,18 @@ import {
   VolumeX,
   X,
 } from '@lucide/vue'
-import ObsMonitors from './ObsMonitors.vue'
+import ObsMonitor from './ObsMonitor.vue'
+import {
+  AudioStrip,
+  ControlStack,
+  MonitorPair,
+  SceneList,
+  StudioWorkspace,
+  SourceCanvas,
+  layerOf,
+  type Edit,
+} from '@remakelive/obs-studio-ui'
+import '@remakelive/obs-studio-ui/style.css'
 import ObsMeters from './ObsMeters.vue'
 import ObsNumber from './ObsNumber.vue'
 import {
@@ -44,6 +56,7 @@ import {
   type Call,
   type Data,
   type Events,
+  type OpenFeed,
   type Inventory,
   type Operation,
 } from './model.ts'
@@ -171,6 +184,7 @@ const outputs = [
   },
 ]
 const quickReads = [
+  'GetVideoSettings',
   'GetSceneList',
   'GetStudioModeEnabled',
   'GetSceneTransitionList',
@@ -191,6 +205,209 @@ const inputReads = [
 const outputState = (name: string) => (ready(name) ? data.value[name]?.outputActive : undefined)
 const outputLabel = (name: string) =>
   outputState(name) === true ? t.active : outputState(name) === false ? t.inactive : '—'
+
+const prefs = inject<{ initial?: string; save: (value: string) => void }>('desk-layout')
+const layout = ref(prefs?.initial)
+function saveLayout(value: string) {
+  layout.value = value
+  prefs?.save(value)
+}
+const editing = ref(false)
+const canvasWidth = computed(() => Number(data.value.GetVideoSettings?.baseWidth))
+const canvasHeight = computed(() => Number(data.value.GetVideoSettings?.baseHeight))
+const editBus = computed(() => (studio.value ? preview.value : program.value))
+const canEdit = computed(
+  () =>
+    ready('SetSceneItemTransform') &&
+    ready('GetSceneItemList') &&
+    ready('GetVideoSettings') &&
+    editorScene.value === editBus.value &&
+    !!editorScene.value &&
+    canvasWidth.value > 0 &&
+    canvasHeight.value > 0 &&
+    canvasWidth.value * 9 === canvasHeight.value * 16 &&
+    sceneItems.value.some((item) => layerOf(item)),
+)
+const undo = ref<Edit>()
+const selectedId = ref<number>()
+let captureDelay: ReturnType<typeof setTimeout>
+function selectLayer(id: number) {
+  const item = sceneItems.value.find((i) => i.sceneItemId === id)
+  if (item) selectItem(item)
+}
+function endEdit() {
+  editing.value = false
+  undo.value = undefined
+  clearTimeout(captureDelay)
+}
+function toggleEdit() {
+  if (editing.value) {
+    endEdit()
+    return
+  }
+  if (canEdit.value) {
+    editing.value = true
+    if (!shots.value.has(editorScene.value)) screenshot(editorScene.value)
+  }
+}
+watch([editorScene, editBus, studio], endEdit, { flush: 'sync' })
+async function editLayer(edit: Edit, restoring = false) {
+  if (!canEdit.value || !editing.value || busy.value || stopped || edit.layer.locked) return
+  const sceneName = editorScene.value
+  const epoch = generation
+  const width = canvasWidth.value,
+    height = canvasHeight.value
+  const sceneItemId = edit.layer.id
+  const valid = () =>
+    epoch === generation &&
+    !stopped &&
+    canEdit.value &&
+    editing.value &&
+    sceneName === editorScene.value &&
+    selectedId.value === sceneItemId
+  const reads = [
+    { operation: 'GetSceneItemList', args: { sceneName } },
+    { operation: 'GetSceneList', args: {} },
+    { operation: 'GetStudioModeEnabled', args: {} },
+    { operation: 'GetVideoSettings', args: {} },
+  ]
+  busy.value = true
+  clearNotice()
+  clearTimeout(captureDelay)
+  undo.value = undefined
+  try {
+    const { results } = await request<{ results: BatchRow[] }>({ op: 'batch', calls: reads })
+    const fresh = records(results[0]?.data?.sceneItems).find((i) => i.sceneItemId === sceneItemId)
+    const snapshot = fresh && layerOf(fresh)
+    const list = results[1]?.data
+    if (
+      !valid() ||
+      results.length !== 4 ||
+      results.some((r) => !r.ok) ||
+      !snapshot ||
+      snapshot.locked ||
+      snapshot.stamp !== edit.layer.stamp ||
+      results[2].data?.studioModeEnabled !== studio.value ||
+      list?.[studio.value ? 'currentPreviewSceneName' : 'currentProgramSceneName'] !== sceneName ||
+      results[3].data?.baseWidth !== width ||
+      results[3].data?.baseHeight !== height ||
+      !Object.values(edit.pose).every(Number.isFinite)
+    )
+      throw Error(t.changedLayer)
+    await request({
+      op: 'call',
+      operation: 'SetSceneItemTransform',
+      args: { sceneName, sceneItemId, sceneItemTransform: edit.pose },
+    })
+    if (!valid()) return
+    const reply = await request<{ data: Data }>({
+      op: 'call',
+      operation: 'GetSceneItemList',
+      args: { sceneName },
+    })
+    if (!valid()) return
+    const items = records(reply.data.sceneItems)
+    editorSceneItems.value = { scene: sceneName, items, failed: false }
+    const saved = items.map(layerOf).find((l) => l?.id === sceneItemId)
+    if (
+      !restoring &&
+      saved &&
+      !saved.locked &&
+      saved.name === snapshot.name &&
+      (Object.keys(edit.pose) as (keyof Edit['pose'])[]).every(
+        (k) => Math.abs(edit.pose[k] - saved.pose[k]) < 0.001,
+      )
+    )
+      undo.value = { layer: saved, pose: snapshot.pose }
+    if (shots.value.has(sceneName))
+      captureDelay = setTimeout(() => {
+        if (valid() && !busy.value) screenshot(sceneName)
+      }, 700)
+  } catch (e) {
+    error.value = message(e)
+    refreshNeeded = true
+  } finally {
+    busy.value = false
+  }
+}
+const selectedSource = ref('')
+function selectItem(item: Data) {
+  selectedId.value = Number(item.sceneItemId)
+  selectedSource.value = nameOf(item.sourceName)
+}
+const selectedItem = computed(() =>
+  sceneItems.value.find(
+    (item) =>
+      typeof selectedId.value === 'number' &&
+      item.sceneItemId === selectedId.value &&
+      item.sourceName === selectedSource.value,
+  ),
+)
+const sceneTarget = computed(() =>
+  studio.value ? 'SetCurrentPreviewScene' : 'SetCurrentProgramScene',
+)
+async function selectScene(name: string) {
+  const target = sceneTarget.value
+  if ((await call(target, { sceneName: name })) && editorScene.value !== name) {
+    editorScene.value = name
+    chooseScene()
+  }
+}
+const commonMonitor = computed(() => ({
+  messages: t,
+  scenes: scenes.value,
+  shots: shots.value,
+  ready,
+  canCapture: !!imageFormat.value && ready('GetSourceScreenshot'),
+  busy: busy.value,
+}))
+const actions = computed(() =>
+  [outputs[1], outputs[0], ...outputs.slice(2)].map((out) => {
+    const state = outputState(out.read)
+    const id = state === true ? out.stop : out.start
+    return {
+      id,
+      label:
+        typeof state === 'boolean'
+          ? (state ? t.stop : t.start) + ' ' + out.label
+          : out.label + ' —',
+      active: state === true,
+      disabled: typeof state !== 'boolean' || !ready(id) || busy.value,
+      title: typeof state !== 'boolean' ? t.unavailable : id,
+    }
+  }),
+)
+function stat(field: string) {
+  const value = data.value.GetStats?.[field]
+  return typeof value === 'number' ? value.toFixed(1) : '—'
+}
+type Strip = { gain?: number; muted?: boolean }
+const strips = ref(new Map<string, Strip>())
+// Keep requests independent of the meter frame rate. Other channels remain
+// accessible through Audio. Never infer a fader position from an audio peak.
+async function refreshStrips() {
+  if (section.value !== 'scenes' || !canReadMeters.value) return
+  const reads = ['GetInputMute', 'GetInputVolume'].filter(ready)
+  const names = Object.keys(levels.value).slice(0, 6)
+  const calls = names.flatMap((inputName) =>
+    reads.map((operation) => ({ operation, args: { inputName } })),
+  )
+  if (!calls.length) {
+    strips.value.clear()
+    return
+  }
+  const { results } = await request<{ results: BatchRow[] }>({ op: 'batch', calls })
+  const updated = new Map<string, Strip>()
+  results.forEach((row, index) => {
+    if (!row.ok || !row.data || !calls[index]) return
+    const name = calls[index].args.inputName
+    const strip = updated.get(name) ?? {}
+    if (typeof row.data.inputMuted === 'boolean') strip.muted = row.data.inputMuted
+    if (typeof row.data.inputVolumeDb === 'number') strip.gain = row.data.inputVolumeDb
+    updated.set(name, strip)
+  })
+  strips.value = updated
+}
 
 function mix(name: string) {
   selectedInput.value = name
@@ -229,7 +446,7 @@ function clearNotice() {
 let generation = 0
 type Command =
   | { op: 'inventory' }
-  | { op: 'events'; after: number }
+  | { op: 'events'; after: number; waitMs: number }
   | ({ op: 'call' } & Call)
   | { op: 'batch'; calls: Call[] }
 
@@ -267,8 +484,44 @@ async function request<T>(body: Command) {
   }
 }
 
+const openFeed = inject<OpenFeed>('desk-feed')
+const socketActive = ref(false)
+let disconnect: (() => void) | undefined
+let retryAt = 0
+let resync = false
+function closeFeed() {
+  disconnect?.()
+  disconnect = undefined
+  socketActive.value = false
+}
+function subscribe(current: Inventory) {
+  if (!openFeed || disconnect || stopped) return
+  const close = openFeed(
+    { feed: 'events', after: cursor },
+    async (data) => {
+      if (current !== inventory.value || disconnect !== close || stopped) return
+      if (typeof data !== 'string') throw Error()
+      socketActive.value = true
+      const reply = JSON.parse(data) as Events
+      await refreshEvents(current, reply)
+      if (current !== inventory.value || !reply.connected) close()
+    },
+    () => {
+      if (disconnect !== close) return
+      closeFeed()
+      retryAt = Date.now() + 5000
+      resync = true
+    },
+  )
+  disconnect = close
+}
 function resetCollection() {
+  closeFeed()
+  endEdit()
   generation++
+  strips.value.clear()
+  selectedId.value = undefined
+  selectedSource.value = ''
   recentEvents.value = []
   data.value = {}
   levels.value = {}
@@ -284,6 +537,8 @@ function resetCollection() {
 }
 
 async function connect() {
+  closeFeed()
+  resync = false
   lastConnect = Date.now()
   busy.value = true
   try {
@@ -310,6 +565,9 @@ async function connect() {
 
 async function refresh() {
   const calls: Call[] = quickReads.filter(ready).map((operation) => ({ operation, args: {} }))
+  if (ready('GetStats') && ready('GetSceneList') && section.value === 'scenes')
+    calls.push({ operation: 'GetStats', args: {} })
+  const previousFocus = studio.value ? preview.value : program.value
   const scene = editorScene.value
   if (scene && ready('GetSceneItemList')) {
     calls.push({ operation: 'GetSceneItemList', args: { sceneName: scene } })
@@ -320,16 +578,27 @@ async function refresh() {
       if (row.operation === 'GetSceneItemList') {
         if (editorScene.value === scene)
           editorSceneItems.value = { scene, items: records(row.data?.sceneItems), failed: !row.ok }
-      } else if (row.ok && row.data) {
+      } else if (!row.ok) {
+        delete data.value[row.operation]
+      } else if (row.data) {
         data.value[row.operation] = row.data
       }
     }
   }
-  if (!editorScene.value && program.value) {
-    editorScene.value = program.value
-    refreshNeeded = true
+  // A manual editor selection lasts until the active OBS bus changes.
+  // In Studio Mode the selected scene is Preview, even when Program differs.
+  const focus = studio.value ? preview.value : program.value
+  if (
+    focus !== previousFocus ||
+    !scenes.value.some((item) => item.sceneName === editorScene.value)
+  ) {
+    if (focus !== editorScene.value) {
+      editorScene.value = focus
+      chooseScene()
+    }
   }
   if (selectedInput.value) await refreshInput()
+  await refreshStrips()
   lastRefresh = Date.now()
 }
 
@@ -354,8 +623,9 @@ async function refreshInput() {
   )
 }
 
-async function refreshEvents(current: Inventory) {
-  const reply = await request<Events>({ op: 'events', after: cursor })
+async function refreshEvents(current: Inventory, pushed?: Events) {
+  const waitMs = refreshNeeded ? 0 : section.value === 'scenes' && canReadMeters.value ? 620 : 2200
+  const reply = pushed ?? (await request<Events>({ op: 'events', after: cursor, waitMs }))
   if (current !== inventory.value) return
   if (reply.grantRevision !== current.grantRevision) {
     resetCollection()
@@ -372,9 +642,51 @@ async function refreshEvents(current: Inventory) {
   if (moved) resetCollection()
   if (!reply.connected) levels.value = {}
   if (reply.events.length)
-    recentEvents.value = [...reply.events.reverse(), ...recentEvents.value].slice(0, 15)
-  if (reply.events.length || reply.gap) refreshNeeded = true
+    recentEvents.value = [...reply.events.slice().reverse(), ...recentEvents.value].slice(0, 15)
+  if (reply.gap && !reply.transitioning) {
+    resetCollection()
+    await connect()
+    return
+  }
+  // A meter is replaceable. For discrete changes, preserve source order.
+  for (const event of reply.events) {
+    const { type, data: d } = event
+    const strip = strips.value.get(nameOf(d.inputName))
+    if (
+      type === 'InputMuteStateChanged' &&
+      strip &&
+      typeof d.inputMuted === 'boolean' &&
+      selectedInput.value !== d.inputName
+    ) {
+      strip.muted = d.inputMuted
+    } else if (
+      type === 'InputVolumeChanged' &&
+      strip &&
+      typeof d.inputVolumeDb === 'number' &&
+      selectedInput.value !== d.inputName
+    ) {
+      strip.gain = d.inputVolumeDb
+    } else if (
+      [
+        'SceneItemTransformChanged',
+        'SceneItemEnableStateChanged',
+        'SceneItemLockStateChanged',
+      ].includes(type) &&
+      d.sceneName === editorScene.value
+    ) {
+      const item = sceneItems.value.find((i) => i.sceneItemId === d.sceneItemId)
+      const key =
+        type === 'SceneItemTransformChanged'
+          ? 'sceneItemTransform'
+          : type === 'SceneItemEnableStateChanged'
+            ? 'sceneItemEnabled'
+            : 'sceneItemLocked'
+      if (item && d[key] !== undefined) item[key] = d[key]
+      else refreshNeeded = true
+    } else refreshNeeded = true
+  }
   if (reply.meters) {
+    const prior = Object.keys(levels.value).join('\n')
     levels.value = Object.fromEntries(
       records(reply.meters.inputs).map((entry) => {
         const channels = Array.isArray(entry.inputLevelsMul) ? entry.inputLevelsMul : []
@@ -385,10 +697,15 @@ async function refreshEvents(current: Inventory) {
         return [nameOf(entry.inputName), Math.min(1, peak)]
       }),
     )
+    if (prior !== Object.keys(levels.value).join('\n')) refreshNeeded = true
   }
   if (reply.connected && !reply.transitioning && (moved || reply.capabilitiesStale)) {
     await connect()
-  } else if (dispatchReady.value && refreshNeeded && Date.now() - lastRefresh > 900) {
+  } else if (
+    dispatchReady.value &&
+    ((refreshNeeded && Date.now() - lastRefresh > 300) ||
+      (section.value === 'scenes' && ready('GetSceneList') && Date.now() - lastRefresh > 10000))
+  ) {
     refreshNeeded = false
     await refresh()
   }
@@ -399,12 +716,16 @@ async function tick() {
   if (!busy.value && !polling && inventory.value?.configured !== false) {
     polling = true
     try {
-      if (!inventory.value?.connected) {
+      if (resync) {
+        await connect()
+      } else if (!inventory.value?.connected) {
         if (Date.now() - lastConnect > 3500) await connect()
       } else if (
         inventory.value.operations.some((entry) => entry.permitted && entry.scope === 'read')
       ) {
-        await refreshEvents(inventory.value)
+        if (inventory.value.eventSocket && openFeed && Date.now() >= retryAt)
+          subscribe(inventory.value)
+        else await refreshEvents(inventory.value)
       } else if (Date.now() - lastConnect > 3500) {
         await connect()
       }
@@ -414,7 +735,11 @@ async function tick() {
       polling = false
     }
   }
-  if (!stopped) timer = setTimeout(tick, 400)
+  if (!stopped)
+    timer = setTimeout(
+      tick,
+      inventory.value?.connected && !inventory.value.transitioning ? 160 : 400,
+    )
 }
 
 async function call(name: string, args: Data = {}, update = !name.startsWith('Get')) {
@@ -447,7 +772,29 @@ async function call(name: string, args: Data = {}, update = !name.startsWith('Ge
       })
       if (shots.value.size > 2) shots.value.delete(shots.value.keys().next().value!)
     }
-    if (update) refreshNeeded = true
+    if (
+      update &&
+      !['SetInputMute', 'SetInputVolume', 'SetSceneItemLocked', 'SetSceneItemEnabled'].includes(
+        name,
+      )
+    )
+      refreshNeeded = true
+    if (
+      ['SetSceneItemEnabled', 'SetSceneItemLocked'].includes(name) &&
+      args.sceneName === editorScene.value
+    ) {
+      const item = sceneItems.value.find((item) => item.sceneItemId === args.sceneItemId)
+      const key = name === 'SetSceneItemLocked' ? 'sceneItemLocked' : 'sceneItemEnabled'
+      if (item) item[key] = args[key]
+    }
+    if (typeof args.inputName === 'string') {
+      const strip = strips.value.get(args.inputName)
+      if (strip && name === 'SetInputMute' && typeof args.inputMuted === 'boolean')
+        strip.muted = args.inputMuted
+      if (strip && name === 'SetInputVolume' && typeof args.inputVolumeDb === 'number')
+        strip.gain = args.inputVolumeDb
+    }
+    return true
   } catch (failure) {
     error.value = message(failure)
   } finally {
@@ -538,6 +885,8 @@ function commitLevel(value: number) {
 }
 
 function chooseScene() {
+  selectedId.value = undefined
+  selectedSource.value = ''
   editorSceneItems.value = undefined
   refreshNeeded = true
 }
@@ -594,6 +943,8 @@ onMounted(async () => {
 })
 onUnmounted(() => {
   stopped = true
+  closeFeed()
+  endEdit()
   clearTimeout(timer)
   clearTimeout(tbarTimer)
 })
@@ -601,7 +952,7 @@ onUnmounted(() => {
 
 <template>
   <main class="obs-workspace">
-    <header class="obs-bar">
+    <header class="obs-bar" :data-events="socketActive ? 'socket' : 'http'">
       <div class="brand flex items-center gap-2">
         <Aperture :size="22" aria-hidden="true" />
         <h1>OBS Studio</h1>
@@ -655,40 +1006,366 @@ onUnmounted(() => {
     <p v-if="inventory && !inventory.configured" class="notice">
       {{ t.setupRequired }}
     </p>
-    <section v-if="section === 'scenes'" class="obs-deck grid">
-      <ObsMonitors
-        :messages="t"
-        :key="inventory?.collectionEpoch"
-        :program="program"
-        :preview="preview"
-        :studio="studio"
-        :scenes="scenes"
-        :shots="shots"
-        :ready="ready"
-        :can-capture="!!imageFormat && ready('GetSourceScreenshot')"
-        :busy="busy"
-        @select="(key, name) => call(key, { sceneName: name })"
-        @snapshot="screenshot"
-      />
-
-      <section class="obs-card transitions">
-        <div class="bar flex items-center justify-between gap-2">
-          <h2>{{ t.transitions }}</h2>
-          <label class="obs-switch flex items-center gap-2">
-            {{ t.studioMode }}
-            <input
-              type="checkbox"
-              :checked="studio"
-              :disabled="!ready('SetStudioModeEnabled') || busy"
-              @change="
-                call('SetStudioModeEnabled', {
-                  studioModeEnabled: ($event.target as HTMLInputElement).checked,
+    <StudioWorkspace
+      v-if="section === 'scenes'"
+      :key="inventory?.collectionEpoch"
+      :initial-layout="layout"
+      @layout="saveLayout"
+      :labels="{
+        docks: t.docks,
+        reset: t.resetDocks,
+        up: t.upDock,
+        down: t.downDock,
+        move: t.dockMove,
+        group: t.dockGroup,
+        close: t.close,
+      }"
+      :titles="{
+        scenes: t.scenes,
+        sources: t.sources,
+        mixer: t.audioMixer,
+        transitions: t.sceneTransitions,
+        controls: t.controls,
+      }"
+    >
+      <template #monitors>
+        <MonitorPair class="obs-pictures" :data-editing="editing" :studio="studio">
+          <template #preview>
+            <ObsMonitor
+              v-bind="commonMonitor"
+              :bus="{
+                id: 'preview',
+                name: preview,
+                title: t.preview,
+                operation: 'SetCurrentPreviewScene',
+                enabled: studio,
+              }"
+              @select="(key, name) => call(key, { sceneName: name })"
+              @snapshot="screenshot"
+              ><template #canvas>
+                <SourceCanvas
+                  v-if="editing && canEdit && studio"
+                  :key="editorScene"
+                  :width="canvasWidth"
+                  :height="canvasHeight"
+                  :items="sceneItems"
+                  :selected="selectedItem ? selectedId : undefined"
+                  :disabled="busy"
+                  :label="t.editCanvas"
+                  @select="selectLayer"
+                  @edit="editLayer"
+                /> </template
+            ></ObsMonitor>
+          </template>
+          <template #take>
+            <button
+              type="button"
+              class="take"
+              :aria-label="t.runTransition"
+              :disabled="!ready('TriggerStudioModeTransition') || busy"
+              @click="call('TriggerStudioModeTransition')"
+            >
+              {{ t.transition }} <ArrowRightLeft :size="15" />
+            </button>
+            <span class="preset"
+              >{{ data.GetSceneTransitionList?.currentSceneTransitionName }}
+              <template v-if="data.GetCurrentSceneTransition?.transitionDuration"
+                >{{ data.GetCurrentSceneTransition.transitionDuration }} ms</template
+              ></span
+            >
+            <label class="lever flex items-center gap-3"
+              >T-bar
+              <input
+                :key="inventory?.collectionEpoch"
+                type="range"
+                min="0"
+                max="1"
+                step="0.01"
+                value="0"
+                :disabled="!ready('SetTBarPosition') || busy || !studio"
+                @input="setTBar(Number(($event.target as HTMLInputElement).value), false)"
+                @change="setTBar(Number(($event.target as HTMLInputElement).value), true)"
+                @pointercancel="setTBar(Number(($event.target as HTMLInputElement).value), true)"
+              />
+            </label>
+          </template>
+          <template #program>
+            <ObsMonitor
+              :rtc-enabled="!!inventory?.programRTC"
+              :av-epoch="
+                dispatchReady && socketActive && inventory?.programAV
+                  ? inventory.collectionEpoch
+                  : undefined
+              "
+              :feed="
+                dispatchReady && inventory?.programPreview
+                  ? { epoch: inventory.collectionEpoch, invoke: props.invoke }
+                  : undefined
+              "
+              v-bind="commonMonitor"
+              :bus="{
+                id: 'program',
+                name: program,
+                title: t.program,
+                operation: 'SetCurrentProgramScene',
+                enabled: true,
+              }"
+              @select="(key, name) => call(key, { sceneName: name })"
+              @snapshot="screenshot"
+              ><template #canvas>
+                <SourceCanvas
+                  v-if="editing && canEdit && !studio"
+                  :key="editorScene"
+                  :width="canvasWidth"
+                  :height="canvasHeight"
+                  :items="sceneItems"
+                  :selected="selectedItem ? selectedId : undefined"
+                  :disabled="busy"
+                  :label="t.editCanvas"
+                  @select="selectLayer"
+                  @edit="editLayer"
+                /> </template
+            ></ObsMonitor>
+          </template>
+        </MonitorPair>
+      </template>
+      <template #scenes>
+        <SceneList
+          :scenes="scenes.map((scene) => String(scene.sceneName)).reverse()"
+          :selected="studio ? preview : program"
+          :preview="studio ? preview : ''"
+          :program="program"
+          :disabled="
+            busy ||
+            !ready(sceneTarget) ||
+            typeof data.GetStudioModeEnabled?.studioModeEnabled !== 'boolean'
+          "
+          @select="selectScene"
+        />
+      </template>
+      <template #sceneTools>
+        <button
+          type="button"
+          :title="t.addScene"
+          :aria-label="t.addScene"
+          :disabled="!ready('CreateScene')"
+          @click="go('CreateScene')"
+        >
+          <Plus :size="17" />
+        </button>
+        <button
+          type="button"
+          :title="t.remove + ' · ' + t.scene"
+          :aria-label="t.remove + ' · ' + t.scene"
+          :disabled="!ready('RemoveScene') || !(studio ? preview : program)"
+          @click="go('RemoveScene', { sceneName: studio ? preview : program })"
+        >
+          <Minus :size="17" />
+        </button>
+      </template>
+      <template #sources>
+        <div class="sources">
+          <label class="scene-choice grid items-center gap-2">
+            {{ t.scene }}
+            <select v-model="editorScene" :disabled="!scenes.length" @change="chooseScene">
+              <option
+                v-for="scene in scenes"
+                :key="String(scene.sceneName)"
+                :value="scene.sceneName"
+              >
+                {{ scene.sceneName }}
+              </option>
+            </select>
+          </label>
+          <div
+            v-for="item in [...sceneItems].reverse()"
+            :key="String(item.sceneItemId)"
+            class="obs-item flex items-center"
+            role="group"
+            :aria-label="String(item.sourceName)"
+          >
+            <button
+              class="item-name"
+              type="button"
+              :aria-pressed="item === selectedItem"
+              :title="String(item.sourceName)"
+              @click="selectItem(item)"
+            >
+              {{ item.sourceName }}
+            </button>
+            <label class="item-tool" :title="t.visible">
+              <input
+                type="checkbox"
+                :aria-label="t.visible"
+                :checked="item.sceneItemEnabled === true"
+                :disabled="!ready('SetSceneItemEnabled') || busy"
+                @change="
+                  call('SetSceneItemEnabled', {
+                    sceneName: editorScene,
+                    sceneItemId: item.sceneItemId,
+                    sceneItemEnabled: ($event.target as HTMLInputElement).checked,
+                  })
+                "
+              />
+              <Eye v-if="item.sceneItemEnabled" :size="17" aria-hidden="true" />
+              <EyeOff v-else :size="17" aria-hidden="true" />
+            </label>
+            <label class="item-tool" :title="t.locked">
+              <input
+                type="checkbox"
+                :aria-label="t.locked"
+                :checked="item.sceneItemLocked === true"
+                :disabled="!ready('SetSceneItemLocked') || busy"
+                @change="
+                  call('SetSceneItemLocked', {
+                    sceneName: editorScene,
+                    sceneItemId: item.sceneItemId,
+                    sceneItemLocked: ($event.target as HTMLInputElement).checked,
+                  })
+                "
+              />
+              <LockKeyhole v-if="item.sceneItemLocked" :size="16" aria-hidden="true" />
+              <LockKeyholeOpen v-else :size="16" aria-hidden="true" />
+            </label>
+            <button
+              type="button"
+              class="tool"
+              :aria-label="t.transform"
+              :title="t.transform"
+              :disabled="!ready('SetSceneItemTransform')"
+              @click="
+                go('SetSceneItemTransform', {
+                  sceneName: editorScene,
+                  sceneItemId: item.sceneItemId,
                 })
               "
-            />
-          </label>
+            >
+              <Scan :size="17" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="tool"
+              :aria-label="t.filters"
+              :title="t.filters"
+              :disabled="!ready('GetSourceFilterList')"
+              @click="go('GetSourceFilterList', { sourceName: item.sourceName })"
+            >
+              <SlidersHorizontal :size="16" aria-hidden="true" />
+            </button>
+          </div>
+          <p v-if="!sceneItems.length" class="availability">
+            {{
+              !ready('GetSceneItemList') || editorSceneItems?.failed
+                ? t.unavailable
+                : editorSceneItems
+                  ? t.noSourcesInThisScene
+                  : '—'
+            }}
+          </p>
         </div>
-        <div class="obs-transition-controls grid items-end gap-3">
+      </template>
+      <template #sourceTools>
+        <button
+          type="button"
+          :aria-label="t.addSource"
+          :title="t.addSource"
+          :disabled="!editorScene || !ready('CreateInput')"
+          @click="go('CreateInput', { sceneName: editorScene })"
+        >
+          <Plus :size="17" />
+        </button>
+        <button
+          type="button"
+          :aria-label="t.addExistingSource"
+          :title="t.addExistingSource"
+          :disabled="!editorScene || !ready('CreateSceneItem')"
+          @click="go('CreateSceneItem', { sceneName: editorScene })"
+        >
+          <ListPlus :size="17" />
+        </button>
+        <button
+          type="button"
+          :aria-label="t.remove"
+          :title="t.remove"
+          :disabled="!selectedItem || !ready('RemoveSceneItem')"
+          @click="go('RemoveSceneItem', { sceneName: editorScene, sceneItemId: selectedId })"
+        >
+          <Minus :size="17" />
+        </button>
+      </template>
+      <template #selection>
+        <button
+          v-if="ready('SetSceneItemTransform')"
+          type="button"
+          class="obs-edit"
+          :aria-pressed="editing"
+          :disabled="(!editing && !canEdit) || busy"
+          :title="canEdit ? t.editHelp : t.editLimit"
+          @click="toggleEdit"
+        >
+          <Scan :size="15" />{{ t.editCanvas }}
+        </button>
+        <button
+          v-if="editing"
+          type="button"
+          :aria-label="t.undoCanvas"
+          :title="t.undoCanvas"
+          :disabled="!undo || undo.layer.id !== selectedId || busy"
+          @click="undo && editLayer(undo, true)"
+        >
+          <RotateCcw :size="15" />
+        </button>
+        <span class="chosen">{{ selectedItem?.sourceName || t.noSelection }}</span>
+        <button
+          type="button"
+          :disabled="!selectedItem || !ready('GetInputSettings')"
+          @click="go('GetInputSettings', { inputName: selectedItem?.sourceName })"
+        >
+          {{ t.properties }}
+        </button>
+        <button
+          type="button"
+          :disabled="!selectedItem || !ready('GetSourceFilterList')"
+          @click="go('GetSourceFilterList', { sourceName: selectedItem?.sourceName })"
+        >
+          {{ t.filters }}
+        </button>
+      </template>
+      <template #mixer>
+        <template v-if="canReadMeters && Object.keys(levels).length">
+          <AudioStrip
+            v-for="(peak, name) in levels"
+            :key="name"
+            :name="name"
+            :peak="peak"
+            :gain="strips.get(name)?.gain"
+            :muted="strips.get(name)?.muted"
+            :can-mute="ready('SetInputMute')"
+            :can-adjust="ready('SetInputVolume')"
+            :disabled="busy"
+            :mute-label="t.mute + ' · ' + name"
+            :gain-label="t.volumeDB + ' · ' + name"
+            :open-label="name + ' · ' + t.input"
+            @open="mix(name)"
+            @mute="(value) => call('SetInputMute', { inputName: name, inputMuted: value })"
+            @gain="(value) => call('SetInputVolume', { inputName: name, inputVolumeDb: value })"
+          >
+            <template #mute
+              ><VolumeX v-if="strips.get(name)?.muted" :size="16" /><Volume2 v-else :size="16"
+            /></template>
+          </AudioStrip>
+        </template>
+        <p v-else class="availability">
+          {{ canReadMeters ? t.waitingForAudioLevels : t.noPermission }}
+        </p>
+      </template>
+      <template #mixerTools>
+        <button type="button" @click="showSection('audio')">
+          <SlidersHorizontal :size="15" /> {{ t.mixerAndMonitoring }}
+        </button>
+      </template>
+      <template #transitions>
+        <div class="obs-transition-fields">
           <label>
             {{ t.transition }}
             <select
@@ -724,195 +1401,41 @@ onUnmounted(() => {
               "
             />
           </label>
-          <label class="lever flex items-center gap-3"
-            >T-bar
+        </div>
+      </template>
+      <template #controls>
+        <ControlStack :actions="actions" @action="(id) => go(id)">
+          <label class="studio-toggle">
+            {{ t.studioMode }}
             <input
-              :key="inventory?.collectionEpoch"
-              type="range"
-              min="0"
-              max="1"
-              step="0.01"
-              value="0"
-              :disabled="!ready('SetTBarPosition') || busy || !studio"
-              @input="setTBar(Number(($event.target as HTMLInputElement).value), false)"
-              @change="setTBar(Number(($event.target as HTMLInputElement).value), true)"
-              @pointercancel="setTBar(Number(($event.target as HTMLInputElement).value), true)"
+              type="checkbox"
+              :checked="studio"
+              :disabled="!ready('SetStudioModeEnabled') || busy"
+              @change="
+                call('SetStudioModeEnabled', {
+                  studioModeEnabled: ($event.target as HTMLInputElement).checked,
+                })
+              "
             />
           </label>
-          <button
-            type="button"
-            class="primary-action"
-            :disabled="!ready('TriggerStudioModeTransition') || busy || !studio"
-            @click="call('TriggerStudioModeTransition')"
-          >
-            <ArrowRightLeft :size="17" aria-hidden="true" />
-            {{ t.runTransition }}
+          <button type="button" :aria-label="t.goTo + t.outputs" @click="showSection('outputs')">
+            {{ t.outputs }} <ArrowUpRight :size="14" />
           </button>
-        </div>
-      </section>
-
-      <section class="obs-card sources">
-        <div class="bar flex items-center justify-between gap-3">
-          <h2>{{ t.itemsAndSources }}</h2>
-          <label class="scene-choice grid items-center gap-2">
-            {{ t.scene }}
-            <select v-model="editorScene" :disabled="!scenes.length" @change="chooseScene">
-              <option
-                v-for="scene in scenes"
-                :key="String(scene.sceneName)"
-                :value="scene.sceneName"
-              >
-                {{ scene.sceneName }}
-              </option>
-            </select>
-          </label>
-        </div>
-        <div
-          v-for="item in sceneItems"
-          :key="String(item.sceneItemId)"
-          class="obs-item flex items-center"
-          role="group"
-          :aria-label="String(item.sourceName)"
+        </ControlStack>
+      </template>
+      <template #status>
+        <span
+          v-for="out in outputs.slice(0, 2)"
+          :key="out.read"
+          :data-on="outputState(out.read)"
+          class="state"
+          :title="out.label"
+          ><component :is="out.icon" :size="14" />
+          {{ nameOf(data[out.read]?.outputTimecode).slice(0, 8) || outputLabel(out.read) }}</span
         >
-          <Layers :size="16" aria-hidden="true" />
-          <strong class="flex-1" :title="String(item.sourceName)">{{ item.sourceName }}</strong>
-          <label class="item-tool" :title="t.visible">
-            <input
-              type="checkbox"
-              :aria-label="t.visible"
-              :checked="item.sceneItemEnabled === true"
-              :disabled="!ready('SetSceneItemEnabled') || busy"
-              @change="
-                call('SetSceneItemEnabled', {
-                  sceneName: editorScene,
-                  sceneItemId: item.sceneItemId,
-                  sceneItemEnabled: ($event.target as HTMLInputElement).checked,
-                })
-              "
-            />
-            <Eye v-if="item.sceneItemEnabled" :size="17" aria-hidden="true" />
-            <EyeOff v-else :size="17" aria-hidden="true" />
-          </label>
-          <label class="item-tool" :title="t.locked">
-            <input
-              type="checkbox"
-              :aria-label="t.locked"
-              :checked="item.sceneItemLocked === true"
-              :disabled="!ready('SetSceneItemLocked') || busy"
-              @change="
-                call('SetSceneItemLocked', {
-                  sceneName: editorScene,
-                  sceneItemId: item.sceneItemId,
-                  sceneItemLocked: ($event.target as HTMLInputElement).checked,
-                })
-              "
-            />
-            <LockKeyhole v-if="item.sceneItemLocked" :size="16" aria-hidden="true" />
-            <LockKeyholeOpen v-else :size="16" aria-hidden="true" />
-          </label>
-          <button
-            type="button"
-            class="tool"
-            :aria-label="t.transform"
-            :title="t.transform"
-            :disabled="!ready('SetSceneItemTransform')"
-            @click="
-              go('SetSceneItemTransform', { sceneName: editorScene, sceneItemId: item.sceneItemId })
-            "
-          >
-            <Scan :size="17" aria-hidden="true" /><span>{{ t.transform }}</span>
-          </button>
-          <button
-            type="button"
-            class="tool"
-            :aria-label="t.filters"
-            :title="t.filters"
-            :disabled="!ready('GetSourceFilterList')"
-            @click="go('GetSourceFilterList', { sourceName: item.sourceName })"
-          >
-            <SlidersHorizontal :size="16" aria-hidden="true" /><span>{{ t.filters }}</span>
-          </button>
-        </div>
-        <p v-if="!sceneItems.length" class="availability">
-          {{
-            !ready('GetSceneItemList') || editorSceneItems?.failed
-              ? t.unavailable
-              : editorSceneItems
-                ? t.noSourcesInThisScene
-                : '—'
-          }}
-        </p>
-        <div class="source-actions flex flex-wrap gap-2">
-          <button type="button" :disabled="!ready('CreateScene')" @click="go('CreateScene')">
-            <Plus :size="16" aria-hidden="true" />{{ t.addScene }}
-          </button>
-          <button
-            type="button"
-            :disabled="!ready('CreateInput')"
-            @click="go('CreateInput', { sceneName: editorScene })"
-          >
-            <Plus :size="16" aria-hidden="true" />{{ t.addSource }}
-          </button>
-          <button
-            type="button"
-            :disabled="!ready('CreateSceneItem')"
-            @click="go('CreateSceneItem', { sceneName: editorScene })"
-          >
-            <ListPlus :size="17" aria-hidden="true" />{{ t.addExistingSource }}
-          </button>
-        </div>
-      </section>
-      <div class="rail">
-        <section class="obs-card meter-summary">
-          <div class="bar flex items-center justify-between">
-            <h2>{{ t.inputMeters }}</h2>
-            <button
-              type="button"
-              class="tool"
-              :aria-label="t.mixerAndMonitoring"
-              :title="t.mixerAndMonitoring"
-              @click="showSection('audio')"
-            >
-              <ArrowUpRight :size="17" />
-            </button>
-          </div>
-          <ObsMeters
-            :messages="t"
-            :levels="levels"
-            :inputs="inputNames"
-            :permitted="canReadMeters"
-            @select="mix"
-          />
-        </section>
-
-        <section class="obs-card output-summary">
-          <div class="bar flex items-center justify-between">
-            <h2>{{ t.outputs }}</h2>
-            <button
-              type="button"
-              class="tool"
-              :aria-label="t.goTo + t.outputs"
-              :title="t.outputs"
-              @click="showSection('outputs')"
-            >
-              <ArrowUpRight :size="17" />
-            </button>
-          </div>
-          <div class="summaries">
-            <div
-              v-for="out in outputs"
-              :key="out.read"
-              class="output-name flex items-center gap-2"
-              :data-on="outputState(out.read)"
-            >
-              <component :is="out.icon" :size="16" aria-hidden="true" />
-              <span class="flex-1">{{ out.label }}</span>
-              <span class="state">{{ outputLabel(out.read) }}</span>
-            </div>
-          </div>
-        </section>
-      </div>
-    </section>
+        <span>CPU {{ stat('cpuUsage') }}%</span><span>{{ stat('activeFps') }} FPS</span>
+      </template>
+    </StudioWorkspace>
 
     <section v-else-if="section === 'audio'" class="obs-pair grid">
       <section class="obs-card">
@@ -1311,30 +1834,30 @@ svg {
 
 <style scoped>
 .obs-workspace {
-  --panel: #1b1e23;
-  --line: #31363d;
+  --panel: #272a33;
+  --obs-height: calc(100dvh - 42px);
+  --line: #414453;
   --quiet: #a8b1be;
-  --mint: #7de2c3;
+  --mint: #a9c2ff;
   --program: #ff8389;
   --preview: #69dfaa;
   --seam: clamp(10px, 1.1vw, 16px);
   --edge: clamp(12px, 2.1vw, 32px);
   --pad: clamp(12px, 1.25vw, 18px);
   color: #eef1f5;
-  background: #101215;
+  background: #1e2027;
   min-height: 100dvh;
   font-size: 14px;
   line-height: 1.35;
   overflow-wrap: anywhere;
-  padding: env(safe-area-inset-top) max(var(--edge), env(safe-area-inset-right))
-    max(24px, env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
 }
 .obs-bar,
-.obs-deck,
 .notice,
 .obs-pair {
   width: 100%;
-  max-width: 1380px;
+
   margin: 0 auto;
 }
 .obs-bar {
@@ -1342,8 +1865,7 @@ svg {
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 12px;
-  padding: 12px 0;
-  margin-bottom: var(--pad);
+  padding: 2px 8px;
   border-bottom: 1px solid var(--line);
 }
 .brand > svg {
@@ -1351,7 +1873,7 @@ svg {
   margin-left: 4px;
 }
 .brand h1 {
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.035em;
   white-space: nowrap;
@@ -1383,7 +1905,7 @@ svg {
   color: #ffd694;
   border-radius: 8px;
 }
-.obs-workspace button,
+.obs-workspace > :not(.osu) button,
 .item-tool {
   display: inline-flex;
   gap: 7px;
@@ -1400,7 +1922,7 @@ svg {
   background: #262a31;
   line-height: 1.25;
 }
-.obs-workspace button:hover:enabled,
+.obs-workspace > :not(.osu) button:hover:enabled,
 .item-tool:hover:not(:has(input:disabled)) {
   background: #323840;
   color: #fff;
@@ -1443,8 +1965,8 @@ svg {
   background: transparent;
 }
 .obs-tabs button[aria-pressed='true'] {
-  background: #20332f;
-  color: var(--mint);
+  background: #284cb8;
+  color: white;
 }
 .obs-workspace :is(button, input, select, textarea, summary):focus-visible,
 .item-tool:has(input:focus-visible) {
@@ -1552,53 +2074,6 @@ svg {
 .obs-switch input:disabled {
   opacity: 0.55;
 }
-.obs-deck {
-  grid-template-columns: minmax(0, 1fr) clamp(306px, 25vw, 360px);
-  gap: var(--seam);
-  align-items: start;
-}
-@media (min-width: 971px) {
-  .obs-deck {
-    grid-template-rows: max-content auto 1fr;
-  }
-  .obs-deck > .obs-pictures {
-    grid-area: 1 / 1 / 3 / 2;
-  }
-  .rail {
-    grid-area: 2 / 2 / 4 / 3;
-  }
-  .sources {
-    grid-area: 3 / 1;
-  }
-}
-.rail {
-  display: grid;
-  min-width: 0;
-  gap: var(--seam);
-}
-.obs-transition-controls {
-  padding: 12px var(--pad) var(--pad);
-  grid-template-columns: minmax(0, 1fr) minmax(102px, 38%);
-}
-.obs-transition-controls .lever,
-.obs-transition-controls button {
-  grid-column: 1 / -1;
-}
-.lever {
-  white-space: nowrap;
-}
-.lever input {
-  display: block;
-}
-.summaries {
-  padding: 5px var(--pad);
-}
-.output-name {
-  font-weight: 530;
-  font-size: 13px;
-  min-height: 36px;
-}
-.output-name svg,
 .state,
 .count,
 .availability,
@@ -1610,30 +2085,40 @@ svg {
   font-size: 12px;
   font-weight: 500;
 }
-.output-name[data-on='true'] svg,
-.output-name[data-on='true'] .state,
 .state[data-on='true'] {
   color: var(--mint);
 }
-.sources .bar {
-  padding-block: 10px;
-}
 .scene-choice {
+  padding: 4px;
   grid-template-columns: auto minmax(0, 1fr);
-  flex: 0 1 50%;
-}
-.scene-choice select {
-  margin: 0;
 }
 .obs-item {
-  padding: 6px 8px 6px var(--pad);
-  gap: 4px;
-  border-bottom: 1px solid var(--line);
+  padding: 0 3px;
+  border-radius: 4px;
 }
-.obs-item strong {
-  margin: 0 8px;
-  font-size: 14px;
-  font-weight: 570;
+.obs-item:has([aria-pressed='true']) {
+  background: var(--obs-blue);
+}
+.obs-item button.item-name {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: transparent;
+}
+.obs-item .tool,
+.obs-item .item-tool {
+  padding: 3px;
+  min-width: 28px;
+  min-height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+}
+.item-tool input {
+  width: 100%;
+  cursor: pointer;
 }
 .item-tool {
   position: relative;
@@ -1652,7 +2137,6 @@ svg {
 .item-tool:has(input:disabled) {
   opacity: 0.55;
 }
-.source-actions,
 .availability {
   padding: 12px var(--pad);
 }
@@ -1704,7 +2188,7 @@ svg {
 }
 .obs-operations option:checked {
   color: var(--mint);
-  background: #20332f;
+  background: #284cb8;
 }
 .choose {
   padding: 42px 12px;
@@ -1753,26 +2237,6 @@ pre {
   max-height: 22rem;
 }
 @media (max-width: 970px) {
-  .obs-deck {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto;
-  }
-  .obs-deck > .obs-pictures,
-  .sources,
-  .transitions {
-    grid-column: 1 / -1;
-  }
-  .rail {
-    display: contents;
-  }
-  .obs-transition-controls {
-    grid-template-columns: minmax(0, 1fr) minmax(102px, 16%) minmax(0, 1.2fr) auto;
-  }
-  .obs-transition-controls .lever,
-  .obs-transition-controls button {
-    grid-column: auto;
-    min-height: 38px;
-  }
   .obs-bar {
     grid-template-columns: auto 1fr auto;
   }
@@ -1786,9 +2250,8 @@ pre {
 @media (max-width: 815px) {
   .obs-bar {
     grid-template-columns: auto 1fr;
-    gap: 9px;
-    padding: 9px 0;
-    margin-bottom: 12px;
+    gap: 2px;
+    padding: 2px 4px;
   }
   .obs-tabs {
     grid-row: 2;
@@ -1818,14 +2281,6 @@ pre {
     min-height: 0;
     height: 176px;
   }
-  .obs-transition-controls {
-    grid-template-columns: minmax(0, 1fr) minmax(110px, 38%);
-    gap: 8px 12px;
-  }
-  .obs-transition-controls button {
-    padding-inline: 7px;
-    min-height: 42px;
-  }
   .obs-card .tool,
   .item-tool {
     min-width: 42px;
@@ -1844,9 +2299,6 @@ pre {
     font-size: 11px;
     padding: 5px 2px;
   }
-  .obs-deck {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .brand h1 {
     font-size: 16px;
   }
@@ -1854,44 +2306,9 @@ pre {
     font-size: 11px;
     gap: 6px;
   }
-  .sources .bar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
-  .scene-choice {
-    width: 100%;
-  }
-  .obs-item {
-    gap: 0;
-    padding: 4px 5px 4px var(--pad);
-  }
-  .obs-item > svg,
-  .obs-item .tool span {
-    display: none;
-  }
-  .obs-item strong {
-    font-size: 13px;
-    margin: 0 6px 0 0;
-  }
-  .source-actions button {
-    flex: 1 1 auto;
-    padding-inline: 8px;
-    font-size: 12px;
-  }
   .output-row button {
     font-size: 12px;
     padding-inline: 9px;
-  }
-  .obs-transition-controls button {
-    grid-column: 1 / -1;
-  }
-  .obs-transition-controls .lever {
-    grid-column: 1 / -1;
-  }
-  .obs-transition-controls {
-    padding-top: 9px;
-    gap: 6px 10px;
   }
   .obs-card h2 {
     font-size: 14px;
@@ -1915,6 +2332,135 @@ pre {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.obs-workspace .obs-bar button {
+  min-height: 36px;
+  border: 0;
+  border-radius: 4px;
+  font-weight: 500;
+  padding: 4px 8px;
+}
+.obs-workspace .obs-bar .obs-tabs button:not([aria-pressed='true']) {
+  background: transparent;
+}
+.obs-workspace .obs-bar .obs-tabs button[aria-pressed='true'] {
+  background: #284cb8;
+  color: white;
+}
+.obs-status[data-connected='true']::before {
+  background: #52d590;
+}
+.obs-pair {
+  padding: var(--edge);
+}
+.obs-transition-fields {
+  display: grid;
+  gap: 8px;
+}
+.obs-transition-fields label {
+  display: grid;
+  gap: 3px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.obs-transition-fields input {
+  background: var(--obs-button);
+  border-radius: 4px;
+  padding: 6px;
+  width: 100%;
+}
+.lever input {
+  min-width: 0;
+  flex: 1;
+  accent-color: #e4e6ed;
+}
+.take,
+.studio-toggle,
+.state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.preset {
+  color: var(--obs-muted);
+  text-align: center;
+}
+.studio-toggle {
+  position: relative;
+  background: var(--obs-button);
+  min-height: 30px;
+  border-radius: 4px;
+}
+.studio-toggle:has(:checked) {
+  background: var(--obs-blue);
+}
+.studio-toggle:has(:disabled) {
+  opacity: 0.55;
+}
+.studio-toggle:has(:focus-visible) {
+  outline: 2px solid var(--obs-focus);
+}
+.studio-toggle input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  opacity: 0;
+  margin: 0;
+}
+.obs-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.osu .obs-edit[aria-pressed='true'] {
+  background: #284cb8;
+}
+.chosen {
+  min-width: min(190px, 100%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.osu svg {
+  vertical-align: middle;
+  display: inline;
+}
+@media (max-width: 759px) {
+  .preset {
+    display: none;
+  }
+  .studio-toggle {
+    min-height: 42px;
+  }
+  .obs-workspace .obs-bar button {
+    padding: 4px 2px;
+    min-height: 42px;
+  }
+  .obs-item {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .obs-item button.item-name {
+    grid-column: 1/-1;
+    min-height: 32px;
+  }
+  .obs-item .item-tool {
+    min-height: 42px;
+  }
+  .chosen {
+    min-width: 0;
+    flex: 1;
+  }
+  .scene-choice {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1px;
+  }
+  .lever {
+    gap: 3px;
+  }
+}
 @media (forced-colors: active) {
   .obs-switch input[type='checkbox'],
   .item-tool input[type='checkbox'] {
@@ -1927,6 +2473,18 @@ pre {
   }
   .obs-tabs button[aria-pressed='true'] {
     outline: 2px solid Highlight;
+  }
+}
+@container obsdesk (width < 680px) {
+  .obs-pictures[data-editing='true'].osu-monitors {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .obs-pictures[data-editing='true'] :deep(.osu-take) {
+    grid-row: auto;
+  }
+  .obs-pictures[data-editing='true'] :deep(.osu-handle),
+  .obs-pictures[data-editing='true'] :deep(.osu-rotate) {
+    stroke-width: 4;
   }
 }
 </style>

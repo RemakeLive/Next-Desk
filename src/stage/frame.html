@@ -47,6 +47,30 @@ window.addEventListener('message',function start(event){
     window.mountPanel(name=>name==='vue'?Vue:undefined,out)
     if(artifact.scopeId)out.default.__scopeId=artifact.scopeId
     const app=Vue.createApp(out.default,{invoke,messages,action,config,theme,dictation})
+    app.provide('desk-feed',(args,receive,failed)=>{
+      const pair=new MessageChannel()
+      const consumer=pair.port1
+      let closed=false
+      function stop(){
+        if(closed)return
+        closed=true
+        consumer.postMessage('stop')
+        consumer.close()
+      }
+      consumer.onmessage=async({data})=>{
+        if(closed)return
+        try{
+          if(data===null)throw Error()
+          const ack=await receive(data)
+          if(!closed)consumer.postMessage(ack||'next')
+        }catch{
+          if(!closed){stop();failed()}
+        }
+      }
+      port.postMessage(args,[pair.port2])
+      return stop
+    })
+    app.provide('desk-layout',{initial:event.data.layout,save:layout=>port.postMessage({layout})})
     app.config.errorHandler=fail
     app.mount('#app')
     window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.repeat&&!e.isComposing&&!e.defaultPrevented&&!document.querySelector('dialog[open]'))port.postMessage({back:true})})

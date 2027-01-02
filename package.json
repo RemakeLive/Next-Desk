@@ -22,6 +22,7 @@
   "dependencies": {
     "@babel/parser": "7.29.21",
     "@lucide/vue": "1.96.0",
+    "@remakelive/obs-studio-ui": "file:vendor/remakelive-obs-studio-ui-0.4.0.tgz",
     "@remakelive/ui": "https://github.com/RemakeLive/remake-ui/releases/download/v0.5.0-dev.8/remakelive-ui-0.5.0-dev.8.tgz",
     "@vizejs/wasm": "0.928.0",
     "qrcode": "1.5.4",
