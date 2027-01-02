@@ -725,7 +725,18 @@ test('canvas commits one gesture, checks stale source data and persists dock pre
     expect(writes()).toBe(2)
     await f.locator('summary').click()
     await button('Move down · Scenes').click()
+    // Layout updates cross a MessagePort. A checkbox change alone does not
+    // guarantee that the host has persisted the new tree before navigation.
+    const savedControls = () =>
+      page.evaluate(() => {
+        const key = Object.keys(localStorage).find((k) => k.startsWith('desk.layout.["obs",'))
+        const tree = key && JSON.parse(localStorage.getItem(key) ?? 'null')?.tree
+        return tree ? JSON.stringify(tree).includes('"controls"') : null
+      })
+    await expect.poll(savedControls).toBe(true)
     await f.getByRole('checkbox', { name: 'Controls', exact: true }).uncheck()
+    await expect(f.locator('.osu-controls')).toBeHidden()
+    await expect.poll(savedControls).toBe(false)
     await page.reload()
     await expect(f.locator('.osu-scenes')).toHaveAttribute('data-position', 'sources')
     await expect(f.locator('.osu-controls')).toBeHidden()
