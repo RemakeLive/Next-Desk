@@ -9,9 +9,12 @@ node desk.mjs status
 node desk.mjs catalog
 node desk.mjs search "myth & roid" song
 node desk.mjs queue
+node desk.mjs home
 ```
 
-`status` lists pages, button IDs, actions and live values. `catalog` returns installed manifests and field schemas. `search` asks Sonora for matches without playing them. Omit the filter for all results or choose `song`, `album`, `artist` or `playlist`. `queue` reads playback and upcoming tracks. Both commands require Sonora on the host.
+`status` lists pages, button IDs, actions and live values. `catalog` returns installed manifests and field schemas. `search` asks Sonora for matches without playing them. Omit the filter for all results or choose `song`, `album`, `artist` or `playlist`. `queue` reads playback and upcoming tracks. These commands require Sonora on the host.
+
+`home` reads up to 24 sections of 24 items each from the active provider's cached Home screen. It requires a Sonora build with the `home` request on protocol 2. While Home loads or if the provider has no sections, the result is an empty array. Run the command again to refresh it. The panel requests Home only when you open that tab. Older players can still use search and the queue.
 
 ## Edit with an agent
 

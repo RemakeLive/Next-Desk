@@ -17,6 +17,7 @@ const usage = {
     'obs batch <JSON|@file|->',
     'obs events [cursor]',
     'queue',
+    'home',
   ],
   editing: 'Edit board in the exported snapshot. Keep revision and catalogVersion unchanged.',
 }
@@ -108,7 +109,8 @@ async function main() {
     )
     return { saved: !dryRun, revision: result.revision }
   }
-  if (command === 'search' || command === 'queue') {
+  if (['search', 'queue', 'home'].includes(command)) {
+    if (command === 'home' && args.length) throw Error('Expected home without arguments')
     const [text, filter] = args
     if (command === 'search' && (!text?.trim() || args.length > 2)) throw Error(usage.commands[5])
     return request('plugin', {

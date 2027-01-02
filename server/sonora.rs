@@ -48,6 +48,19 @@ fn hits(value: &Value) -> Result<Value, &'static str> {
     Ok(json!(found))
 }
 
+// Use the same temporary handles as search, with a bounded share of the ticket cache.
+fn home(value: &Value) -> Result<Value, &'static str> {
+    let mut sections = Vec::new();
+    for section in value.as_array().ok_or(INVALID)?.iter().take(24) {
+        let title = section["title"].as_str().ok_or(INVALID)?;
+        let items = hits(&section["items"])?;
+        if items.as_array().is_some_and(|list| !list.is_empty()) {
+            sections.push(json!({"title": title, "items": items}));
+        }
+    }
+    Ok(Value::Array(sections))
+}
+
 const INVALID: &str = "Parámetros de Sonora inválidos.";
 const OFFLINE: &str = "Sonora no está disponible.";
 const LIMIT: u64 = 1024 * 1024;
@@ -58,6 +71,7 @@ pub fn supports(handler: &str) -> bool {
             | "sonora.pause"
             | "sonora.previous"
             | "sonora.next"
+            | "sonora.home"
             | "sonora.queue"
             | "sonora.search"
             | "sonora.play-hit"
@@ -89,6 +103,7 @@ pub fn request(id: &str, args: &Value) -> Result<Value, &'static str> {
             };
             Ok(json!({"queue":{(op):[{"link":link}]}}))
         }
+        "sonora.home" => Ok(json!("home")),
         "sonora.queue" => Ok(json!({"queue":"snapshot"})),
         "sonora.search-play" | "sonora.search-add" => {
             let item = json!({"search":{"text":args["text"].as_str().ok_or(INVALID)?.trim(),"kind":args["kind"]}});
@@ -164,6 +179,14 @@ async fn exchange<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
         return Err("Se requiere Sonora con protocolo 2.");
     }
     let reply = &envelope["body"];
+    if body == "home" {
+        if matches!(reply["failed"].as_str(), Some("malformed" | "unsupported")) {
+            return Err("Esta versión de Sonora no ofrece Inicio.");
+        }
+        if reply.get("failed").is_none() {
+            return home(&reply["value"]["home"]);
+        }
+    }
     if reply.get("failed").is_some() {
         return Err("Sonora rechazó la solicitud.");
     }
@@ -247,6 +270,48 @@ async fn query(body: Value, seconds: u64) -> Result<Value, &'static str> {
     })
     .await
     .map_err(|_| "Sonora tardó demasiado.")?
+}
+
+#[tokio::test]
+async fn home_uses_search_tickets_and_keeps_provider_data_private() {
+    let (app, mut server) = tokio::io::duplex(2048);
+    let body = request("sonora.home", &json!({})).unwrap();
+    assert_eq!(body, "home");
+    let reply = json!({"v":2,"body":{"value":{"home":[
+        {"title":"Mixes","items":[{"title":"Daily","kind":"playlist","by":"DJ","id":"private","link":"provider:mix"}]},
+        {"title":"Empty","items":[]}
+    ]}}});
+    server
+        .write_all(format!("{reply}\n").as_bytes())
+        .await
+        .unwrap();
+    let sections = exchange(app, body).await.unwrap();
+    assert_eq!(sections.as_array().unwrap().len(), 1);
+    assert_eq!(sections[0]["title"], "Mixes");
+    let hit = &sections[0]["items"][0];
+    assert_eq!(hit["artist"], "DJ");
+    assert!(!sections.to_string().contains("private"));
+    assert!(!sections.to_string().contains("provider:mix"));
+    assert_eq!(
+        request("sonora.play-hit", hit).unwrap(),
+        json!({"queue":{"play":[{"link":"provider:mix"}]}})
+    );
+    assert_eq!(home(&json!([])).unwrap(), json!([]));
+    assert!(home(&json!([{"title":"Broken"}])).is_err());
+}
+
+#[tokio::test]
+async fn older_players_can_refuse_home() {
+    let (app, mut server) = tokio::io::duplex(2048);
+    let reply = json!({"v":2,"body":{"failed":"malformed"}});
+    server
+        .write_all(format!("{reply}\n").as_bytes())
+        .await
+        .unwrap();
+    assert_eq!(
+        exchange(app, json!("home")).await.unwrap_err(),
+        "Esta versión de Sonora no ofrece Inicio."
+    );
 }
 
 #[tokio::test]
