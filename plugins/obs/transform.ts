@@ -119,7 +119,18 @@ export function changes(item: Data, patch: Patch): Patch | undefined {
     })
   )
     return
-  return Object.fromEntries(Object.entries(patch).filter(([key, value]) => before[key] !== value))
+  const delta = Object.entries(patch).filter(([key, value]) => before[key] !== value)
+  const t = item.sceneItemTransform as Patch
+  // Validate only the properties sent to SetSceneItemTransform. OBS uses
+  // full source dimensions for the scaled-size limit, before cropping.
+  for (const [key, n] of delta) {
+    if (key.startsWith('scale')) {
+      const size = key === 'scaleX' ? t.sourceWidth : t.sourceHeight
+      if (!Math.fround(n) || Math.abs(Math.fround(Math.fround(n) * size)) >= 90001) return
+    } else if (Math.abs(n) > (key === 'rotation' ? 360 : key.startsWith('crop') ? 100000 : 90001))
+      return
+  }
+  return Object.fromEntries(delta)
 }
 export function confirmed(before: Data, after: Data, patch: Patch) {
   const next = nativeLayer(after)
@@ -131,6 +142,10 @@ export function confirmed(before: Data, after: Data, patch: Patch) {
     before.sourceName !== after.sourceName ||
     before.sourceUuid !== after.sourceUuid ||
     before.isGroup !== after.isGroup ||
+    before.inputKind !== after.inputKind ||
+    before.sceneItemId !== after.sceneItemId ||
+    (original.boundsType !== 'OBS_BOUNDS_NONE' &&
+      (original.scaleX !== saved.scaleX || original.scaleY !== saved.scaleY)) ||
     before.sceneItemIndex !== after.sceneItemIndex ||
     [
       'boundsType',
@@ -143,12 +158,34 @@ export function confirmed(before: Data, after: Data, patch: Patch) {
   )
     return
   const actual = fields(after)
+  const previous = fields(before)
+  // A rounded-to-original edit is not evidence that a write took effect.
+  if (!Object.keys(patch).some((k) => actual[k] !== previous[k])) return
   if (
-    !Object.entries({ ...fields(before), ...patch }).every(([k, value]) => {
-      const diff = actual[k] - value
-      return Math.abs(k === 'rotation' ? diff - 360 * Math.round(diff / 360) : diff) < 0.001
+    !Object.entries({ ...previous, ...patch }).every(([k, value]) => {
+      const read = actual[k]
+      if (read === value) return true
+      if (!Object.hasOwn(patch, k)) return false
+      if (read === previous[k] && k.startsWith('scale')) return false
+      if (k.startsWith('crop')) return false
+      // Relative coordinates on non-group items can be nudged to half
+      // pixels. Absolute coordinates and groups retain float precision.
+      if (k.startsWith('position') || k.startsWith('bounds')) {
+        if (!before.isGroup && read === Math.round(Math.fround(value) * 2) / 2) return true
+        return Math.abs(read - Math.fround(value)) < 0.001
+      }
+      const diff = read - Math.fround(value)
+      if (k === 'rotation') return Math.abs(diff - 360 * Math.round(diff / 360)) < 0.00005
+      return Math.abs(diff) <= Math.abs(value) * 3e-7
     })
   )
     return
-  return { layer: next, patch: fields(before) }
+  return {
+    layer: next,
+    patch: Object.fromEntries(
+      Object.keys(patch)
+        .filter((k) => previous[k] !== actual[k])
+        .map((k) => [k, previous[k]]),
+    ),
+  }
 }

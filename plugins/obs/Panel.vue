@@ -265,8 +265,8 @@ const stillSize = computed(() => {
   const aspect = canvasWidth.value / canvasHeight.value
   if (!Number.isFinite(aspect) || aspect <= 0) return { imageWidth: 640, imageHeight: 360 }
   return {
-    imageWidth: Math.max(1, Math.round(Math.min(640, 360 * aspect))),
-    imageHeight: Math.max(1, Math.round(Math.min(360, 640 / aspect))),
+    imageWidth: Math.max(8, Math.round(Math.min(640, 360 * aspect))),
+    imageHeight: Math.max(8, Math.round(Math.min(360, 640 / aspect))),
   }
 })
 const canEdit = computed(
