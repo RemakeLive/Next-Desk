@@ -58,7 +58,9 @@
         "pt-BR": "Trocar cena",
         "zh-CN": "切换场景"
       },
-      "fields": ["sceneName"],
+      "fields": [
+        "sceneName"
+      ],
       "handler": "obs.rpc",
       "keywords": "studio escena directo"
     },
@@ -75,7 +77,9 @@
         "pt-BR": "Executar atalho",
         "zh-CN": "触发热键"
       },
-      "fields": ["hotkeyName"],
+      "fields": [
+        "hotkeyName"
+      ],
       "handler": "obs.rpc",
       "keywords": "studio tecla shortcut"
     },
@@ -1100,14 +1104,14 @@
       "de": "Programmvorschau anhalten"
     },
     "previewFailure": {
-      "es": "Vista detenida. Comprueba OBS.",
-      "en": "Preview stopped. Check OBS.",
-      "ja": "プレビュー停止。OBS を確認してください。",
-      "pt-BR": "Prévia interrompida. Confira o OBS.",
-      "fr": "Aperçu arrêté. Vérifiez OBS.",
-      "it": "Anteprima interrotta. Verifica OBS.",
-      "zh-CN": "预览已停止。请检查 OBS。",
-      "de": "Vorschau beendet. OBS prüfen."
+      "es": "Vista detenida. Comprueba el módulo local o usa una instantánea.",
+      "en": "Playback stopped. Check the local module or use a snapshot.",
+      "ja": "再生停止。モジュールを確認するか静止画を使用。",
+      "pt-BR": "Confira o módulo local ou use uma imagem.",
+      "fr": "Vérifiez le module local ou utilisez un instantané.",
+      "it": "Controlla il modulo locale o usa una foto.",
+      "zh-CN": "请检查本地模块或使用快照。",
+      "de": "Lokales Modul prüfen oder Standbild verwenden."
     },
     "docks": {
       "es": "Paneles",
@@ -1180,14 +1184,14 @@
       "de": "Quelle geändert. Szene prüfen."
     },
     "editLimit": {
-      "es": "Usa una fuente visible sin grupo, límites ni reflejo en un lienzo 16∶9.",
-      "en": "Use a visible, ungrouped, unbounded, unflipped source on a 16∶9 canvas.",
-      "ja": "16∶9 の通常のソースのみ",
-      "pt-BR": "Use uma fonte visível padrão em 16∶9.",
-      "fr": "Source visible standard en 16∶9 requise.",
-      "it": "Usa una sorgente visibile standard in 16∶9.",
-      "zh-CN": "仅支持 16∶9 普通可见来源。",
-      "de": "Sichtbare Standardquelle in 16∶9 erforderlich."
+      "es": "Elige una fuente visible con dimensiones válidas en la escena activa.",
+      "en": "Choose a visible source with valid dimensions on the active scene.",
+      "ja": "有効なサイズの表示中のソースを選択。",
+      "pt-BR": "Selecione uma fonte visível com dimensões válidas.",
+      "fr": "Choisissez une source visible de taille valide.",
+      "it": "Scegli una sorgente visibile di dimensioni valide.",
+      "zh-CN": "请选择尺寸有效的可见源。",
+      "de": "Sichtbare Quelle mit gültiger Größe wählen."
     },
     "editHelp": {
       "es": "Arrastra y usa las esquinas para escalar. Flechas para mover. Alt sin ajuste. Mayús para estirar.",
@@ -1248,6 +1252,86 @@
       "it": "Ferma audio e video",
       "zh-CN": "停止音视频",
       "de": "Audio und Video stoppen"
+    },
+    "redoCanvas": {
+      "es": "Rehacer transformación",
+      "en": "Redo transform",
+      "ja": "変形をやり直す",
+      "pt-BR": "Refazer transformação",
+      "fr": "Rétablir la transformation",
+      "it": "Ripeti trasformazione",
+      "zh-CN": "重做变换",
+      "de": "Transformation wiederholen"
+    },
+    "workspaceInfo": {
+      "es": "Estado y diseños",
+      "en": "Status and layouts",
+      "ja": "状態とレイアウト",
+      "pt-BR": "Estado e layouts",
+      "fr": "État et dispositions",
+      "it": "Stato e layout",
+      "zh-CN": "状态和布局",
+      "de": "Status und Layouts"
+    },
+    "permittedCount": {
+      "es": "permitidos",
+      "en": "permitted",
+      "ja": "許可済み",
+      "pt-BR": "permitidos",
+      "fr": "autorisés",
+      "it": "consentiti",
+      "zh-CN": "已授权",
+      "de": "erlaubt"
+    },
+    "stillOnly": {
+      "es": "Solo instantáneas",
+      "en": "Stills only",
+      "ja": "静止画のみ",
+      "pt-BR": "Só imagens",
+      "fr": "Images fixes uniquement",
+      "it": "Solo immagini",
+      "zh-CN": "仅静态图片",
+      "de": "Nur Standbilder"
+    },
+    "meterNote": {
+      "es": "Los medidores indican niveles, sin sonido.",
+      "en": "Meters show levels without sound.",
+      "ja": "メーターは音量のみを表示します。",
+      "pt-BR": "Medidores indicam níveis sem som.",
+      "fr": "Les vumètres indiquent le niveau sans son.",
+      "it": "I misuratori mostrano i livelli senza suono.",
+      "zh-CN": "电平表仅显示音量，不播放声音。",
+      "de": "Pegelanzeigen geben keinen Ton aus."
+    },
+    "layoutHelp": {
+      "es": "Usa las flechas en los divisores. Cambiar de diseño detiene la reproducción.",
+      "en": "Use arrows on splitters. Presets stop playback.",
+      "ja": "区切り線は矢印で調整。変更すると再生が停止します。",
+      "pt-BR": "Use setas nos divisores. O layout para a reprodução.",
+      "fr": "Flèches sur les séparateurs. Le changement arrête la lecture.",
+      "it": "Frecce sui divisori. Il cambio ferma la riproduzione.",
+      "zh-CN": "方向键调整分隔线。切换布局会停止播放。",
+      "de": "Pfeiltasten am Trenner. Layoutwechsel stoppt Wiedergabe."
+    },
+    "restoreLayout": {
+      "es": "Diseño anterior",
+      "en": "Previous layout",
+      "ja": "前のレイアウト",
+      "pt-BR": "Layout anterior",
+      "fr": "Disposition précédente",
+      "it": "Layout precedente",
+      "zh-CN": "上一个布局",
+      "de": "Vorheriges Layout"
+    },
+    "applyEdit": {
+      "es": "Aplicar",
+      "en": "Apply",
+      "ja": "適用",
+      "pt-BR": "Aplicar",
+      "fr": "Appliquer",
+      "it": "Applica",
+      "zh-CN": "应用",
+      "de": "Anwenden"
     }
   },
   "icon": "Video",

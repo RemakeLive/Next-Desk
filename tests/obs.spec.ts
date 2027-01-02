@@ -19,6 +19,7 @@ async function obsFixture() {
   let preview = 'Desk A'
   let muted = false
   let slides = 'Synthetic slides'
+  const shape = { isGroup: false, baseWidth: 1280, baseHeight: 720, ignore: false }
   const transform = {
     alignment: 5,
     boundsType: 'OBS_BOUNDS_NONE',
@@ -132,10 +133,10 @@ async function obsFixture() {
           responseData = { inputs: [{ inputName: 'Synthetic tone' }] }
           break
         case 'GetVideoSettings':
-          responseData = { baseWidth: 1280, baseHeight: 720 }
+          responseData = { baseWidth: shape.baseWidth, baseHeight: shape.baseHeight }
           break
         case 'SetSceneItemTransform':
-          Object.assign(transform, requestData?.sceneItemTransform)
+          if (!shape.ignore) Object.assign(transform, requestData?.sceneItemTransform)
           break
         case 'GetSceneItemList':
           responseData = {
@@ -146,6 +147,7 @@ async function obsFixture() {
                 sceneItemIndex: 0,
                 sceneItemLocked: false,
                 sceneItemTransform: transform,
+                isGroup: shape.isGroup,
                 sceneItemEnabled: true,
               },
             ],
@@ -256,6 +258,7 @@ async function obsFixture() {
   if (!address || typeof address === 'string') throw Error('Expected OBS fixture port')
   return {
     transform,
+    shape,
     port: address.port,
     connections: () => counts,
     restart: () => {
@@ -804,6 +807,11 @@ for (const [mode, credit, width, height] of [
         credits = 0
       const pipe = createPipe((socket) => {
         starts++
+        // The third explicit start simulates an unavailable local producer.
+        if (starts === 3) {
+          socket.destroy()
+          return
+        }
         clients.add(socket)
         socket.on('close', () => clients.delete(socket))
         socket.on('error', () => socket.destroy())
@@ -848,7 +856,9 @@ for (const [mode, credit, width, height] of [
             await expect(canvas).toHaveAttribute('data-pts', /\d+/)
             expect(credits).toBeGreaterThan(1)
             await expect.poll(() => credits, { timeout: 3000 }).toBeGreaterThan(10)
-            await expect.poll(async () => Number(await canvas.getAttribute('data-pts'))).toBeGreaterThan(0.9)
+            await expect
+              .poll(async () => Number(await canvas.getAttribute('data-pts')))
+              .toBeGreaterThan(0.9)
             await expect(canvas).toHaveAttribute('width', String(width))
             await expect(canvas).toHaveAttribute('height', String(height))
             expect(
@@ -874,6 +884,13 @@ for (const [mode, credit, width, height] of [
             await expect(frame.locator('.obs-transport')).toHaveCount(0)
             expect(starts).toBe(2)
             await expect(canvas).toHaveCount(0)
+            await av.click()
+            await expect(frame.locator('.obs-failure')).toContainText('Check the local module')
+            await expect(canvas).toHaveCount(0)
+            await expect(av).toHaveAttribute('aria-pressed', 'false')
+            await frame.getByRole('button', { name: 'Refresh', exact: true }).click()
+            await expect(av).toBeVisible()
+            expect(starts).toBe(3)
           },
           dir,
           mode,
@@ -886,3 +903,146 @@ for (const [mode, credit, width, height] of [
     },
   )
 }
+
+test('local controls · group bounds, crop, mirror, readback, presets and keyboard', async ({
+  page,
+}, info) => {
+  await withObsHost(async (fixture, port) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.addInitScript(() => {
+      if (window === top) localStorage.setItem('language', 'en')
+    })
+    fixture.shape.isGroup = true
+    fixture.shape.baseWidth = 960
+    Object.assign(fixture.transform, {
+      boundsType: 'OBS_BOUNDS_SCALE_INNER',
+      boundsWidth: 420,
+      boundsHeight: 240,
+      positionX: 180,
+      positionY: 80,
+      rotation: 15,
+      scaleX: -1,
+    })
+    await page.goto('http://127.0.0.1:' + port)
+    await page.getByRole('button', { name: 'OBS Studio', exact: true }).click()
+    const f = page.frameLocator('iframe[title="obs"]')
+    const button = (name: string) => f.getByRole('button', { name, exact: true })
+    const dialog = f.getByRole('dialog')
+    await button('Edit canvas').click()
+    const layer = f.locator('.osu-layer')
+    await expect(layer).toHaveAttribute('width', '420')
+    // Native OBS box_transform of (1,1), 420 × 240 at (180,80), rotated 15°.
+    const opposite = await layer.evaluate((el: SVGRectElement) => {
+      const matrix = el.ownerSVGElement!.getCTM()!.inverse().multiply(el.getCTM()!)
+      const p = new DOMPoint(el.width.baseVal.value, el.height.baseVal.value).matrixTransform(
+        matrix,
+      )
+      return [p.x, p.y]
+    })
+    expect(opposite[0]).toBeCloseTo(523.572, 2)
+    expect(opposite[1]).toBeCloseTo(420.526, 2)
+    await expect(f.locator('.osu-canvas')).toHaveAttribute('viewBox', '0 0 960 720')
+    await layer.click()
+    const showEditor = () =>
+      f.locator('.osu-selection').getByRole('button', { name: 'Transform', exact: true }).click()
+    await showEditor()
+    await dialog.getByLabel('Crop Left').fill('1280')
+    await expect(button('Apply')).toBeDisabled()
+    await dialog.getByLabel('Crop Left').fill('24')
+    await dialog.getByLabel('Bounds Width').fill('450')
+    await page.screenshot({ path: info.outputPath('obs-transform.png') })
+    await button('Apply').click()
+    await expect(layer).toHaveAttribute('width', '450')
+    expect(fixture.transform).toMatchObject({ cropLeft: 24, scaleX: -1 })
+    await button('Undo transform').click()
+    await expect(layer).toHaveAttribute('width', '420')
+    expect(fixture.transform.cropLeft).toBe(0)
+    await button('Redo transform').click()
+    await expect(layer).toHaveAttribute('width', '450')
+    expect(fixture.transform.cropLeft).toBe(24)
+    fixture.shape.ignore = true
+    await showEditor()
+    await dialog.getByLabel('Rotation').fill('33')
+    await button('Apply').click()
+    await expect(f.getByText('Source changed. Check the scene.')).toBeVisible()
+    await expect(button('Undo transform')).toBeDisabled()
+    await expect(button('Redo transform')).toBeDisabled()
+    await button('Edit canvas').click()
+    const bar = f.getByRole('separator').first()
+    const ratio = Number(await bar.getAttribute('aria-valuenow'))
+    await bar.press('ArrowRight')
+    await expect(bar).not.toHaveAttribute('aria-valuenow', String(ratio))
+    await button('Status and layouts').press('Enter')
+    await expect(dialog).toContainText('480 × 360')
+    await expect(dialog).toContainText('Stills only')
+    await dialog.getByRole('button', { name: 'Program', exact: true }).click()
+    await expect(f.getByRole('separator')).toHaveCount(2)
+    // Recreate the old per-instance key, then open the saved tab tree.
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const key = Object.keys(localStorage).find(
+            (k) =>
+              k.startsWith('desk.layout.["obs",') &&
+              k.endsWith('.' + screen.width + 'x' + screen.height),
+          )
+          if (!key) return false
+          const value = localStorage.getItem(key)!
+          if (!value.includes('"tabs":["scenes","sources"]')) return false
+          localStorage.setItem(key.slice(0, key.lastIndexOf('.')), value)
+          localStorage.removeItem(key)
+          return true
+        }),
+      )
+      .toBe(true)
+    await page.reload()
+    await expect(f.getByRole('separator')).toHaveCount(2)
+    await button('Status and layouts').click()
+    await dialog.getByRole('button', { name: 'Audio Mixer', exact: true }).click()
+    await expect(f.getByRole('separator')).toHaveCount(3)
+    await button('Status and layouts').click()
+    await button('Previous layout').click()
+    await expect(f.getByRole('separator')).toHaveCount(2)
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 760 })
+      await button('Status and layouts').click()
+      await expect(dialog).toBeVisible()
+      await page.screenshot({ path: info.outputPath('obs-layout-' + width + '.png') })
+      expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+      await dialog.press('Escape')
+      await expect(dialog).toBeHidden()
+      await expect(button('Edit canvas')).toBeVisible()
+    }
+  })
+})
+
+test('mirrored source keeps its native sign and anchor through nudge and undo', async ({
+  page,
+}) => {
+  await withObsHost(async (fixture, port) => {
+    Object.assign(fixture.transform, {
+      positionX: 700,
+      positionY: 100,
+      scaleX: -0.5,
+      scaleY: 0.5,
+      cropRight: 80,
+    })
+    await page.addInitScript(() => {
+      if (window === top) localStorage.setItem('language', 'en')
+    })
+    await page.goto('http://127.0.0.1:' + port)
+    await page.getByRole('button', { name: 'OBS Studio', exact: true }).click()
+    const f = page.frameLocator('iframe[title="obs"]')
+    await f.getByRole('button', { name: 'Edit canvas' }).click()
+    const layer = f.locator('.osu-layer')
+    await expect(layer).toHaveAttribute('width', '600')
+    await expect(layer.locator('..')).toHaveAttribute('transform', /translate\(-600 0\)/)
+    await layer.click()
+    await f.locator('.osu-canvas').press('ArrowDown')
+    await expect.poll(() => fixture.transform.positionY).toBe(101)
+    expect(fixture.transform.scaleX).toBe(-0.5)
+    await f.getByRole('button', { name: 'Undo transform' }).click()
+    await expect.poll(() => fixture.transform.positionY).toBe(100)
+    expect(fixture.transform.scaleX).toBe(-0.5)
+  })
+})

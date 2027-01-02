@@ -28,7 +28,9 @@ let port: MessagePort | undefined
 let artifact: Awaited<ReturnType<typeof compilePanel>> | undefined
 let loaded = false
 let bundled = false
-const layoutKey = 'desk.layout.' + JSON.stringify([props.plugin, props.instance])
+const legacyLayoutKey = 'desk.layout.' + JSON.stringify([props.plugin, props.instance])
+// Keep the active workspace stable while dragging a window between screens.
+const layoutKey = legacyLayoutKey + '.' + screen.width + 'x' + screen.height
 function preference(value?: string) {
   if (!bundled) return
   try {
@@ -36,7 +38,10 @@ function preference(value?: string) {
       if (value.length <= 1024) localStorage.setItem(layoutKey, value)
       return
     }
-    return localStorage.getItem(layoutKey)?.slice(0, 1024)
+    return (localStorage.getItem(layoutKey) ?? localStorage.getItem(legacyLayoutKey))?.slice(
+      0,
+      1024,
+    )
   } catch {
     /* Private browsing can disable storage. */
   }

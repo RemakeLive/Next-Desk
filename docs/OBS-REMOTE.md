@@ -66,7 +66,7 @@ OBS did not advertise GetInputAudioMonitorEnabled, SetInputAudioMonitorEnabled, 
 | Workflow | Remote capability | Remaining boundary |
 | --- | --- | --- |
 | Switch scenes | Preview, Program, Studio Mode, transition, duration and T-bar | No native dock layout sync or quick-transition palette. A multi-command preset would not be atomic. |
-| Edit sources | Enable, lock, inspect inputs and filters, drag, scale, rotate, snap and undo one confirmed edit | The visual tool covers standard positive-scale, unbounded, ungrouped 16∶9 edits. No native undo stack or arbitrary third-party property widgets. Parameters vary by source and filter. |
+| Edit sources | Enable, lock, inspect inputs and filters, drag, scale, rotate, snap and undo one confirmed edit | The visual tool supports signed scale, cropping, outer group and bounds rectangles and one confirmed redo. Edit group children and bounds mode in OBS. No native undo stack or arbitrary third-party property widgets. Parameters vary by source and filter. |
 | Mix | Meter events, mute, volume and monitoring controls | The meter represents peak level. WebSocket provides no playable audio track. Monitoring changes audio routing on the OBS machine. |
 | Inspect pictures | GetSourceScreenshot returns an owner-only still. Zoom uses the same cached image. | Stills have no continuous video clock or synchronized audio. A receipt time cannot establish frame age. Host size and rate limits are Next Desk policy. |
 | Control outputs | Review start/stop operations, inspect status and use the advanced catalog | Encoders, devices, services, replay and virtual camera require host configuration. Success depends on the installation. |
