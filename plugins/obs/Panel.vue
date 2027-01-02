@@ -23,6 +23,8 @@ import {
   Radio,
   RefreshCw,
   RotateCcw,
+  RotateCw,
+  PanelsTopLeft,
   Scan,
   Search,
   SlidersHorizontal,
@@ -33,6 +35,15 @@ import {
   VolumeX,
   X,
 } from '@lucide/vue'
+import {
+  canvasItem,
+  nativeLayer,
+  confirmed,
+  fields,
+  changes,
+  gesture,
+  type Change,
+} from './transform.ts'
 import ObsMonitor from './ObsMonitor.vue'
 import {
   AudioStrip,
@@ -41,7 +52,6 @@ import {
   SceneList,
   StudioWorkspace,
   SourceCanvas,
-  layerOf,
   type Edit,
 } from '@remakelive/obs-studio-ui'
 import '@remakelive/obs-studio-ui/style.css'
@@ -212,10 +222,53 @@ function saveLayout(value: string) {
   layout.value = value
   prefs?.save(value)
 }
+const workspaceRevision = ref(0)
+const layoutDialog = ref<HTMLDialogElement>()
+const previousLayout = ref<string>()
+function applyLayout(mode: 'focus' | 'mix' | 'restore') {
+  const tabs = (...tabs: string[]) => ({ active: tabs[0], tabs })
+  const tools = {
+    axis: 'y',
+    ratio: 55,
+    a: tabs('scenes', 'sources'),
+    b: tabs('controls', 'transitions'),
+  }
+  const tree =
+    mode === 'focus'
+      ? {
+          axis: 'x',
+          ratio: 74,
+          a: 'stage',
+          b: { ...tools, b: tabs('controls', 'transitions', 'mixer') },
+        }
+      : {
+          axis: 'y',
+          ratio: 55,
+          a: 'stage',
+          b: { axis: 'x', ratio: 65, a: tabs('mixer'), b: tools },
+        }
+  const next = mode === 'restore' ? previousLayout.value : JSON.stringify({ v: 2, tree })
+  if (!next) return
+  previousLayout.value = layout.value ?? '{}'
+  saveLayout(next)
+  workspaceRevision.value++
+  layoutDialog.value?.close()
+}
 const editing = ref(false)
 const canvasWidth = computed(() => Number(data.value.GetVideoSettings?.baseWidth))
 const canvasHeight = computed(() => Number(data.value.GetVideoSettings?.baseHeight))
 const editBus = computed(() => (studio.value ? preview.value : program.value))
+const projectedItems = computed(() =>
+  sceneItems.value.map(canvasItem).filter((item): item is Data => !!item),
+)
+const stillSize = computed(() => {
+  const aspect = canvasWidth.value / canvasHeight.value
+  if (!Number.isFinite(aspect) || aspect <= 0) return { imageWidth: 640, imageHeight: 360 }
+  return {
+    imageWidth: Math.max(8, Math.round(Math.min(640, 360 * aspect))),
+    imageHeight: Math.max(8, Math.round(Math.min(360, 640 / aspect))),
+  }
+})
 const canEdit = computed(
   () =>
     ready('SetSceneItemTransform') &&
@@ -225,10 +278,29 @@ const canEdit = computed(
     !!editorScene.value &&
     canvasWidth.value > 0 &&
     canvasHeight.value > 0 &&
-    canvasWidth.value * 9 === canvasHeight.value * 16 &&
-    sceneItems.value.some((item) => layerOf(item)),
+    ready('GetSceneList') &&
+    ready('GetStudioModeEnabled') &&
+    sceneItems.value.some((item) => nativeLayer(item)),
 )
-const undo = ref<Edit>()
+const undo = ref<Change>()
+const redo = ref<Change>()
+const inspector = ref<HTMLDialogElement>()
+const draft = ref<Change>()
+function inspect() {
+  const item = selectedItem.value
+  const layer = item && nativeLayer(item)
+  if (!item || !layer || layer.locked) return
+  draft.value = { layer, patch: fields(item) }
+  inspector.value?.showModal()
+}
+function submitDraft() {
+  if (!draft.value || !selectedItem.value || !changes(selectedItem.value, draft.value.patch)) return
+  inspector.value?.close()
+  void editLayer(draft.value)
+}
+function commitGesture(edit: Edit) {
+  if (selectedItem.value) void editLayer(gesture(selectedItem.value, edit))
+}
 const selectedId = ref<number>()
 let captureDelay: ReturnType<typeof setTimeout>
 function selectLayer(id: number) {
@@ -237,6 +309,9 @@ function selectLayer(id: number) {
 }
 function endEdit() {
   editing.value = false
+  inspector.value?.close()
+  draft.value = undefined
+  redo.value = undefined
   undo.value = undefined
   clearTimeout(captureDelay)
 }
@@ -251,7 +326,7 @@ function toggleEdit() {
   }
 }
 watch([editorScene, editBus, studio], endEdit, { flush: 'sync' })
-async function editLayer(edit: Edit, restoring = false) {
+async function editLayer(edit: Change, restoring = false) {
   if (!canEdit.value || !editing.value || busy.value || stopped || edit.layer.locked) return
   const sceneName = editorScene.value
   const epoch = generation
@@ -275,10 +350,12 @@ async function editLayer(edit: Edit, restoring = false) {
   clearNotice()
   clearTimeout(captureDelay)
   undo.value = undefined
+  redo.value = undefined
   try {
     const { results } = await request<{ results: BatchRow[] }>({ op: 'batch', calls: reads })
     const fresh = records(results[0]?.data?.sceneItems).find((i) => i.sceneItemId === sceneItemId)
-    const snapshot = fresh && layerOf(fresh)
+    const snapshot = fresh && nativeLayer(fresh)
+    const patch = snapshot && fresh && changes(fresh, edit.patch)
     const list = results[1]?.data
     if (
       !valid() ||
@@ -291,13 +368,15 @@ async function editLayer(edit: Edit, restoring = false) {
       list?.[studio.value ? 'currentPreviewSceneName' : 'currentProgramSceneName'] !== sceneName ||
       results[3].data?.baseWidth !== width ||
       results[3].data?.baseHeight !== height ||
-      !Object.values(edit.pose).every(Number.isFinite)
+      !fresh ||
+      !patch
     )
       throw Error(t.changedLayer)
+    if (!Object.keys(patch).length) return
     await request({
       op: 'call',
       operation: 'SetSceneItemTransform',
-      args: { sceneName, sceneItemId, sceneItemTransform: edit.pose },
+      args: { sceneName, sceneItemId, sceneItemTransform: patch },
     })
     if (!valid()) return
     const reply = await request<{ data: Data }>({
@@ -308,17 +387,11 @@ async function editLayer(edit: Edit, restoring = false) {
     if (!valid()) return
     const items = records(reply.data.sceneItems)
     editorSceneItems.value = { scene: sceneName, items, failed: false }
-    const saved = items.map(layerOf).find((l) => l?.id === sceneItemId)
-    if (
-      !restoring &&
-      saved &&
-      !saved.locked &&
-      saved.name === snapshot.name &&
-      (Object.keys(edit.pose) as (keyof Edit['pose'])[]).every(
-        (k) => Math.abs(edit.pose[k] - saved.pose[k]) < 0.001,
-      )
-    )
-      undo.value = { layer: saved, pose: snapshot.pose }
+    const saved = items.find((i) => i.sceneItemId === sceneItemId)
+    const inverse = saved && confirmed(fresh, saved, patch)
+    if (!inverse) throw Error(t.changedLayer)
+    if (restoring) redo.value = inverse
+    else undo.value = inverse
     if (shots.value.has(sceneName))
       captureDelay = setTimeout(() => {
         if (valid() && !busy.value) screenshot(sceneName)
@@ -355,6 +428,8 @@ async function selectScene(name: string) {
 }
 const commonMonitor = computed(() => ({
   messages: t,
+  stillSize: stillSize.value,
+  stillFormat: imageFormat.value,
   scenes: scenes.value,
   shots: shots.value,
   ready,
@@ -486,6 +561,25 @@ async function request<T>(body: Command) {
 
 const openFeed = inject<OpenFeed>('desk-feed')
 const socketActive = ref(false)
+// Report only controls that can actually appear in this browser.
+const programMode = computed(() => {
+  if (!dispatchReady.value) return t.unavailable
+  if (
+    inventory.value?.programAV &&
+    socketActive.value &&
+    openFeed &&
+    typeof AudioContext !== 'undefined' &&
+    typeof DecompressionStream !== 'undefined'
+  ) {
+    return inventory.value.programRTC &&
+      typeof RTCPeerConnection !== 'undefined' &&
+      typeof HTMLVideoElement.prototype.requestVideoFrameCallback === 'function'
+      ? 'A/V · WS / WebRTC'
+      : 'A/V · WS'
+  }
+  if (inventory.value?.programPreview) return t.watch
+  return commonMonitor.value.canCapture ? t.stillOnly : t.unavailable
+})
 let disconnect: (() => void) | undefined
 let retryAt = 0
 let resync = false
@@ -634,20 +728,25 @@ async function refreshEvents(current: Inventory, pushed?: Events) {
     return
   }
   const moved = reply.collectionEpoch !== current.collectionEpoch
+  const switched = current.transitioning && !reply.transitioning
   current.connected = reply.connected
   current.transitioning = reply.transitioning
   current.capabilitiesStale = reply.capabilitiesStale
   current.collectionEpoch = reply.collectionEpoch
   cursor = reply.cursor
   if (moved) resetCollection()
-  if (!reply.connected) levels.value = {}
-  if (reply.events.length)
-    recentEvents.value = [...reply.events.slice().reverse(), ...recentEvents.value].slice(0, 15)
-  if (reply.gap && !reply.transitioning) {
-    resetCollection()
+  if (!reply.connected || reply.transitioning) {
+    if (!moved && !reply.connected) resetCollection()
+    if (!reply.connected) resync = true
+    return
+  }
+  if (reply.gap || moved || switched) {
+    if (!moved) resetCollection()
     await connect()
     return
   }
+  if (reply.events.length)
+    recentEvents.value = [...reply.events.slice(-15).reverse(), ...recentEvents.value].slice(0, 15)
   // A meter is replaceable. For discrete changes, preserve source order.
   for (const event of reply.events) {
     const { type, data: d } = event
@@ -699,7 +798,7 @@ async function refreshEvents(current: Inventory, pushed?: Events) {
     )
     if (prior !== Object.keys(levels.value).join('\n')) refreshNeeded = true
   }
-  if (reply.connected && !reply.transitioning && (moved || reply.capabilitiesStale)) {
+  if (reply.capabilitiesStale) {
     await connect()
   } else if (
     dispatchReady.value &&
@@ -925,7 +1024,7 @@ function screenshot(name: string) {
   if (imageFormat.value)
     void call(
       'GetSourceScreenshot',
-      { sourceName: name, imageFormat: imageFormat.value, imageWidth: 640, imageHeight: 360 },
+      { sourceName: name, imageFormat: imageFormat.value, ...stillSize.value },
       false,
     )
 }
@@ -952,6 +1051,73 @@ onUnmounted(() => {
 
 <template>
   <main class="obs-workspace">
+    <dialog ref="inspector" class="panel-dialog" :aria-label="t.transform">
+      <div v-if="draft">
+        <h2>{{ t.transform }} · {{ draft.layer.name }}</h2>
+        <div class="edit-fields">
+          <label v-for="(_, key) in draft.patch" :key="key"
+            >{{ label(String(key)) }}
+            <input
+              type="number"
+              required
+              :step="String(key).startsWith('crop') ? 1 : 'any'"
+              v-model.number="draft.patch[key]"
+            />
+          </label>
+        </div>
+        <button type="button" @click="inspector?.close()">{{ t.close }}</button>
+        <button
+          type="button"
+          @click="submitDraft"
+          :disabled="
+            busy || !selectedItem || !Object.keys(changes(selectedItem, draft.patch) ?? {}).length
+          "
+        >
+          {{ t.applyEdit }}
+        </button>
+      </div>
+    </dialog>
+    <dialog ref="layoutDialog" class="panel-dialog" :aria-label="t.workspaceInfo">
+      <h2>{{ t.workspaceInfo }}</h2>
+      <p>
+        {{ t.events }} ·
+        {{ !dispatchReady ? t.disconnected : socketActive ? 'WebSocket' : 'HTTP' }} ·
+        {{ inventory?.events.filter((e) => e.permitted).length ?? 0 }}/{{
+          inventory?.events.length ?? 0
+        }}
+        {{ t.permittedCount }}
+      </p>
+      <p>
+        {{ t.operations }} ·
+        {{ inventory?.operations.filter((op) => ready(op.name)).length ?? 0 }} /
+        {{ inventory?.operations.length ?? 0 }} · OBS {{ inventory?.obsVersion || '—' }} · WebSocket
+        {{ inventory?.webSocketVersion || '—' }}
+      </p>
+      <p>
+        {{ t.snapshot }} ·
+        {{
+          ready('GetSourceScreenshot') && imageFormat
+            ? stillSize.imageWidth + ' × ' + stillSize.imageHeight + ' ' + imageFormat.toUpperCase()
+            : t.unavailable
+        }}
+      </p>
+      <p>
+        {{ t.program }} ·
+        {{ programMode }}
+      </p>
+      <p>
+        {{ t.preview }} · {{ studio && commonMonitor.canCapture ? t.stillOnly : t.unavailable }} ·
+        {{ t.meterNote }}
+      </p>
+      <h3>{{ t.docks }}</h3>
+      <p>{{ t.layoutHelp }}</p>
+      <button type="button" @click="applyLayout('focus')">{{ t.program }}</button>
+      <button type="button" @click="applyLayout('mix')">{{ t.audioMixer }}</button>
+      <button type="button" :disabled="!previousLayout" @click="applyLayout('restore')">
+        {{ t.restoreLayout }}
+      </button>
+      <button type="button" @click="layoutDialog?.close()">{{ t.close }}</button>
+    </dialog>
     <header class="obs-bar" :data-events="socketActive ? 'socket' : 'http'">
       <div class="brand flex items-center gap-2">
         <Aperture :size="22" aria-hidden="true" />
@@ -1008,7 +1174,7 @@ onUnmounted(() => {
     </p>
     <StudioWorkspace
       v-if="section === 'scenes'"
-      :key="inventory?.collectionEpoch"
+      :key="String(inventory?.collectionEpoch) + ':' + workspaceRevision"
       :initial-layout="layout"
       @layout="saveLayout"
       :labels="{
@@ -1048,12 +1214,12 @@ onUnmounted(() => {
                   :key="editorScene"
                   :width="canvasWidth"
                   :height="canvasHeight"
-                  :items="sceneItems"
+                  :items="projectedItems"
                   :selected="selectedItem ? selectedId : undefined"
                   :disabled="busy"
                   :label="t.editCanvas"
                   @select="selectLayer"
-                  @edit="editLayer"
+                  @edit="commitGesture"
                 /> </template
             ></ObsMonitor>
           </template>
@@ -1076,7 +1242,7 @@ onUnmounted(() => {
             <label class="lever flex items-center gap-3"
               >T-bar
               <input
-                :key="inventory?.collectionEpoch"
+                :key="String(inventory?.collectionEpoch) + ':' + workspaceRevision"
                 type="range"
                 min="0"
                 max="1"
@@ -1118,12 +1284,12 @@ onUnmounted(() => {
                   :key="editorScene"
                   :width="canvasWidth"
                   :height="canvasHeight"
-                  :items="sceneItems"
+                  :items="projectedItems"
                   :selected="selectedItem ? selectedId : undefined"
                   :disabled="busy"
                   :label="t.editCanvas"
                   @select="selectLayer"
-                  @edit="editLayer"
+                  @edit="commitGesture"
                 /> </template
             ></ObsMonitor>
           </template>
@@ -1295,6 +1461,15 @@ onUnmounted(() => {
       </template>
       <template #selection>
         <button
+          type="button"
+          class="workspace-settings"
+          :title="t.workspaceInfo"
+          :aria-label="t.workspaceInfo"
+          @click="layoutDialog?.showModal()"
+        >
+          <PanelsTopLeft :size="16" />
+        </button>
+        <button
           v-if="ready('SetSceneItemTransform')"
           type="button"
           class="obs-edit"
@@ -1314,6 +1489,24 @@ onUnmounted(() => {
           @click="undo && editLayer(undo, true)"
         >
           <RotateCcw :size="15" />
+        </button>
+        <button
+          type="button"
+          v-if="editing"
+          :aria-label="t.redoCanvas"
+          :title="t.redoCanvas"
+          :disabled="!redo || redo.layer.id !== selectedId || busy"
+          @click="redo && editLayer(redo)"
+        >
+          <RotateCw :size="15" />
+        </button>
+        <button
+          type="button"
+          v-if="editing"
+          :disabled="!selectedItem || nativeLayer(selectedItem)?.locked !== false || busy"
+          @click="inspect"
+        >
+          {{ t.transform }}
         </button>
         <span class="chosen">{{ selectedItem?.sourceName || t.noSelection }}</span>
         <button
@@ -1389,7 +1582,7 @@ onUnmounted(() => {
           <label>
             {{ t.durationMs }}
             <ObsNumber
-              :key="inventory?.collectionEpoch"
+              :key="String(inventory?.collectionEpoch) + ':' + workspaceRevision"
               type="number"
               min="50"
               max="20000"
@@ -1711,7 +1904,8 @@ onUnmounted(() => {
           <summary>{{ t.events }} · {{ inventory?.events.length ?? 0 }}</summary>
           <ul>
             <li v-for="event in inventory?.events" :key="event.name">
-              {{ event.name }} · {{ event.scope }}
+              {{ event.name }} · {{ event.scope }} ·
+              {{ event.permitted ? t.permittedCount : t.noPermission }}
             </li>
           </ul>
         </details>
@@ -2408,6 +2602,55 @@ pre {
   cursor: pointer;
   opacity: 0;
   margin: 0;
+}
+.panel-dialog {
+  width: min(440px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  margin: auto;
+  padding: 16px;
+  color: inherit;
+  background: var(--obs-surface, #25272d);
+  border: 1px solid #636975;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.panel-dialog::backdrop {
+  background: #080910ad;
+}
+.panel-dialog :is(h2, h3, p) {
+  margin: 0 0 12px;
+  line-height: 1.45;
+}
+.panel-dialog h2 {
+  font-size: 16px;
+}
+.panel-dialog button {
+  margin: 4px;
+  min-height: 36px;
+}
+.edit-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.edit-fields label {
+  text-transform: capitalize;
+  font-size: 13px;
+  color: #ccd2e0;
+}
+.edit-fields input {
+  border: 1px solid #555c69;
+  border-radius: 4px;
+  background: #171a21;
+  color: white;
+  padding: 7px 8px;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+  display: block;
+  width: 100%;
+  min-width: 0;
 }
 .obs-edit {
   display: inline-flex;

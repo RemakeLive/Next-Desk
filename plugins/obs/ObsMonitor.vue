@@ -6,6 +6,8 @@ import { useProgramPreview, type ProgramFeed } from './useProgramPreview.ts'
 import type { Data } from './model.ts'
 
 const props = defineProps<{
+  stillSize: { imageWidth: number; imageHeight: number }
+  stillFormat?: string
   avEpoch?: number
   rtcEnabled?: boolean
   feed?: ProgramFeed
@@ -82,7 +84,8 @@ const enlarged = computed(() => props.shots.get(zoom.value))
         :aria-pressed="playing"
         @click="toggleAV"
       >
-        <Square v-if="playing" :size="14" /><Play v-else :size="14" /> A/V
+        <Square v-if="playing" :size="14" /><Play v-else :size="14" />
+        {{ playing ? t.stop : 'A/V' }}
       </button>
       <button
         type="button"
@@ -148,7 +151,15 @@ const enlarged = computed(() => props.shots.get(zoom.value))
         </template>
         <template v-else>
           <Scan :size="27" aria-hidden="true" />
-          <span>{{ !bus.name || !canCapture ? t.unavailable : '640 × 360' }}</span>
+          <span>{{
+            !bus.name || !canCapture
+              ? t.unavailable
+              : stillSize.imageWidth +
+                ' × ' +
+                stillSize.imageHeight +
+                ' · ' +
+                stillFormat?.toUpperCase()
+          }}</span>
         </template>
       </div>
     </div>
