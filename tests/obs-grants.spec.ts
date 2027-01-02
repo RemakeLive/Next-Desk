@@ -7,6 +7,7 @@ test('an open plugin refreshes grant changes and drops cached data when read is 
   const source = 'Private synthetic source'
   const input = 'Private synthetic tone'
   const readData: Record<string, unknown> = {
+    GetRecordStatus: { outputActive: false },
     GetSceneList: { currentProgramSceneName: scene, scenes: [{ sceneName: scene }] },
     GetSceneItemList: {
       sceneItems: [{ sceneItemId: 1, sourceName: source, sceneItemEnabled: true }],
@@ -116,7 +117,16 @@ test('an open plugin refreshes grant changes and drops cached data when read is 
   await page.getByRole('button', { name: 'OBS Studio', exact: true }).click()
   const button = (name: string) => frame.getByRole('button', { name, exact: true })
   await expect(frame.getByRole('meter', { name: input })).toHaveCount(1)
+  await expect(button('Watch local Program without audio')).toHaveCount(0)
   await expect(frame.getByText(source, { exact: true })).toBeVisible()
+  const dockRecord = button('Start Recording')
+  await expect(dockRecord).toBeDisabled()
+  record = true
+  state.grantRevision++
+  await expect(dockRecord).toBeEnabled()
+  record = false
+  state.grantRevision++
+  await expect(dockRecord).toBeDisabled()
   await button('Operations').click()
   await expect(frame.locator('.executor details pre')).toContainText(scene)
   // No request fails, no page reloads and read remains granted throughout both changes.

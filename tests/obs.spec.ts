@@ -1,10 +1,10 @@
 import { spawn, execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
-import type { Socket } from 'node:net'
+import { createServer as createPipe, type Socket } from 'node:net'
 import { promisify } from 'node:util'
 import { expect, test } from '@playwright/test'
 
@@ -16,7 +16,24 @@ const dummyStreamKey = 'synthetic-obs-secret-never-export'
 
 async function obsFixture() {
   let program = 'Desk A'
+  let preview = 'Desk A'
+  let muted = false
   let slides = 'Synthetic slides'
+  const transform = {
+    alignment: 5,
+    boundsType: 'OBS_BOUNDS_NONE',
+    positionX: 0,
+    positionY: 0,
+    rotation: 0,
+    scaleX: 1,
+    scaleY: 1,
+    cropLeft: 0,
+    cropRight: 0,
+    cropBottom: 0,
+    cropTop: 0,
+    sourceWidth: 1280,
+    sourceHeight: 720,
+  }
   let counts = 0
   let closing = false
   const transportErrors: Error[] = []
@@ -63,6 +80,7 @@ async function obsFixture() {
       'GetInputList',
       'GetInputVolume',
       'SetInputVolume',
+      'GetVideoSettings',
       'GetSceneItemList',
       'SetSceneItemTransform',
       'GetRecordStatus',
@@ -71,6 +89,10 @@ async function obsFixture() {
       'GetVirtualCamStatus',
       'GetReplayBufferStatus',
       'SetCurrentProgramScene',
+      'SetCurrentPreviewScene',
+      'GetInputMute',
+      'SetInputMute',
+      'StartRecord',
       'SetCurrentSceneTransitionDuration',
       'SetInputSettings',
       'GetSourceScreenshot',
@@ -92,7 +114,7 @@ async function obsFixture() {
         case 'GetSceneList':
           responseData = {
             currentProgramSceneName: program,
-            currentPreviewSceneName: 'Desk A',
+            currentPreviewSceneName: preview,
             scenes: ['Desk A', 'B: Slides'].map((sceneName) => ({ sceneName })),
           }
           break
@@ -109,12 +131,21 @@ async function obsFixture() {
         case 'GetInputList':
           responseData = { inputs: [{ inputName: 'Synthetic tone' }] }
           break
+        case 'GetVideoSettings':
+          responseData = { baseWidth: 1280, baseHeight: 720 }
+          break
+        case 'SetSceneItemTransform':
+          Object.assign(transform, requestData?.sceneItemTransform)
+          break
         case 'GetSceneItemList':
           responseData = {
             sceneItems: [
               {
                 sourceName: requestData?.sceneName === 'B: Slides' ? slides : 'Synthetic tone',
                 sceneItemId: 1,
+                sceneItemIndex: 0,
+                sceneItemLocked: false,
+                sceneItemTransform: transform,
                 sceneItemEnabled: true,
               },
             ],
@@ -143,6 +174,16 @@ async function obsFixture() {
         case 'GetSourceScreenshot':
           snapshots.push(requestData?.sourceName)
           responseData = { imageData: screenshot }
+          break
+        case 'SetCurrentPreviewScene':
+          preview = String(requestData?.sceneName)
+          push(5, { eventType: 'CurrentPreviewSceneChanged', eventData: { sceneName: preview } })
+          break
+        case 'SetInputMute':
+          muted = requestData?.inputMuted === true
+          break
+        case 'GetInputMute':
+          responseData = { inputMuted: muted }
           break
         case 'SetCurrentProgramScene':
           if (requestData?.sceneName === 'Missing') {
@@ -214,6 +255,7 @@ async function obsFixture() {
   const address = server.address()
   if (!address || typeof address === 'string') throw Error('Expected OBS fixture port')
   return {
+    transform,
     port: address.port,
     connections: () => counts,
     restart: () => {
@@ -240,6 +282,8 @@ async function obsFixture() {
 
 async function withObsHost(
   run: (fixture: Awaited<ReturnType<typeof obsFixture>>, port: string) => Promise<void>,
+  avDir?: string,
+  avMode?: string,
 ) {
   const fixture = await obsFixture()
   const temp = await mkdtemp('test-results/obs-fixture-')
@@ -254,6 +298,10 @@ async function withObsHost(
       PORT: '0',
       NEXT_DESK_OBS_PORT: String(fixture.port),
       NEXT_DESK_OBS_PASSWORD: '',
+      NEXT_DESK_OBS_AV_DIR: avDir,
+      NEXT_DESK_OBS_AV_MODE: avMode,
+      NEXT_DESK_OBS_RTC: '0',
+      NEXT_DESK_OBS_PREVIEW_DIR: undefined,
       NEXT_DESK_FILE: join(temp, 'board.json'),
       NEXT_DESK_PLUGINS: 'target/e2e/plugins',
     },
@@ -287,6 +335,8 @@ test('OBS panel and CLI use the same host session and permission policy', async 
     await page.addInitScript(() => {
       if (window === top) localStorage.setItem('language', 'en')
     })
+    let pushes = 0
+    page.on('websocket', (socket) => socket.on('framereceived', () => pushes++))
     const compilers: string[] = []
     const unexpected: string[] = []
     page.context().on('request', (request) => {
@@ -345,6 +395,13 @@ test('OBS panel and CLI use the same host session and permission policy', async 
         .poll(() => program.evaluate(() => document.documentElement.scrollWidth - innerWidth))
         .toBeLessThanOrEqual(0)
       await expect(program).toBeVisible()
+      await expect
+        .poll(() =>
+          frame
+            .locator('.monitor')
+            .evaluateAll((nodes) => nodes.every((el) => el.scrollWidth <= el.clientWidth)),
+        )
+        .toBe(true)
       const studio = frame.getByRole('checkbox', { name: 'Studio Mode', exact: true })
       // A collision with the generic UI switch class used to stack the label one letter per line.
       const studioLabel = await studio.evaluate((input) => input.closest('label')!.clientHeight)
@@ -353,14 +410,14 @@ test('OBS panel and CLI use the same host session and permission policy', async 
     }
     await page.screenshot({ path: info.outputPath('obs-mobile.png'), fullPage: true })
     const duration = frame.getByRole('spinbutton', { name: 'Duration (ms)' })
-    // Polling must not replace edits between input and blur.
-    const nextPoll = () =>
-      page.waitForResponse(
-        (r) => r.url().endsWith('/api/plugin') && r.request().postDataJSON().args.op === 'events',
-      )
+    // Pushes must not replace edits between input and blur.
+    const nextPush = async () => {
+      const before = pushes
+      await expect.poll(() => pushes).toBeGreaterThan(before)
+    }
     await duration.fill('333')
-    await nextPoll()
-    await nextPoll()
+    await nextPush()
+    await nextPush()
     await expect(duration).toHaveValue('333')
     await duration.blur()
     await expect.poll(() => fixture.transitions).toEqual([333])
@@ -383,8 +440,8 @@ test('OBS panel and CLI use the same host session and permission policy', async 
       await expect(level).toHaveValue('-18')
     }
     await level.fill('-21.5')
-    await nextPoll()
-    await nextPoll()
+    await nextPush()
+    await nextPush()
     await expect(level).toHaveValue('-21.5')
     await level.blur()
     await expect.poll(() => fixture.volumes).toEqual([-21.5])
@@ -562,6 +619,9 @@ test('restarting OBS invalidates staged edits and snapshots even if scene and it
     await expect(frame.locator('textarea')).toHaveValue('')
     await button('Scenes').click()
     await expect(program).toHaveValue('B: Slides')
+    await expect(frame.locator('.sources select')).toHaveValue('Desk A')
+    await expect(shot).toHaveCount(0)
+    await frame.locator('.sources select').selectOption('B: Slides')
     await expect(frame.getByText('Replacement slides', { exact: true })).toBeVisible()
     await expect(shot).toHaveCount(0)
     expect(fixture.operations).not.toContain('SetSceneItemTransform')
@@ -590,3 +650,239 @@ test('synthetic browser preview receives both tracks and revokes playback', asyn
   await expect(page.getByRole('status')).toHaveText('Revoked')
   await expect(video).toHaveJSProperty('srcObject', null)
 })
+
+test('OBS docks stage Preview, edit that scene and review output actions without starting', async ({
+  page,
+}) => {
+  await withObsHost(async (fixture, port) => {
+    await page.addInitScript(() => {
+      if (window === top) localStorage.setItem('language', 'en')
+    })
+    await page.goto('http://127.0.0.1:' + port)
+    await page.getByRole('button', { name: 'OBS Studio', exact: true }).click()
+    const frame = page.frameLocator('iframe[title="obs"]')
+    const button = (name: string) => frame.getByRole('button', { name, exact: true })
+    await button('B: Slides').press('Enter')
+    await expect(frame.getByRole('combobox', { name: 'Preview', exact: true })).toHaveValue(
+      'B: Slides',
+    )
+    await expect(frame.getByRole('combobox', { name: 'Program', exact: true })).toHaveValue(
+      'Desk A',
+    )
+    expect(fixture.operations).not.toContain('SetCurrentProgramScene')
+    await button('Synthetic slides').click()
+    await expect(frame.locator('.osu-selection')).toContainText('Synthetic slides')
+    await button('Desk A').click()
+    await expect(frame.locator('.osu-selection')).toContainText('No source selected')
+    fixture.event('InputVolumeMeters', {
+      inputs: [{ inputName: 'Synthetic tone', inputLevelsMul: [[0.1, 0.4, 0.4]] }],
+    })
+    const mute = button('Mute · Synthetic tone')
+    await expect(mute).toBeEnabled()
+    await mute.click()
+    await expect(mute).toHaveAttribute('aria-pressed', 'true')
+    await frame.getByRole('slider', { name: 'Volume (dB) · Synthetic tone' }).press('ArrowUp')
+    await expect.poll(() => fixture.volumes).toEqual([-17.5])
+    await button('Start Recording').click()
+    await expect(frame.getByLabel('Operation', { exact: true })).toHaveValue('StartRecord')
+    expect(fixture.operations).not.toContain('StartRecord')
+  })
+})
+
+test('canvas commits one gesture, checks stale source data and persists dock preferences', async ({
+  page,
+}) => {
+  await withObsHost(async (fixture, port) => {
+    await page.addInitScript(() => {
+      if (window === top) localStorage.setItem('language', 'en')
+    })
+    await page.goto('http://127.0.0.1:' + port)
+    await page.getByRole('button', { name: 'OBS Studio', exact: true }).click()
+    const f = page.frameLocator('iframe[title="obs"]')
+    const button = (name: string) => f.getByRole('button', { name, exact: true })
+    await button('Edit canvas').click()
+    const layer = f.locator('.osu-layer')
+    await expect(button('Edit canvas')).toBeEnabled()
+    await layer.click()
+    const canvas = f.locator('svg.osu-canvas')
+    for (let i = 0; i < 3; i++) await canvas.press('ArrowRight')
+    await expect.poll(() => fixture.transform.positionX).toBe(3)
+    const writes = () => fixture.operations.filter((op) => op === 'SetSceneItemTransform').length
+    expect(writes()).toBe(1)
+    await button('Undo transform').click()
+    await expect.poll(() => fixture.transform.positionX).toBe(0)
+    await expect(button('Edit canvas')).toBeEnabled()
+    const box = (await layer.boundingBox())!
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 45, y + 15, { steps: 6 })
+    expect(writes()).toBe(2)
+    fixture.transform.positionX = 55
+    await page.mouse.up()
+    await expect(f.getByText('Source changed. Check the scene.')).toBeVisible()
+    expect(writes()).toBe(2)
+    await f.locator('summary').click()
+    await button('Move down · Scenes').click()
+    // Layout updates cross a MessagePort. A checkbox change alone does not
+    // guarantee that the host has persisted the new tree before navigation.
+    const savedControls = () =>
+      page.evaluate(() => {
+        const key = Object.keys(localStorage).find((k) => k.startsWith('desk.layout.["obs",'))
+        const tree = key && JSON.parse(localStorage.getItem(key) ?? 'null')?.tree
+        return tree ? JSON.stringify(tree).includes('"controls"') : null
+      })
+    await expect.poll(savedControls).toBe(true)
+    await f.getByRole('checkbox', { name: 'Controls', exact: true }).uncheck()
+    await expect(f.locator('.osu-controls')).toBeHidden()
+    await expect.poll(savedControls).toBe(false)
+    await page.reload()
+    await expect(f.locator('.osu-scenes')).toHaveAttribute('data-position', 'sources')
+    await expect(f.locator('.osu-controls')).toBeHidden()
+    await f.locator('summary').click()
+    await button('Reset layout').click()
+    await expect(f.locator('.osu-controls')).toBeVisible()
+  })
+})
+
+test('a lost OBS event socket falls back, resyncs and resumes without replay', async ({ page }) => {
+  await withObsHost(async (fixture, port) => {
+    await page.addInitScript(() => {
+      if (window !== top) return
+      localStorage.setItem('language', 'en')
+      window.WebSocket = class extends WebSocket {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols)
+          window.addEventListener('test-drop', () => this.close(), { once: true })
+        }
+      }
+    })
+    let polls = 0,
+      snapshots = 0
+    page.on('request', (request) => {
+      if (!request.url().endsWith('/api/plugin')) return
+      const op = request.postDataJSON().args.op
+      if (op === 'events') polls++
+      if (op === 'inventory') snapshots++
+    })
+    await page.goto('http://127.0.0.1:' + port)
+    await page.getByRole('button', { name: 'OBS Studio', exact: true }).click()
+    const frame = page.frameLocator('iframe[title="obs"]')
+    const bar = frame.locator('.obs-bar')
+    await expect(bar).toHaveAttribute('data-events', 'socket')
+    const program = frame.getByRole('combobox', { name: 'Program', exact: true })
+    await program.selectOption('B: Slides')
+    await expect(program).toHaveValue('B: Slides')
+    const before = snapshots
+    expect(polls).toBe(0)
+    await page.evaluate(() => window.dispatchEvent(new Event('test-drop')))
+    await expect(bar).toHaveAttribute('data-events', 'http')
+    await expect.poll(() => snapshots).toBeGreaterThan(before)
+    await expect.poll(() => polls).toBeGreaterThan(0)
+    await expect(bar).toHaveAttribute('data-events', 'socket', { timeout: 11000 })
+    await expect(program).toHaveValue('B: Slides')
+    expect(fixture.operations.filter((x) => x === 'SetCurrentProgramScene')).toHaveLength(1)
+    expect(fixture.connections()).toBe(1)
+  })
+})
+
+for (const [mode, credit, width, height] of [
+  [undefined, 3, 320, 180],
+  ['180p15', 4, 320, 180],
+  ['360p30', 5, 640, 360],
+  ['360p15', 6, 640, 360],
+] as const) {
+  test(
+    'Program A/V renders, stops and honors epoch loss in ' + (mode ?? 'default mode'),
+    async ({ page }) => {
+      test.skip(process.platform !== 'linux', 'Private Program sockets require Linux')
+      const dir = await mkdtemp('/tmp/nd-av-')
+      const path = join(dir, 'av.sock')
+      const clients = new Set<Socket>()
+      let starts = 0,
+        credits = 0
+      const pipe = createPipe((socket) => {
+        starts++
+        clients.add(socket)
+        socket.on('close', () => clients.delete(socket))
+        socket.on('error', () => socket.destroy())
+        socket.on('data', (data) => {
+          expect([...data]).toEqual([credit])
+          // A capture clock running ahead can push all queued pictures into the future.
+          const pts = BigInt(++credits) * 66666667n + (credits >= 6 ? 300000000n : 0n)
+          const packet = Buffer.alloc(32 + 4112 + width * height * 4)
+          packet.writeBigUInt64LE(BigInt(credits), 0)
+          packet.writeBigUInt64LE(pts, 8)
+          packet.writeBigUInt64LE(1n, 16)
+          packet.writeBigUInt64LE(pts, 32)
+          packet.writeBigUInt64LE(1024n, 40)
+          packet.fill(255, 32 + 4112)
+          const last = packet.length - 4
+          packet[last] = 7
+          packet[last + 1] = 81
+          packet[last + 2] = 29
+          setTimeout(() => {
+            if (!socket.destroyed) socket.write(packet)
+          }, 66)
+        })
+      })
+      try {
+        pipe.listen(path)
+        await once(pipe, 'listening')
+        await chmod(path, 0o600)
+        await withObsHost(
+          async (fixture, port) => {
+            await page.addInitScript(() => {
+              if (window === top) localStorage.setItem('language', 'en')
+            })
+            await page.goto('http://127.0.0.1:' + port)
+            await page.getByRole('button', { name: 'OBS Studio', exact: true }).click()
+            const frame = page.frameLocator('iframe[title="obs"]')
+            const av = frame.locator('.obs-av')
+            const canvas = frame.locator('.obs-av-frame canvas')
+            await expect(av).toBeVisible()
+            await expect(frame.locator('.obs-transport')).toHaveCount(0)
+            expect(starts).toBe(0)
+            await av.click()
+            await expect(canvas).toHaveAttribute('data-pts', /\d+/)
+            expect(credits).toBeGreaterThan(1)
+            await expect.poll(() => credits, { timeout: 3000 }).toBeGreaterThan(10)
+            await expect.poll(async () => Number(await canvas.getAttribute('data-pts'))).toBeGreaterThan(0.9)
+            await expect(canvas).toHaveAttribute('width', String(width))
+            await expect(canvas).toHaveAttribute('height', String(height))
+            expect(
+              await canvas.evaluate((el) => {
+                const c = el as HTMLCanvasElement
+                return [...c.getContext('2d')!.getImageData(c.width - 1, c.height - 1, 1, 1).data]
+              }),
+            ).toEqual([7, 81, 29, 255])
+            await av.click()
+            await expect(canvas).toHaveCount(0)
+            await expect.poll(() => clients.size).toBe(0)
+            await av.click()
+            await expect(canvas).toHaveAttribute('data-pts', /\d+/)
+            fixture.event('CurrentSceneCollectionChanging', {
+              sceneCollectionName: 'Synthetic collection',
+            })
+            await expect.poll(() => clients.size).toBe(0)
+            await expect(canvas).toHaveCount(0)
+            fixture.event('CurrentSceneCollectionChanged', {
+              sceneCollectionName: 'Synthetic collection',
+            })
+            await expect(av).toBeVisible()
+            await expect(frame.locator('.obs-transport')).toHaveCount(0)
+            expect(starts).toBe(2)
+            await expect(canvas).toHaveCount(0)
+          },
+          dir,
+          mode,
+        )
+      } finally {
+        for (const socket of clients) socket.destroy()
+        pipe.close()
+        await rm(dir, { recursive: true, force: true })
+      }
+    },
+  )
+}

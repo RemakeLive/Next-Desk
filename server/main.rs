@@ -82,6 +82,7 @@ async fn headers(req: Request, next: Next) -> Response {
 }
 fn router(state: api::Endpoint) -> Router {
     Router::new()
+        .route("/channel", axum::routing::get(api::channels::upgrade))
         .route("/api/{route}", any(api::handle))
         .fallback_service(axum::routing::get(asset))
         .layer(DefaultBodyLimit::max(4 * 1024 * 1024))

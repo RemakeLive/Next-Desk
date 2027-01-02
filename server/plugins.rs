@@ -519,7 +519,10 @@ mod tests {
         assert!(matches!(
             registry.resolve(Some(&page), &body),
             Ok(Request::Obs {
-                command: crate::obs::Command::Events { after: 7 },
+                command: crate::obs::Command::Events {
+                    after: 7,
+                    wait_ms: 0
+                },
                 legacy: false
             })
         ));

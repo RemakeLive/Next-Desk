@@ -228,6 +228,20 @@ export function useDesk() {
     return {
       ...screen,
       api: <T>() => send<T>('panel', { plugin: screen.name }),
+      issue: async (args: Record<string, unknown>) => {
+        assertCurrent('plugin')
+        const result = await api<{ ticket: string }>('channel', {
+          feed: args.feed,
+          transport: args.transport,
+          after: args.after,
+          collectionEpoch: args.collectionEpoch,
+          plugin: screen.name,
+          id: screen.id,
+          revision: desk.value?.revision,
+        })
+        assertCurrent('plugin')
+        return result
+      },
       invoke: (command: string, args: unknown) =>
         send('plugin', {
           plugin: screen.name,
@@ -386,7 +400,16 @@ export function useDesk() {
     await sync()
     readRoute()
     window.addEventListener('popstate', readRoute)
-    if (!showcase) poll = setInterval(sync, 2000)
+    if (!showcase) {
+      // The owner only needs board/catalog reconciliation while a panel is open.
+      // Paired views retain the short grant/revocation check.
+      let skipped = 0
+      poll = setInterval(() => {
+        if (view.value && desk.value?.host && !offline.value && ++skipped < 2) return
+        skipped = 0
+        void sync()
+      }, 2000)
+    }
     if (scene === 'settings' || scene === 'theme' || scene === 'plugins') modal.value = 'settings'
     if (scene === 'editor') edit()
     if (scene === 'search') {

@@ -387,7 +387,13 @@ async fn uses_one_authenticated_session_for_calls_events_and_batches() {
         .unwrap();
     assert_eq!(result["data"]["outputActive"], false);
     let events = client
-        .command(reader, Command::Events { after: 0 })
+        .command(
+            reader,
+            Command::Events {
+                after: 0,
+                wait_ms: 0,
+            },
+        )
         .await
         .unwrap();
     assert_eq!(events["events"][0]["data"]["sceneName"], "Synthetic");
@@ -514,7 +520,15 @@ async fn revoked_grant_cannot_dispatch_and_batch_is_checked_up_front() {
     drop(revoke);
     assert!(!access.permits("read"));
     assert!(matches!(
-        client.command(access, Command::Events { after: 0 }).await,
+        client
+            .command(
+                access,
+                Command::Events {
+                    after: 0,
+                    wait_ms: 0
+                }
+            )
+            .await,
         Err(Error::Restricted)
     ));
 }
@@ -900,4 +914,41 @@ async fn dropped_session_invalidates_queued_item_writes_even_when_ids_are_reused
     let second = send(list).await.unwrap();
     assert_eq!(second["data"]["sceneItems"][0]["sourceName"], "Replacement");
     fixture.await.unwrap();
+}
+
+#[tokio::test]
+async fn subscription_coalesces_meters_and_wakes_on_change_or_revocation() {
+    let client = Client::new(None, None);
+    client.state.lock().unwrap().connected = true;
+    let subscribe = |after| Command::Events {
+        after,
+        wait_ms: 3000,
+    };
+    let wait = client.command(Access::Owner, subscribe(0));
+    tokio::pin!(wait);
+    assert!(futures_util::poll!(&mut wait).is_pending());
+    for value in [0.1, 0.9] {
+        let mut s = client.state.lock().unwrap();
+        s.last_meters = None;
+        s.record(json!({"eventType":"InputVolumeMeters","eventData":{"inputs":[{"inputName":"Fixture","inputLevelsMul":[[0,value]]}]}}));
+    }
+    assert!(futures_util::poll!(&mut wait).is_pending());
+    client.state.lock().unwrap().record(json!({"eventType":"InputMuteStateChanged","eventData":{"inputName":"Fixture","inputMuted":true}}));
+    let result = tokio::time::timeout(Duration::from_millis(200), wait)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(result["meters"]["inputs"][0]["inputLevelsMul"][0][1], 0.9);
+    assert_eq!(result["events"][0]["type"], "InputMuteStateChanged");
+    let (revoke, revoked) = watch::channel(false);
+    let access = Access::Paired {
+        scopes: vec!["read".to_string()].into(),
+        expires: Instant::now() + Duration::from_secs(30),
+        revoked,
+    };
+    let denied = client.command(access, subscribe(3));
+    tokio::pin!(denied);
+    assert!(futures_util::poll!(&mut denied).is_pending());
+    revoke.send(true).unwrap();
+    assert!(matches!(denied.await, Err(Error::Restricted)));
 }

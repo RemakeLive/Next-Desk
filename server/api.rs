@@ -1,3 +1,4 @@
+pub mod channels;
 use crate::obs;
 use crate::plugins::manager::Store;
 use crate::{board::Board, controls, controls::Action, plugins::Registry};
@@ -80,6 +81,13 @@ impl Endpoint {
         }
     }
     fn check(&self, headers: &HeaderMap) -> Result<(), Failure> {
+        self.check_host(headers)?;
+        if headers.get("x-next-desk").is_none_or(|h| h != "1") {
+            return Err(deny());
+        }
+        Ok(())
+    }
+    fn check_host(&self, headers: &HeaderMap) -> Result<(), Failure> {
         let host = headers
             .get("host")
             .and_then(|h| h.to_str().ok())
@@ -87,7 +95,6 @@ impl Endpoint {
         let local = self.addr.ip().is_loopback();
         if !(host == self.addr.to_string()
             || local && host == format!("localhost:{}", self.addr.port()))
-            || headers.get("x-next-desk").is_none_or(|h| h != "1")
             || headers
                 .get("origin")
                 .is_some_and(|h| h != &format!("http://{host}"))
@@ -114,6 +121,7 @@ pub struct Desk {
     invite: Option<Invite>,
     last_action: Option<Instant>,
     controls: Arc<Mutex<controls::Device>>,
+    feeds: channels::Feeds,
     reads: Arc<tokio::sync::Semaphore>,
 }
 impl Desk {
@@ -136,6 +144,7 @@ impl Desk {
             invite: None,
             last_action: None,
             controls: Arc::default(),
+            feeds: channels::Feeds::default(),
             reads: Arc::new(tokio::sync::Semaphore::new(4)),
         })))
     }
@@ -364,6 +373,9 @@ pub async fn handle(
     }
     match (method, route.as_str()) {
         (Method::GET, "desk") => {}
+        (Method::POST, "channel") => {
+            return channels::ticket(&endpoint, &mut desk, &headers, owner, token, &body);
+        }
         (Method::POST, "obs") => {
             let command =
                 serde_json::from_value(body).map_err(|_| invalid("Invalid OBS command."))?;

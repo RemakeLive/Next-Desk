@@ -108,3 +108,7 @@ Only host-verified packages can use `precompile` and `deviceScopes`. Vize bundle
 [Serein with simulated call status](https://remakelive.github.io/Next-Desk/demo.html?scene=serein)
 
 The [Serein menu](https://github.com/ViceVerse-cz/Serein/blob/cba7149f9544499ae88182176337b048e37767ec/crates/platform/src/tray.rs) groups two voice checkboxes and a disconnect action between separators. The Linux adapter identifies the `serein` tray and verifies this structure before using the checkboxes. It infers call status from whether disconnect is available. It never requests account or channel labels. The adapter can only toggle the microphone and listening or show the window. If the tray is missing or incompatible, system volume stays available.
+
+### Local panel preferences
+
+A bundled Vue panel can inject `desk-layout` with optional `initial` and a `save(value: string)` function. Validate input on restore. The parent scopes the value to the registered plugin and screen ID, stores at most 1024 characters in local storage, and ignores persistence requests from source-only panels. Use it only for display preferences. The sandbox remains scripts-only. This channel grants no commands or access to other keys.

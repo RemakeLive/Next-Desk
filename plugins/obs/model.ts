@@ -18,7 +18,16 @@ export type Operation = {
   permitted: boolean
   input: Field[]
 }
+export type OpenFeed = (
+  args: Data,
+  receive: (data: string | ArrayBuffer) => Promise<void | string>,
+  failed: () => void,
+) => () => void
 export type Inventory = {
+  eventSocket?: boolean
+  programAV?: boolean
+  programRTC?: boolean
+  programPreview?: boolean
   configured: boolean
   connected: boolean
   transitioning: boolean
