@@ -16,6 +16,8 @@ The default binary WS path requires no extra media service. A five-frame queue d
 
 ### Playback measurements
 
+See the [synthetic fixture and per-sample results](OBS-MONITOR-FIXTURE.md).
+
 Stock OBS 33.0.3 on a four-vCPU Linux VM, software rendering, Chromium, 640×360 30 FPS moving test clock with a simultaneous 200 ms white flash and 660 Hz tone once per second. Two separate 90 s runs sampled 320×180 30 FPS Program with one GetStats per second. Negative skew means video led browser audio. Timing estimates libobs PTS to canvas draw. Flash and analyser edges were sampled at animation-frame granularity. These measurements exclude physical device delay and network headers.
 
 | Path | FPS | First draw | Age p50 / p95 | Signed skew p50 / absolute p95 | Payload | Control p95 |
